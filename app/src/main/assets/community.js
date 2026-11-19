@@ -1,0 +1,573 @@
+/* Kapás Közösség – the community tab. Talks to the owner's Supabase project over plain HTTPS (Auth, PostgREST, Storage); no SDK.
+   Rules that keep the fishing log safe and private:
+   - nothing from the log is uploaded unless the user shares one catch, and then only the fields they tick; never coordinates;
+   - every text written by other people goes into the page with textContent (never as HTML);
+   - the only key here is the public anon key; every permission is enforced by row level security on the server. */
+(function () {
+  "use strict";
+  const K = window.__kapas, el = K.el, SES = "fogasnaplo.kozosseg", PAGE = 20;
+  const cfg = () => K.cfg();
+  let ses = loadSes(), me = null, meLoaded = false;
+  // view: feed | groups | group | ranks | notes | profile | mod
+  const ui = { view: "feed", feed: "foryou", list: [], cursor: null, offset: 0, done: false, loading: false, err: null, group: null, profile: null,
+    groups: null, myGroups: [], unread: 0, ranks: { sp: "Balin", period: "season", method: "" }, sheet: null };
+  const signed = {}; // storage path -> signed url
+
+  /* ---------- session ---------- */
+  function loadSes() { try { const s = JSON.parse(localStorage.getItem(SES) || "null"); return s && s.refresh ? s : null } catch (e) { return null } }
+  function saveSes(s) { ses = s; try { s ? localStorage.setItem(SES, JSON.stringify(s)) : localStorage.removeItem(SES) } catch (e) {} }
+  function setSession(r) {
+    if (!r || !r.access_token || !r.user) throw new Error("A bejelentkezés nem sikerült.");
+    saveSes({ access: r.access_token, refresh: r.refresh_token, exp: Date.now() + (r.expires_in || 3600) * 1000 - 60000, uid: r.user.id, email: r.user.email });
+  }
+
+  /* ---------- HTTP (15 s limit, one silent token refresh) ---------- */
+  class ApiError extends Error { constructor(m, status) { super(m); this.status = status } }
+  async function http(path, o) {
+    o = o || {};
+    const c = cfg(), h = Object.assign({ apikey: c.key }, o.headers || {});
+    if (o.json !== undefined) h["Content-Type"] = "application/json";
+    if (o.auth !== false && ses) { if (Date.now() > ses.exp) await refresh(); h.Authorization = "Bearer " + ses.access }
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 15000);
+    let r;
+    try { r = await fetch(c.url + path, { method: o.method || "GET", headers: h, body: o.json !== undefined ? JSON.stringify(o.json) : o.body, signal: ac.signal }) }
+    catch (e) { throw new ApiError(navigator.onLine === false ? "Nincs internet. A Közösséghez kapcsolat kell; a naplód internet nélkül is működik." : "A szerver nem érhető el. Próbáld újra.", 0) }
+    finally { clearTimeout(t) }
+    if (r.status === 401 && o.auth !== false && ses && !o.retried) { await refresh(); return http(path, Object.assign({}, o, { retried: true })) }
+    if (!r.ok) {
+      let m = ""; try { const j = await r.json(); m = j.message || j.msg || j.error_description || j.error || "" } catch (e) {}
+      if (r.status === 429) m = "Túl sok kérés rövid idő alatt. Várj egy kicsit.";
+      throw new ApiError(m || "Hiba történt (" + r.status + ").", r.status);
+    }
+    if (o.raw) return r;
+    if (r.status === 204) return null;
+    const txt = await r.text(); return txt ? JSON.parse(txt) : null;
+  }
+  const rest = (path, o) => http("/rest/v1/" + path, o);
+  const rpc = (fn, args) => rest("rpc/" + fn, { method: "POST", json: args || {} });
+  async function refresh() {
+    if (!ses) return;
+    try { const r = await http("/auth/v1/token?grant_type=refresh_token", { method: "POST", json: { refresh_token: ses.refresh }, auth: false }); setSession(r) }
+    catch (e) { if (e.status && e.status < 500) { saveSes(null); me = null; meLoaded = true; throw new ApiError("Lejárt a bejelentkezés, lépj be újra.", 401) } throw e }
+  }
+  async function sendCode(email) { await http("/auth/v1/otp", { method: "POST", json: { email, create_user: true }, auth: false }) }
+  async function verifyCode(email, token) { setSession(await http("/auth/v1/verify", { method: "POST", json: { type: "email", email, token }, auth: false })) }
+  async function signOut() {
+    try { await http("/auth/v1/logout", { method: "POST", json: {} }) } catch (e) {}
+    saveSes(null); me = null; meLoaded = true; Object.keys(signed).forEach(k => delete signed[k]);
+  }
+  async function loadMe() {
+    if (!ses) { me = null; meLoaded = true; return }
+    const r = await rest("profiles?id=eq." + ses.uid + "&select=*"); me = r && r[0] || null; meLoaded = true;
+    if (me) { const g = await rest("community_members?user_id=eq." + ses.uid + "&select=community_id"); ui.myGroups = (g || []).map(x => x.community_id) }
+  }
+
+  /* ---------- small helpers ---------- */
+  const qv = v => encodeURIComponent(v);
+  const KIND = { catch: "Fogás", tip: "Tipp", gear: "Felszerelés", question: "Kérdés", talk: "Beszélgetés" };
+  const REASONS = [["spam", "Kéretlen tartalom (spam)"], ["offensive", "Sértő vagy trágár"], ["illegal_fishing", "Szabálytalan horgászat (tilalom, méret)"],
+    ["false_record", "Hamis vagy ellenőrizhetetlen rekord"], ["privacy", "Személyes adat, pontos hely"], ["other", "Egyéb"]];
+  function ago(iso) {
+    const s = (Date.now() - new Date(iso).getTime()) / 1000;
+    if (s < 60) return "most"; if (s < 3600) return Math.floor(s / 60) + " perce"; if (s < 86400) return Math.floor(s / 3600) + " órája";
+    if (s < 7 * 86400) return Math.floor(s / 86400) + " napja"; return K.fmtDate(iso);
+  }
+  function btn(cls, label, fn, icon) { const b = el("button", cls); b.type = "button"; if (icon) b.append(K.mkIc(icon)); if (label != null) b.append(label); b.onclick = fn; return b }
+  function avatar(p, big) { const a = el("span", "c-av" + (big ? " big" : ""), ((p && (p.display_name || p.username)) || "?").charAt(0).toLocaleUpperCase("hu")); a.setAttribute("aria-hidden", "true"); return a }
+  const nameOf = p => (p && (p.display_name || p.username)) || "Ismeretlen";
+  function busy(b, on) { if (b) { b.disabled = on; b.classList.toggle("busy", on) } }
+  async function act(b, fn, ok) { busy(b, true); try { await fn(); if (ok) K.toast(ok) } catch (e) { K.toast(e.message || "Hiba történt.") } finally { busy(b, false) } }
+  async function signUrls(paths) {
+    const need = paths.filter(p => p && !signed[p]); if (!need.length) return;
+    try { const r = await http("/storage/v1/object/sign/post-images", { method: "POST", json: { expiresIn: 3600, paths: need } });
+      (r || []).forEach(x => { if (x && x.signedURL && x.path) signed[x.path] = cfg().url + "/storage/v1" + x.signedURL }) } catch (e) {}
+  }
+  // a picture, made smaller (max 1600 px, JPEG, under 2 MB) before it leaves the phone
+  async function toJpeg(src) {
+    const img = await K.loadImg(src), k = Math.min(1, 1600 / Math.max(img.width, img.height)), cv = document.createElement("canvas");
+    cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+    for (const q of [0.82, 0.7, 0.55]) { const b = await new Promise(r => cv.toBlob(r, "image/jpeg", q)); if (b && b.size <= 2 * 1024 * 1024) return b }
+    throw new Error("A kép túl nagy.");
+  }
+  async function upload(blob) {
+    const path = ses.uid + "/" + (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)) + ".jpg";
+    await http("/storage/v1/object/post-images/" + path, { method: "POST", body: blob, headers: { "Content-Type": "image/jpeg", "x-upsert": "false" } });
+    return path;
+  }
+
+  /* ---------- feed loading: cursor pagination on (created_at, id), 20 at a time ---------- */
+  function feedQuery() {
+    let q = "feed?select=*&limit=" + PAGE;
+    const cur = ui.cursor ? "or(created_at.lt." + qv(ui.cursor.t) + ",and(created_at.eq." + qv(ui.cursor.t) + ",id.lt." + ui.cursor.id + "))" : null;
+    if (ui.feed === "popular") {
+      const since = new Date(Date.now() - 7 * 864e5).toISOString();
+      return q + "&created_at=gte." + qv(since) + "&order=like_count.desc,created_at.desc,id.desc&offset=" + ui.offset;
+    }
+    const parts = [];
+    if (ui.view === "group" && ui.group) parts.push("community_id.eq." + ui.group.id);
+    else if (ui.view === "profile" && ui.profile) parts.push("author_id.eq." + ui.profile.id);
+    else if (ui.feed === "following") parts.push("or(following.is.true,author_id.eq." + ses.uid + ")");
+    else if (ui.feed === "foryou") {
+      const g = ui.myGroups.length ? ",community_id.in.(" + ui.myGroups.join(",") + ")" : "";
+      parts.push("or(following.is.true,author_id.eq." + ses.uid + g + ",like_count.gte.3,record_verified.is.true)");
+    }
+    if (cur) parts.push(cur);
+    return q + (parts.length ? "&and=(" + parts.join(",") + ")" : "") + "&order=created_at.desc,id.desc";
+  }
+  async function loadMore() {
+    if (ui.loading || ui.done) return;
+    ui.loading = true; ui.err = null; drawList();
+    try {
+      const rows = await rest(feedQuery()) || [];
+      await signUrls(rows.flatMap(r => r.images || []));
+      ui.list = ui.list.concat(rows); ui.offset += rows.length;
+      if (rows.length) { const l = rows[rows.length - 1]; ui.cursor = { t: l.created_at, id: l.id } }
+      if (rows.length < PAGE) ui.done = true;
+    } catch (e) { ui.err = e.message }
+    ui.loading = false; drawList();
+  }
+  function resetFeed() { ui.list = []; ui.cursor = null; ui.offset = 0; ui.done = false; ui.err = null }
+
+  /* ---------- the post card ---------- */
+  function postCard(p) {
+    const c = el("article", "c-post"); c.dataset.id = p.id;
+    const hd = el("div", "c-head");
+    const who = btn("c-who", null, () => openProfile(p.author_id, p.username));
+    const nm = el("span", "c-name"); nm.append(el("b", null, nameOf(p)), el("span", null, "@" + p.username + " · " + ago(p.created_at)));
+    who.append(avatar(p), nm); hd.append(who, el("span", "c-kind k-" + p.kind, KIND[p.kind] || ""));
+    hd.append(btn("c-more", null, () => postMenu(p), "dots")); hd.lastChild.setAttribute("aria-label", "További műveletek");
+    c.append(hd);
+    if (p.record_verified) c.append(el("div", "c-rec", "Ellenőrzött rekord"));
+    if (p.body) c.append(el("p", "c-body", p.body));
+    if (p.catch) {
+      const f = el("div", "c-facts"), x = p.catch, add = t => f.append(el("span", "spec", t));
+      if (x.species) add(x.species); if (x.length_cm) add(x.length_cm + " cm"); if (x.weight_kg) add(String(x.weight_kg).replace(".", ",") + " kg");
+      if (x.date) add(K.fmtDate(x.date)); if (x.lure) add("Csali: " + x.lure); if (x.method) add(x.method); if (x.water) add(x.water); if (x.region) add(x.region);
+      if (x.released) add("Visszaengedve");
+      c.append(f);
+    }
+    if (p.images && p.images.length) {
+      const g = el("div", "c-imgs n" + Math.min(p.images.length, 4));
+      p.images.forEach(path => { const u = signed[path]; if (!u) return; const im = document.createElement("img"); im.alt = "Fotó"; im.loading = "lazy"; im.decoding = "async"; im.src = u; g.append(im) });
+      if (g.childElementCount) c.append(g);
+    }
+    const ab = el("div", "c-acts");
+    const like = btn("c-act" + (p.liked ? " on" : ""), String(p.like_count || 0), () => toggleLike(p, like), "heart");
+    like.setAttribute("aria-pressed", String(!!p.liked)); like.setAttribute("aria-label", "Kedvelés, " + (p.like_count || 0));
+    const com = btn("c-act", String(p.comment_count || 0), () => openComments(p), "message"); com.setAttribute("aria-label", "Hozzászólások, " + (p.comment_count || 0));
+    const sav = btn("c-act" + (p.saved ? " on" : ""), null, () => toggleSave(p, sav), "bookmark"); sav.setAttribute("aria-label", p.saved ? "Mentve" : "Mentés"); sav.setAttribute("aria-pressed", String(!!p.saved));
+    const sh = btn("c-act", null, () => sharePost(p), "share"); sh.setAttribute("aria-label", "Megosztás");
+    ab.append(like, com, sav, sh); c.append(ab);
+    return c;
+  }
+  async function toggleLike(p, b) {
+    const on = !p.liked; p.liked = on; p.like_count = Math.max(0, (p.like_count || 0) + (on ? 1 : -1)); redrawPost(p); if (on) K.buzz("tap");
+    try { if (on) await rest("likes", { method: "POST", json: { post_id: p.id } }); else await rest("likes?post_id=eq." + p.id + "&user_id=eq." + ses.uid, { method: "DELETE" }) }
+    catch (e) { p.liked = !on; p.like_count = Math.max(0, p.like_count + (on ? -1 : 1)); redrawPost(p); K.toast(e.message) }
+  }
+  async function toggleSave(p) {
+    const on = !p.saved; p.saved = on; redrawPost(p);
+    try { if (on) await rest("saves", { method: "POST", json: { post_id: p.id } }); else await rest("saves?post_id=eq." + p.id + "&user_id=eq." + ses.uid, { method: "DELETE" }); K.toast(on ? "Elmentve" : "Mentés törölve") }
+    catch (e) { p.saved = !on; redrawPost(p); K.toast(e.message) }
+  }
+  function redrawPost(p) { const old = document.querySelector('.c-post[data-id="' + p.id + '"]'); if (old) old.replaceWith(postCard(p)) }
+  function sharePost(p) {
+    const t = nameOf(p) + " (@" + p.username + "): " + (p.body || (p.catch && p.catch.species) || "") + " #Kapás";
+    const A = K.android();
+    if (A && A.copyText) { try { A.copyText(t); K.toast("A bejegyzés szövege a vágólapra került.") } catch (e) {} return }
+    if (navigator.share) { navigator.share({ text: t }).catch(() => {}); return }
+    try { navigator.clipboard.writeText(t); K.toast("A bejegyzés szövege a vágólapra került.") } catch (e) {}
+  }
+
+  /* ---------- sheets (one at a time, the Back button closes) ---------- */
+  function sheet(title, build) {
+    closeSheet();
+    const wrap = el("div", "overlay c-overlay"); wrap.id = "cSheetWrap";
+    const sh = el("div", "sheet c-sheet"); sh.setAttribute("role", "dialog"); sh.setAttribute("aria-modal", "true"); sh.setAttribute("aria-label", title);
+    const x = btn("xbtn", "×", closeSheet); x.setAttribute("aria-label", "Bezárás");
+    sh.append(x, el("h3", null, title)); wrap.append(sh); wrap.addEventListener("click", e => { if (e.target === wrap) closeSheet() });
+    document.body.append(wrap); K.lockScroll(true); ui.sheet = wrap; build(sh); return sh;
+  }
+  function closeSheet() { if (ui.sheet) { ui.sheet.remove(); ui.sheet = null; K.lockScroll(false) } }
+  function field(label, input, hint) { const w = el("label", "c-field"); w.append(el("span", "flabel", label), input); if (hint) w.append(el("small", "hint", hint)); return w }
+  function textInput(v, max, ph, multi) { const i = el(multi ? "textarea" : "input"); if (!multi) i.type = "text"; i.value = v || ""; i.maxLength = max; if (ph) i.placeholder = ph; return i }
+
+  function postMenu(p) {
+    sheet("Bejegyzés", sh => {
+      const own = p.author_id === ses.uid, staff = me && (me.role === "moderator" || me.role === "admin"), list = el("div", "c-menu");
+      if (!own) {
+        list.append(btn("btn-ghost", "Jelentés", () => reportSheet("post", String(p.id))));
+        list.append(btn("btn-ghost", p.following ? "Követés leállítása" : "@" + p.username + " követése", () => { closeSheet(); follow(p.author_id, !p.following) }));
+        list.append(btn("btn-ghost", "@" + p.username + " letiltása", () => block(p.author_id, p.username)));
+      }
+      if (own) list.append(btn("no", "Bejegyzés törlése", b => act(b.currentTarget, async () => {
+        await rest("posts?id=eq." + p.id, { method: "DELETE" });
+        if (p.images && p.images.length) try { await http("/storage/v1/object/post-images", { method: "DELETE", json: { prefixes: p.images } }) } catch (e) {}
+        ui.list = ui.list.filter(x => x.id !== p.id); closeSheet(); drawList();
+      }, "Bejegyzés törölve")));
+      if (staff) {
+        list.append(btn("btn-ghost", "Elrejtés (moderálás)", b => act(b.currentTarget, async () => { await rpc("moderate_post", { pid: p.id, hide: true }); ui.list = ui.list.filter(x => x.id !== p.id); closeSheet(); drawList() }, "Elrejtve")));
+        if (p.kind === "catch" && !p.record_verified) list.append(btn("btn-ghost", "Rekord ellenőrizve (fotó és méret rendben)", b => act(b.currentTarget, async () => { await rpc("moderate_post", { pid: p.id, hide: null, verify: true }); p.record_verified = true; closeSheet(); redrawPost(p) }, "Ellenőrzöttnek jelölve")));
+      }
+      sh.append(list);
+    });
+  }
+  function reportSheet(type, id) {
+    sheet("Jelentés", sh => {
+      sh.append(el("p", "hint", "A moderátorok átnézik. A jelentő személyét a bejelentett nem látja."));
+      let reason = null; const pills = el("div", "chips c-reasons");
+      REASONS.forEach(([k, l]) => { const b = btn("pill", l, () => { reason = k; pills.querySelectorAll(".pill").forEach(x => x.classList.toggle("on", x === b)) }); pills.append(b) });
+      const note = textInput("", 500, "Megjegyzés (nem kötelező)", true);
+      sh.append(pills, field("Részletek", note));
+      const go = btn("btn-main", "Jelentés küldése", e => { if (!reason) { K.toast("Válassz okot."); return }
+        act(e.currentTarget, async () => { await rest("reports", { method: "POST", json: { target_type: type, target_id: id, reason, note: note.value.trim() || null } }); closeSheet() }, "Köszönjük, a jelentést elküldtük.") });
+      sh.append(go);
+    });
+  }
+  async function follow(uid, on) {
+    try {
+      if (on) { const r = await rest("profiles?id=eq." + uid + "&select=is_private"); const priv = r && r[0] && r[0].is_private;
+        await rest("follows", { method: "POST", json: { followee_id: uid, status: priv ? "pending" : "accepted" } }); K.toast(priv ? "Követési kérelem elküldve" : "Követed") }
+      else { await rest("follows?follower_id=eq." + ses.uid + "&followee_id=eq." + uid, { method: "DELETE" }); K.toast("Nem követed tovább") }
+      ui.list.forEach(p => { if (p.author_id === uid) p.following = on && true }); if (ui.view === "profile") openProfile(uid); else drawList();
+    } catch (e) { K.toast(e.message) }
+  }
+  function block(uid, name) {
+    sheet("@" + name + " letiltása", sh => {
+      sh.append(el("p", null, "Nem látjátok egymás bejegyzéseit és profilját, és a követések megszűnnek. Bármikor feloldhatod a Profil fülön."));
+      sh.append(btn("btn-main", "Letiltom", e => act(e.currentTarget, async () => {
+        await rest("blocks", { method: "POST", json: { blocked_id: uid } }); ui.list = ui.list.filter(p => p.author_id !== uid); closeSheet(); go("feed");
+      }, "Letiltva")));
+    });
+  }
+
+  /* ---------- comments ---------- */
+  function openComments(p) {
+    sheet("Hozzászólások", async sh => {
+      const list = el("div", "c-comments"); list.append(el("p", "hint", "Betöltés…")); sh.append(list);
+      const inp = textInput("", 1000, "Írj hozzászólást…", true); inp.rows = 2;
+      const send = btn("btn-main c-send", "Küldés", e => { const t = inp.value.trim(); if (!t) return;
+        act(e.currentTarget, async () => { await rest("comments", { method: "POST", json: { post_id: p.id, body: t } }); inp.value = ""; p.comment_count++; redrawPost(p); await load() }) });
+      const row = el("div", "c-compose"); row.append(inp, send); sh.append(row);
+      async function load() {
+        try {
+          const r = await rest("comments?post_id=eq." + p.id + "&select=id,body,created_at,author_id,author:profiles(username,display_name)&order=created_at.asc&limit=200") || [];
+          list.replaceChildren();
+          if (!r.length) list.append(el("p", "hint", "Még nincs hozzászólás. Légy az első!"));
+          r.forEach(c => { const it = el("div", "c-comment"); it.append(avatar(c.author));
+            const tx = el("div"); const hd = el("div", "c-chead"); hd.append(el("b", null, nameOf(c.author)), el("span", null, ago(c.created_at)));
+            tx.append(hd, el("p", null, c.body)); it.append(tx);
+            if (c.author_id !== ses.uid) { const rp = btn("c-more", null, () => reportSheet("comment", String(c.id)), "flag"); rp.setAttribute("aria-label", "Hozzászólás jelentése"); it.append(rp) }
+            list.append(it) });
+        } catch (e) { list.replaceChildren(el("p", "hint err", e.message)) }
+      }
+      load();
+    });
+  }
+
+  /* ---------- writing a post ---------- */
+  function compose(groupId) {
+    sheet("Új bejegyzés", sh => {
+      let kind = "tip"; const kinds = el("div", "chips");
+      [["tip", "Tipp"], ["question", "Kérdés"], ["gear", "Felszerelés"], ["talk", "Beszélgetés"]].forEach(([k, l]) => {
+        const b = btn("pill" + (k === kind ? " on" : ""), l, () => { kind = k; kinds.querySelectorAll(".pill").forEach(x => x.classList.toggle("on", x === b)) }); kinds.append(b) });
+      const body = textInput("", 2000, "Mit osztanál meg a többiekkel?", true); body.rows = 5;
+      const pics = []; const pv = el("div", "c-pv");
+      const file = el("input"); file.type = "file"; file.accept = "image/jpeg,image/png,image/webp"; file.multiple = true; file.className = "vh";
+      file.onchange = async () => { for (const f of [...file.files].slice(0, 4 - pics.length)) { try { const u = URL.createObjectURL(f); const b = await toJpeg(u); URL.revokeObjectURL(u); pics.push(b);
+        const im = document.createElement("img"); im.alt = ""; im.src = URL.createObjectURL(b); pv.append(im) } catch (e) { K.toast(e.message) } } file.value = "" };
+      const add = btn("btn-ghost", "Kép hozzáadása (max. 4)", () => file.click(), "image");
+      const grp = groupSelect(groupId);
+      sh.append(el("div", "flabel", "Témája"), kinds, field("Szöveg", body), add, file, pv); if (grp) sh.append(grp.wrap);
+      sh.append(btn("btn-main", "Közzététel", e => { const t = body.value.trim(); if (!t && !pics.length) { K.toast("Írj valamit, vagy adj hozzá képet."); return }
+        act(e.currentTarget, async () => { const images = []; for (const b of pics) images.push(await upload(b));
+          await rest("posts", { method: "POST", json: { kind, body: t, images, community_id: grp ? grp.value() : groupId || null } }); closeSheet(); K.buzz("success"); resetFeed(); render() }, "Közzétéve") }));
+    });
+  }
+  function groupSelect(pre) {
+    const mine = (ui.groups || []).filter(g => ui.myGroups.includes(g.id)); if (!mine.length) return null;
+    const s = el("select"); s.append(new Option("Mindenkinek (nem csoportba)", ""));
+    mine.forEach(g => s.append(new Option(g.name, String(g.id)))); if (pre) s.value = String(pre);
+    return { wrap: field("Hová", s), value: () => s.value ? +s.value : null };
+  }
+
+  /* ---------- sharing a catch from the log: the user picks what becomes public; never coordinates ---------- */
+  async function shareCatch(id) {
+    if (!ses || !me) { K.closeViewer(); K.go("community"); K.toast("A megosztáshoz lépj be a Közösségbe."); return }
+    const c = K.catches().find(x => x.id === id); if (!c) return;
+    if (!ui.groups) try { ui.groups = await rest("communities?select=*&order=is_official.desc,name.asc") } catch (e) {}
+    K.closeViewer(); K.go("community");
+    sheet("Fogás megosztása", sh => {
+      const sp = K.spName(c.sp), photo = K.mediaData(c);
+      const opts = [["length_cm", "Hossz", c.l ? c.l + " cm" : null, true], ["weight_kg", "Súly", c.w ? String(c.w).replace(".", ",") + " kg" : null, true],
+        ["date", "Dátum", K.fmtDate(c.at), true], ["lure", "Csali", c.lure || null, true], ["released", "Visszaengedtem", c.kept === false ? "igen" : null, true],
+        ["photo", "Fotó", photo ? "az első fotó" : null, true]].filter(o => o[2]);
+      sh.append(el("p", "hint", "Csak az kerül fel, amit bepipálsz. A pontos hely (GPS) soha nem kerül fel."));
+      const box = el("div", "c-pick"), on = {};
+      box.append(el("div", "c-pickrow fixed", sp + " · halfaj"));
+      opts.forEach(([k, l, v, d]) => { const lab = el("label", "c-pickrow"), cb = el("input"); cb.type = "checkbox"; cb.checked = d; on[k] = d; cb.onchange = () => { on[k] = cb.checked };
+        lab.append(cb, el("span", null, l + ": " + v)); box.append(lab) });
+      sh.append(box);
+      const method = textInput("pergetés", 40, "pl. pergetés"); sh.append(field("Módszer", method));
+      const wlab = el("label", "c-pickrow"), wcb = el("input"); wcb.type = "checkbox"; wcb.checked = false;
+      const water = textInput("", 40, "csak a víz neve, pl. Tisza"); water.disabled = true; wcb.onchange = () => { water.disabled = !wcb.checked; if (wcb.checked) water.focus() };
+      wlab.append(wcb, el("span", null, "Vízterület (alapból ki): csak a víz neve, a pontos hely nem")); sh.append(wlab, water);
+      const body = textInput("", 2000, "Pár szó a fogásról (nem kötelező)", true); body.rows = 3; sh.append(field("Leírás", body));
+      const grp = groupSelect(null); if (grp) sh.append(grp.wrap);
+      sh.append(btn("btn-main", "Megosztás a Közösségben", e => act(e.currentTarget, async () => {
+        const x = { species: sp };
+        if (on.length_cm && c.l) x.length_cm = c.l; if (on.weight_kg && c.w) x.weight_kg = c.w; if (on.date) x.date = String(c.at).slice(0, 10);
+        if (on.lure && c.lure) x.lure = String(c.lure).slice(0, 60); if (on.released && c.kept === false) x.released = true;
+        const m = method.value.trim(); if (m) x.method = m.slice(0, 40);
+        const w = wcb.checked && water.value.trim(); if (w) x.water = w.slice(0, 40);
+        const images = []; if (on.photo && photo) images.push(await upload(await toJpeg(photo)));
+        await rest("posts", { method: "POST", json: { kind: "catch", body: body.value.trim(), images, catch: x, community_id: grp ? grp.value() : null } });
+        closeSheet(); K.buzz("success"); resetFeed(); ui.view = "feed"; ui.feed = "latest"; render();
+      }, "Megosztva a Közösségben")));
+    });
+  }
+
+  /* ---------- profile pages ---------- */
+  async function count(path) { const r = await rest(path, { raw: true, headers: { Prefer: "count=exact", Range: "0-0" } }); const cr = r.headers.get("content-range") || ""; return +(cr.split("/")[1] || 0) }
+  async function openProfile(uid) {
+    ui.view = "profile"; ui.profile = { id: uid, loading: true }; resetFeed(); render();
+    try {
+      const r = await rest("profiles?id=eq." + uid + "&select=id,username,display_name,bio,fav_method,fav_species,is_private,catches_public");
+      if (!r || !r[0]) throw new Error("Ez a profil nem érhető el.");
+      const [fol, fing, rel] = await Promise.all([count("follows?followee_id=eq." + uid + "&status=eq.accepted&select=follower_id"),
+        count("follows?follower_id=eq." + uid + "&status=eq.accepted&select=followee_id"), rest("follows?follower_id=eq." + ses.uid + "&followee_id=eq." + uid + "&select=status")]);
+      ui.profile = Object.assign(r[0], { followers: fol, following: fing, rel: rel && rel[0] ? rel[0].status : null });
+    } catch (e) { ui.profile = { id: uid, err: e.message } }
+    render(); loadMore();
+  }
+  function drawProfile(box) {
+    const P = ui.profile, card = el("section", "c-prof");
+    box.append(btn("btn-ghost c-back", "← Vissza", () => go("feed")));
+    if (P.loading) { card.append(el("p", "hint", "Betöltés…")); box.append(card); return }
+    if (P.err) { card.append(el("p", "hint err", P.err)); box.append(card); return }
+    const top = el("div", "c-proftop"); top.append(avatar(P, true)); const nm = el("div"); nm.append(el("h2", null, nameOf(P)), el("span", "hint", "@" + P.username)); top.append(nm); card.append(top);
+    if (P.bio) card.append(el("p", "c-body", P.bio));
+    const f = el("div", "c-facts"); if (P.fav_method) f.append(el("span", "spec", P.fav_method)); (P.fav_species || []).forEach(s => f.append(el("span", "spec", s))); if (f.childElementCount) card.append(f);
+    const n = el("div", "c-counts"); n.append(el("span", null, P.followers + " követő"), el("span", null, P.following + " követett")); card.append(n);
+    if (P.id !== ses.uid) {
+      const row = el("div", "btnrow");
+      row.append(btn(P.rel ? "btn-ghost" : "btn-main", P.rel === "accepted" ? "Követed" : P.rel === "pending" ? "Kérelem elküldve" : "Követés", () => follow(P.id, !P.rel)));
+      row.append(btn("btn-ghost", "Jelentés", () => reportSheet("profile", P.id)));
+      card.append(row);
+    }
+    if (P.is_private && P.rel !== "accepted" && P.id !== ses.uid) card.append(el("p", "hint", "Privát profil: a bejegyzései a követés elfogadása után látszanak."));
+    box.append(card);
+  }
+
+  /* ---------- the Profil tab's community card (sign-in, own profile, settings, export, account deletion) ---------- */
+  async function renderMe(box) {
+    box.replaceChildren(); box.className = "c-me";
+    const head = el("div", "sechead"); const h2 = el("h2"); h2.append(K.mkIc("users"), "Közösségi fiók"); head.append(h2); box.append(head);
+    if (!ses) { box.append(el("p", "hint", "Nem vagy bejelentkezve. A Közösség fülön léphetsz be e-mail-kóddal."), btn("btn-main", "Belépés", () => K.go("community"))); return }
+    if (!meLoaded) { box.append(el("p", "hint", "Betöltés…")); try { await loadMe() } catch (e) {} renderMe(box); return }
+    if (!me) { box.append(el("p", "hint", "Bejelentkeztél (" + ses.email + "), de még nincs profilod."), btn("btn-main", "Profil létrehozása", () => K.go("community")), btn("no", "Kijelentkezés", async () => { await signOut(); renderMe(box) })); return }
+    const p = el("div", "panel c-mepanel");
+    const top = el("div", "c-proftop"); top.append(avatar(me, true)); const nm = el("div"); nm.append(el("h2", null, nameOf(me)), el("span", "hint", "@" + me.username + " · " + ses.email)); top.append(nm); p.append(top);
+    const dn = textInput(me.display_name, 40, "Megjelenő név"), bio = textInput(me.bio, 300, "Pár szó magadról", true), fm = textInput(me.fav_method, 40, "pl. pergetés");
+    const favs = new Set(me.fav_species || []), chips = el("div", "chips");
+    K.species().forEach(s => { const b = btn("pill" + (favs.has(s.name) ? " on" : ""), s.name, () => { if (favs.has(s.name)) favs.delete(s.name); else if (favs.size < 5) favs.add(s.name); b.classList.toggle("on", favs.has(s.name)) }); chips.append(b) });
+    const tog = (label, v) => { const l = el("label", "g-opt"), cb = el("input"); cb.type = "checkbox"; cb.checked = v; l.append(cb, el("span", null, label)); return { l, cb } };
+    const priv = tog("Privát profil (a követést nekem kell elfogadnom)", me.is_private), cpub = tog("A fogás-bejegyzéseimet nem követők is láthatják", me.catches_public);
+    const nt = Object.assign({ follow: true, like: true, comment: true, followed_post: false, invite: true, moderation: true }, me.notify || {});
+    const nts = [["follow", "Új követő, kérelem"], ["like", "Kedvelés"], ["comment", "Hozzászólás"], ["followed_post", "Követett horgász új bejegyzése"], ["invite", "Közösségi meghívás"], ["moderation", "Moderációs értesítés"]].map(([k, l]) => [k, tog(l, nt[k])]);
+    p.append(field("Megjelenő név", dn), field("Bemutatkozás", bio), field("Kedvenc módszer", fm), el("div", "flabel", "Kedvenc halfajok (max. 5)"), chips, priv.l, cpub.l, el("div", "flabel", "Értesítések"));
+    nts.forEach(([, t]) => p.append(t.l));
+    p.append(btn("btn-main", "Mentés", e => act(e.currentTarget, async () => {
+      const patch = { display_name: dn.value.trim() || null, bio: bio.value.trim() || null, fav_method: fm.value.trim() || null, fav_species: [...favs].slice(0, 5),
+        is_private: priv.cb.checked, catches_public: cpub.cb.checked, notify: Object.fromEntries(nts.map(([k, t]) => [k, t.cb.checked])) };
+      await rest("profiles?id=eq." + ses.uid, { method: "PATCH", json: patch }); Object.assign(me, patch);
+    }, "Profil mentve")));
+    box.append(p);
+    // follow requests
+    try { const rq = await rest("follows?followee_id=eq." + ses.uid + "&status=eq.pending&select=follower_id,who:profiles!follower_id(username,display_name)") || [];
+      if (rq.length) { const rp = el("div", "panel"); rp.append(el("div", "flabel", "Követési kérelmek"));
+        rq.forEach(r => { const row = el("div", "c-req"); row.append(avatar(r.who), el("span", null, nameOf(r.who) + " (@" + r.who.username + ")"));
+          row.append(btn("btn-main", "Elfogadom", e => act(e.currentTarget, async () => { await rest("follows?follower_id=eq." + r.follower_id + "&followee_id=eq." + ses.uid, { method: "PATCH", json: { status: "accepted" } }); row.remove() }, "Elfogadva")),
+            btn("btn-ghost", "Elutasítom", e => act(e.currentTarget, async () => { await rest("follows?follower_id=eq." + r.follower_id + "&followee_id=eq." + ses.uid, { method: "DELETE" }); row.remove() })));
+          rp.append(row) }); box.append(rp) } } catch (e) {}
+    // blocked people
+    try { const bl = await rest("blocks?select=blocked_id,who:profiles!blocked_id(username)") || [];
+      if (bl.length) { const bp = el("div", "panel"); bp.append(el("div", "flabel", "Letiltottak"));
+        bl.forEach(r => { const row = el("div", "c-req"); row.append(el("span", null, "@" + (r.who ? r.who.username : "?")), btn("btn-ghost", "Feloldás", e => act(e.currentTarget, async () => { await rest("blocks?blocked_id=eq." + r.blocked_id, { method: "DELETE" }); row.remove() }, "Feloldva"))); bp.append(row) });
+        box.append(bp) } } catch (e) {}
+    const row = el("div", "btnrow c-merow");
+    if (me.role === "moderator" || me.role === "admin") row.append(btn("btn-ghost", "Moderálás", () => { K.go("community"); go("mod") }));
+    row.append(btn("btn-ghost", "Adataim letöltése", e => act(e.currentTarget, async () => { const d = await rpc("export_my_data"); saveJson(JSON.stringify(d, null, 2)) })));
+    row.append(btn("btn-ghost", "Kijelentkezés", async () => { await signOut(); renderMe(box); K.toast("Kijelentkeztél a Közösségből. A naplód megmaradt.") }));
+    row.append(btn("no", "Közösségi fiók törlése", () => deleteAccount(box)));
+    box.append(row);
+    box.append(el("p", "hint", "A közösségi fiók törlése a profilt, a bejegyzéseidet, hozzászólásaidat és képeidet törli a szerverről. A telefonon lévő naplód ettől nem változik."));
+  }
+  function saveJson(txt) {
+    const A = K.android();
+    if (A && A.copyText) { try { A.copyText(txt); K.toast("A közösségi adataid (JSON) a vágólapra kerültek.") } catch (e) {} return }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "application/json" })); a.download = "kapas-kozosseg-adataim.json"; document.body.append(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove() }, 1000);
+  }
+  function deleteAccount(box) {
+    sheet("Közösségi fiók törlése", sh => {
+      sh.append(el("p", null, "Végleges: a profilod, bejegyzéseid, hozzászólásaid, kedveléseid és képeid törlődnek a szerverről. A telefonon lévő fogásnaplód megmarad."));
+      const conf = textInput("", 20, me.username); sh.append(field("Írd be a felhasználóneved: " + me.username, conf));
+      sh.append(btn("no", "Végleges törlés", e => { if (conf.value.trim().toLowerCase() !== me.username) { K.toast("A felhasználónév nem egyezik."); return }
+        act(e.currentTarget, async () => {
+          const mine = await rest("posts?author_id=eq." + ses.uid + "&select=images") || [], paths = mine.flatMap(p => p.images || []);
+          if (paths.length) try { await http("/storage/v1/object/post-images", { method: "DELETE", json: { prefixes: paths } }) } catch (err) {}
+          await rpc("delete_my_account"); saveSes(null); me = null; meLoaded = true; closeSheet(); renderMe(box);
+        }, "A közösségi fiókod törölve.") }));
+    });
+  }
+
+  /* ---------- groups, leaderboard, notifications, moderation ---------- */
+  async function loadGroups() { ui.groups = await rest("communities?select=*&order=is_official.desc,member_count.desc,name.asc") || [] }
+  async function drawGroups(box) {
+    if (!ui.groups) { box.append(el("p", "hint", "Betöltés…")); try { await loadGroups() } catch (e) { box.replaceChildren(el("p", "hint err", e.message)); return } render(); return }
+    const l = el("div", "c-groups");
+    ui.groups.forEach(g => { const c = el("div", "c-group"), member = ui.myGroups.includes(g.id);
+      const t = btn("c-gtitle", null, () => { ui.view = "group"; ui.group = g; resetFeed(); render(); loadMore() }); t.append(el("b", null, g.name), el("span", null, g.member_count + " tag" + (g.is_official ? " · hivatalos" : "")));
+      c.append(t); if (g.description) c.append(el("p", "hint", g.description));
+      c.append(btn(member ? "btn-ghost" : "btn-main", member ? "Kilépés" : "Csatlakozás", e => act(e.currentTarget, async () => {
+        if (member) { await rest("community_members?community_id=eq." + g.id + "&user_id=eq." + ses.uid, { method: "DELETE" }); ui.myGroups = ui.myGroups.filter(x => x !== g.id); g.member_count-- }
+        else { await rest("community_members", { method: "POST", json: { community_id: g.id } }); ui.myGroups.push(g.id); g.member_count++ }
+        render() }, member ? "Kiléptél" : "Csatlakoztál")));
+      l.append(c) });
+    box.append(l, el("p", "hint", "Saját közösséget egyelőre a moderátorok hoznak létre; javaslatot a Visszajelzés gombbal küldhetsz."));
+  }
+  const RANK_SP = ["Balin", "Süllő", "Csuka", "Ponty", "Harcsa", "Sügér", "Domolykó", "Kősüllő"];
+  async function drawRanks(box) {
+    const R = ui.ranks, f = el("div", "c-rfilt");
+    const sel = (opts, v, on) => { const s = el("select"); opts.forEach(([k, l]) => s.append(new Option(l, k))); s.value = v; s.onchange = () => { on(s.value); render() }; return s };
+    f.append(field("Halfaj", sel(RANK_SP.map(x => [x, x]), R.sp, v => R.sp = v)),
+      field("Időszak", sel([["week", "Ez a hét"], ["month", "Ez a hónap"], ["season", "Idei szezon"], ["all", "Minden idők"]], R.period, v => R.period = v)),
+      field("Módszer", sel([["", "Mind"], ["pergetés", "Pergetés"], ["feeder", "Feeder"], ["úszós", "Úszós"], ["fenekező", "Fenekező"], ["műlégy", "Műlégy"]], R.method, v => R.method = v)));
+    box.append(f, el("p", "hint", "Csak a moderátor által ellenőrzött, fotós és mért fogások. Tartsd be a méretkorlátot és a tilalmi időt; a visszaengedett hal is számít."));
+    const list = el("ol", "c-ranks"); list.append(el("li", "hint", "Betöltés…")); box.append(list);
+    const d = new Date(), since = R.period === "week" ? new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)) : R.period === "month" ? new Date(d.getFullYear(), d.getMonth(), 1) : R.period === "season" ? new Date(d.getFullYear(), 0, 1) : null;
+    try {
+      const rows = await rest("leaderboard?select=*&species=eq." + qv(R.sp) + (since ? "&caught_on=gte." + since.toISOString().slice(0, 10) : "") + (R.method ? "&method=eq." + qv(R.method) : "") + "&order=length_cm.desc,weight_kg.desc.nullslast&limit=20") || [];
+      list.replaceChildren(); if (!rows.length) list.append(el("li", "hint", "Ebben a szűrésben még nincs ellenőrzött fogás."));
+      rows.forEach((r, i) => { const li = el("li", "c-rank" + (i < 3 ? " top" + (i + 1) : "")); li.append(el("span", "c-rpos", String(i + 1)));
+        const t = btn("c-who", null, () => openProfile(r.author_id)); t.append(el("b", null, "@" + r.username), el("span", null, K.fmtDate(r.caught_on) + (r.method ? " · " + r.method : ""))); li.append(t);
+        li.append(el("span", "c-rsize", r.length_cm + " cm" + (r.weight_kg ? " · " + String(r.weight_kg).replace(".", ",") + " kg" : ""))); list.append(li) });
+    } catch (e) { list.replaceChildren(el("li", "hint err", e.message)) }
+  }
+  const NOTE_TXT = { follow: "követni kezdett", follow_request: "követni szeretne", like: "kedvelte a bejegyzésed", comment: "hozzászólt a bejegyzésedhez",
+    followed_post: "új bejegyzést tett közzé", invite: "meghívott egy közösségbe", moderation: "" };
+  async function loadUnread() { try { ui.unread = await count("notifications?read_at=is.null&select=id"); const b = document.querySelector(".c-bell b"); if (b) { b.textContent = ui.unread || ""; b.hidden = !ui.unread } } catch (e) {} }
+  async function drawNotes(box) {
+    box.append(btn("btn-ghost c-back", "← Vissza", () => go("feed")));
+    const l = el("div", "c-notes"); l.append(el("p", "hint", "Betöltés…")); box.append(l);
+    try {
+      const r = await rest("notifications?select=*,actor:profiles!actor_id(username,display_name)&order=created_at.desc&limit=40") || [];
+      l.replaceChildren(); if (!r.length) l.append(el("p", "hint", "Még nincs értesítésed."));
+      r.forEach(n => { const it = el("div", "c-note" + (n.read_at ? "" : " new")); it.append(avatar(n.actor));
+        it.append(el("span", null, (n.actor ? nameOf(n.actor) + " " : "") + (n.text || NOTE_TXT[n.kind] || "")), el("small", "hint", ago(n.created_at)));
+        if (n.actor_id) it.onclick = () => openProfile(n.actor_id); l.append(it) });
+      if (r.some(n => !n.read_at)) { await rest("notifications?read_at=is.null&user_id=eq." + ses.uid, { method: "PATCH", json: { read_at: new Date().toISOString() } }); ui.unread = 0 }
+    } catch (e) { l.replaceChildren(el("p", "hint err", e.message)) }
+  }
+  async function drawMod(box) {
+    box.append(btn("btn-ghost c-back", "← Vissza", () => go("feed")), el("h2", "c-h2", "Nyitott jelentések"));
+    const l = el("div", "c-mod"); l.append(el("p", "hint", "Betöltés…")); box.append(l);
+    try {
+      const r = await rest("reports?status=eq.open&select=*&order=created_at.asc&limit=50") || [];
+      l.replaceChildren(); if (!r.length) l.append(el("p", "hint", "Nincs nyitott jelentés."));
+      r.forEach(x => { const c = el("div", "panel c-report"); c.append(el("b", null, (REASONS.find(y => y[0] === x.reason) || ["", x.reason])[1]),
+          el("span", "hint", x.target_type + " #" + x.target_id + " · " + ago(x.created_at))); if (x.note) c.append(el("p", null, x.note));
+        const row = el("div", "btnrow"), done = async o => { await rpc("resolve_report", { rid: x.id, outcome: o }); c.remove() };
+        if (x.target_type === "post") row.append(btn("btn-main", "Bejegyzés elrejtése", e => act(e.currentTarget, async () => { await rpc("moderate_post", { pid: +x.target_id, hide: true }); await done("actioned") }, "Elrejtve")));
+        if (x.target_type === "comment") row.append(btn("btn-main", "Hozzászólás elrejtése", e => act(e.currentTarget, async () => { await rpc("moderate_comment", { cid: +x.target_id, hide: true }); await done("actioned") }, "Elrejtve")));
+        if (x.target_type === "profile") row.append(btn("btn-main", "Kitiltás 7 napra", e => act(e.currentTarget, async () => { await rpc("ban_user", { uid: x.target_id, until: new Date(Date.now() + 7 * 864e5).toISOString() }); await done("actioned") }, "Kitiltva")));
+        row.append(btn("btn-ghost", "Elutasítás", e => act(e.currentTarget, () => done("dismissed"), "Lezárva"))); c.append(row); l.append(c) });
+    } catch (e) { l.replaceChildren(el("p", "hint err", e.message)) }
+  }
+
+  /* ---------- the community tab ---------- */
+  function go(view) { ui.view = view; if (view === "feed") { ui.group = null; ui.profile = null; resetFeed() } render(); if (view === "feed") loadMore() }
+  function drawList() {
+    const l = document.getElementById("cFeed"); if (!l) return; l.replaceChildren();
+    ui.list.forEach(p => l.append(postCard(p)));
+    if (!ui.loading && !ui.err && !ui.list.length && ui.done) l.append(el("div", "empty", ui.feed === "following" ? "A követett horgászaid még nem posztoltak. Nézz körül a Népszerű vagy a Legújabb fülön!" : "Még nincs bejegyzés. Oszd meg az első fogásod vagy tipped!"));
+    if (ui.err) l.append(el("p", "hint err", ui.err), btn("btn-ghost", "Újra", () => loadMore()));
+    if (ui.loading) l.append(el("p", "hint c-loading", "Betöltés…"));
+    if (!ui.done && !ui.loading && !ui.err && ui.list.length) {
+      const more = btn("btn-ghost c-moreposts", "Továbbiak", () => loadMore()); l.append(more);
+      if ("IntersectionObserver" in window) { const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); loadMore() } }); io.observe(more) }
+    }
+  }
+  function signInView(box) {
+    const p = el("div", "panel c-auth");
+    p.append(el("h2", "c-h2", "Lépj be a Közösségbe"), el("p", "hint", "Egy e-mail-címmel, jelszó nélkül: küldünk egy 6 jegyű kódot. A naplód ettől nem kerül fel sehová, csak az, amit kifejezetten megosztasz."));
+    const email = el("input"); email.type = "email"; email.autocomplete = "email"; email.placeholder = "nev@pelda.hu"; email.maxLength = 120;
+    const code = el("input"); code.type = "text"; code.inputMode = "numeric"; code.autocomplete = "one-time-code"; code.placeholder = "6 jegyű kód"; code.maxLength = 10;
+    const step2 = el("div", "c-step2"); step2.hidden = true;
+    const send = btn("btn-main", "Kód küldése", e => { const v = email.value.trim(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { K.toast("Adj meg egy érvényes e-mail-címet."); return }
+      act(e.currentTarget, async () => { await sendCode(v); step2.hidden = false; code.focus() }, "Elküldtük a kódot. Nézd meg a leveleidet (a spamet is).") });
+    const ok = btn("btn-main", "Belépés", e => { const v = code.value.replace(/\s/g, ""); if (!/^\d{6,10}$/.test(v)) { K.toast("Írd be a levélben kapott kódot."); return }
+      act(e.currentTarget, async () => { await verifyCode(email.value.trim(), v); meLoaded = false; await loadMe(); render() }) });
+    step2.append(field("Kód", code), ok);
+    p.append(field("E-mail-cím", email), send, step2,
+      el("p", "hint", "A belépéssel elfogadod a Felhasználási feltételeket és az Adatkezelési tájékoztatót (Profil → Az appról). 16 év alatt csak szülői hozzájárulással."));
+    box.append(p);
+  }
+  function createProfileView(box) {
+    const p = el("div", "panel c-auth");
+    p.append(el("h2", "c-h2", "Hozd létre a profilod"), el("p", "hint", "A felhasználóneved mások is látják. 3–20 karakter: kisbetű, szám, pont, aláhúzás."));
+    const u = el("input"); u.type = "text"; u.maxLength = 20; u.placeholder = "pl. tiszai_balinos"; u.autocapitalize = "none";
+    const dn = textInput("", 40, "Megjelenő név (nem kötelező)");
+    p.append(field("Felhasználónév", u), field("Megjelenő név", dn), btn("btn-main", "Profil létrehozása", e => {
+      const v = u.value.trim().toLowerCase(); if (!/^[a-z0-9_.]{3,20}$/.test(v)) { K.toast("A felhasználónév 3–20 karakter: kisbetű, szám, pont, aláhúzás."); return }
+      act(e.currentTarget, async () => {
+        try { await rest("profiles", { method: "POST", json: { id: ses.uid, username: v, display_name: dn.value.trim() || null } }) }
+        catch (err) { throw new Error(err.status === 409 ? "Ez a felhasználónév foglalt." : err.message) }
+        await loadMe(); go("feed");
+      }, "Kész, üdv a Közösségben!") }));
+    p.append(btn("no", "Kijelentkezés", async () => { await signOut(); render() }));
+    box.append(p);
+  }
+  async function render() {
+    const box = document.getElementById("community"); if (!box) return; box.replaceChildren();
+    if (!cfg().url || !cfg().key) {
+      const p = el("div", "panel c-off"); p.append(el("h2", "c-h2", "A Közösség hamarosan indul"),
+        el("p", null, "Itt láthatod majd más horgászok fogásait, tippjeit és kérdéseit, követheted őket, csatlakozhatsz csoportokhoz, és megnézheted a ranglistákat."),
+        el("p", "hint", "A szerver még nincs bekapcsolva ebben a verzióban. A naplód addig is (és utána is) teljesen a telefonodon marad, internet nélkül is működik."));
+      box.append(p); return;
+    }
+    if (!ses) { signInView(box); return }
+    if (!meLoaded) { box.append(el("p", "hint", "Betöltés…")); try { await loadMe() } catch (e) { box.replaceChildren(el("p", "hint err", e.message), btn("btn-ghost", "Újra", () => render())); return } render(); return }
+    if (!me) { createProfileView(box); return }
+    // top bar: views + notifications + new post
+    const bar = el("div", "c-bar"), views = el("div", "seg c-views");
+    [["feed", "Feed"], ["groups", "Csoportok"], ["ranks", "Ranglista"]].forEach(([k, l]) => { const b = btn(null, l, () => go(k)); b.setAttribute("aria-pressed", String(ui.view === k || (k === "groups" && ui.view === "group"))); views.append(b) });
+    const bell = btn("c-bell", null, () => go("notes"), "bell"); bell.setAttribute("aria-label", "Értesítések"); const bn = el("b", null, ui.unread ? String(ui.unread) : ""); bn.hidden = !ui.unread; bell.append(bn);
+    bar.append(views, bell); box.append(bar);
+    if (ui.view === "groups") { await drawGroups(box); return }
+    if (ui.view === "ranks") { await drawRanks(box); return }
+    if (ui.view === "notes") { await drawNotes(box); return }
+    if (ui.view === "mod") { await drawMod(box); return }
+    if (ui.view === "profile") drawProfile(box);
+    else if (ui.view === "group") { box.append(btn("btn-ghost c-back", "← Csoportok", () => go("groups"))); const g = ui.group, h = el("section", "c-prof"); h.append(el("h2", null, g.name), el("p", "hint", g.description || "")); box.append(h) }
+    else {
+      const tabs = el("div", "chips c-feedtabs");
+      [["foryou", "Neked"], ["following", "Követettek"], ["popular", "Népszerű"], ["latest", "Legújabb"]].forEach(([k, l]) => { const b = btn("pill" + (ui.feed === k ? " on" : ""), l, () => { ui.feed = k; resetFeed(); render(); loadMore() });
+        b.setAttribute("aria-pressed", String(ui.feed === k)); tabs.append(b) });
+      box.append(tabs);
+    }
+    if (ui.view !== "profile" || ui.profile.id === ses.uid) box.append(btn("btn-main c-new", "Új bejegyzés", () => compose(ui.view === "group" ? ui.group.id : null), "plus"));
+    const l = el("div", "c-feed"); l.id = "cFeed"; box.append(l); drawList();
+    if (!ui.list.length && !ui.loading && !ui.done && !ui.err) loadMore();
+    if (!ui.groups) loadGroups().catch(() => {});
+    loadUnread();
+  }
+  // Back: the open sheet, then a sub-view, then nothing (the app handles the rest)
+  function back() {
+    if (ui.sheet) { closeSheet(); return true }
+    if (document.getElementById("tab-community") && !document.getElementById("tab-community").hidden && ["profile", "group", "notes", "mod", "groups", "ranks"].includes(ui.view)) { go(ui.view === "group" ? "groups" : "feed"); return true }
+    return false;
+  }
+  window.__kapasCommunity = { render, renderMe, shareCatch, back, _ui: ui };
+})();

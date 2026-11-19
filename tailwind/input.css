@@ -285,6 +285,103 @@
   .cm-preview.story { aspect-ratio: 9 / 16; max-width: 260px; }
   .cm-preview img { @apply block h-full w-full; object-fit: cover; }
   .cm-wait { @apply p-4 text-center text-sm; color: var(--muted); }
+  /* segmented switch (Napló: Fogások | Statisztika; Közösség: Feed | Csoportok | Ranglista) */
+  .seg { @apply flex gap-1 rounded-full p-1; background: var(--tint-2); }
+  .seg button { @apply flex-1 rounded-full border-0 px-3 py-2 text-sm font-semibold; min-height: 40px; background: transparent; color: var(--muted); }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--fg); box-shadow: var(--shadow-card); }
+
+  /* ---------- Közösség ---------- */
+  .c-h2 { @apply m-0 text-xl font-semibold; font-family: var(--f-display); }
+  .c-off, .c-auth { @apply flex flex-col gap-3; }
+  .c-step2 { @apply flex flex-col gap-3; }
+  .c-field { @apply flex flex-col gap-1; }
+  .c-field input, .c-field textarea, .c-field select, .c-auth input { @apply w-full rounded-xl border px-3 py-2.5 text-base; border-color: var(--line); background: var(--surface-2); color: var(--fg); font: inherit; }
+  .c-bar { @apply flex items-center gap-2; }
+  .c-views { @apply flex-1; }
+  .c-bell { @apply relative flex h-11 w-11 flex-none items-center justify-center rounded-full border; border-color: var(--edge); background: var(--surface); color: var(--fg); }
+  .c-bell svg { @apply h-5 w-5; }
+  .c-bell b { @apply absolute -right-1 -top-1 min-w-5 rounded-full px-1.5 text-xs font-bold leading-5; background: var(--accent); color: var(--accent-ink); }
+  .c-feedtabs { @apply flex flex-wrap gap-2; }
+  .c-new { @apply flex items-center justify-center gap-2; }
+  .c-new svg { @apply h-5 w-5; }
+  .c-feed { @apply flex flex-col gap-3.5; }
+  .c-post { @apply flex flex-col gap-2.5 rounded-2xl border p-4; border-color: var(--edge); background: var(--surface); box-shadow: var(--shadow-card); }
+  .c-head { @apply flex items-center gap-2; }
+  .c-who { @apply flex min-w-0 flex-1 items-center gap-2.5 border-0 bg-transparent p-0 text-left; color: var(--fg); font: inherit; }
+  .c-name { @apply flex min-w-0 flex-col; }
+  .c-name b, .c-who b { @apply truncate; }
+  .c-name span, .c-who span { @apply truncate text-xs; color: var(--muted); }
+  .c-av { @apply flex h-10 w-10 flex-none items-center justify-center rounded-full text-base font-bold; background: linear-gradient(150deg, var(--hero-a), var(--hero-c)); color: var(--hero-side); font-family: var(--f-display); }
+  .c-av.big { @apply h-16 w-16 text-2xl; }
+  .c-kind { @apply flex-none rounded-full px-2.5 py-1 text-xs font-bold; background: var(--tint-2); color: var(--muted); }
+  .c-kind.k-catch { background: var(--glow-accent); color: var(--accent-txt); }
+  .c-kind.k-question { color: var(--hue-sky); }
+  .c-kind.k-tip { color: var(--hue-teal); }
+  .c-kind.k-gear { color: var(--hue-amber); }
+  .c-more { @apply flex h-10 w-10 flex-none items-center justify-center rounded-full border-0 bg-transparent; color: var(--muted); }
+  .c-more svg { @apply h-5 w-5; }
+  .c-rec { @apply self-start rounded-full px-3 py-1 text-xs font-bold; background: var(--accent); color: var(--accent-ink); }
+  .c-body { @apply m-0 whitespace-pre-wrap leading-relaxed; overflow-wrap: anywhere; }
+  .c-facts { @apply flex flex-wrap gap-1.5; }
+  .c-imgs { @apply grid gap-1.5 overflow-hidden rounded-xl; }
+  .c-imgs.n2, .c-imgs.n4 { grid-template-columns: 1fr 1fr; }
+  .c-imgs.n3 { grid-template-columns: 2fr 1fr; }
+  .c-imgs img { @apply block h-full w-full; object-fit: cover; aspect-ratio: 4 / 3; background: var(--tint-2); }
+  .c-imgs.n1 img { aspect-ratio: auto; max-height: 420px; }
+  .c-acts { @apply flex items-center gap-1 border-t pt-1.5; border-color: var(--line-soft); }
+  .c-act { @apply flex items-center gap-1.5 rounded-full border-0 bg-transparent px-3 text-sm font-semibold; min-height: 40px; color: var(--muted); }
+  .c-act svg { @apply h-5 w-5; }
+  .c-act.on { color: var(--accent-txt); }
+  .c-act.on svg { fill: currentColor; }
+  .c-act:last-child { @apply ml-auto; }
+  .c-loading, .c-moreposts { @apply self-center; }
+  .c-sheet { @apply flex flex-col gap-3; }
+  .c-menu { @apply flex flex-col gap-2; }
+  .c-reasons { @apply flex flex-wrap gap-2; }
+  .c-comments { @apply flex max-h-96 flex-col gap-3 overflow-y-auto; }
+  .c-comment { @apply flex items-start gap-2.5; }
+  .c-comment > div { @apply min-w-0 flex-1; }
+  .c-comment p { @apply m-0 whitespace-pre-wrap; overflow-wrap: anywhere; }
+  .c-chead { @apply flex items-baseline gap-2 text-sm; }
+  .c-chead span { @apply text-xs; color: var(--muted); }
+  .c-compose { @apply flex items-end gap-2; }
+  .c-compose textarea { @apply min-w-0 flex-1 rounded-xl border px-3 py-2; border-color: var(--line); background: var(--surface-2); color: var(--fg); font: inherit; }
+  .c-pv { @apply grid grid-cols-4 gap-1.5; }
+  .c-pv img { @apply w-full rounded-lg; aspect-ratio: 1; object-fit: cover; }
+  .c-pick { @apply flex flex-col gap-1 rounded-xl p-2; background: var(--tint); }
+  .c-pickrow { @apply flex items-center gap-2.5 rounded-lg px-2 py-2 text-sm; min-height: 40px; }
+  .c-pickrow.fixed { @apply font-semibold; }
+  .c-pickrow input { @apply h-5 w-5; accent-color: var(--water); }
+  .c-sheet > input[type="text"] { @apply w-full rounded-xl border px-3 py-2.5; border-color: var(--line); background: var(--surface-2); color: var(--fg); font: inherit; }
+  .c-prof { @apply flex flex-col gap-3 rounded-2xl border p-4; border-color: var(--edge); background: var(--surface); }
+  .c-prof h2, .c-proftop h2 { @apply m-0 text-xl; font-family: var(--f-display); }
+  .c-proftop { @apply flex items-center gap-3; }
+  .c-proftop > div { @apply flex min-w-0 flex-col; overflow-wrap: anywhere; }
+  .c-counts { @apply flex gap-4 text-sm; color: var(--muted); }
+  .c-back { @apply self-start; }
+  .c-me { @apply flex flex-col gap-3; }
+  .c-mepanel { @apply flex flex-col gap-3; }
+  .c-req { @apply flex flex-wrap items-center gap-2 py-1.5; }
+  .c-req > span:not(.c-av) { @apply min-w-0 flex-1; overflow-wrap: anywhere; }
+  .c-merow { @apply flex flex-wrap gap-2; }
+  .c-groups { @apply flex flex-col gap-3; }
+  .c-group { @apply flex flex-col gap-2 rounded-2xl border p-4; border-color: var(--edge); background: var(--surface); }
+  .c-group p { @apply m-0; }
+  .c-gtitle { @apply flex flex-col border-0 bg-transparent p-0 text-left; color: var(--fg); font: inherit; }
+  .c-gtitle b { @apply text-lg; font-family: var(--f-display); }
+  .c-gtitle span { @apply text-sm; color: var(--muted); }
+  .c-rfilt { @apply grid grid-cols-1 gap-2; }
+  .c-ranks { @apply m-0 flex list-none flex-col gap-2 p-0; }
+  .c-rank { @apply flex items-center gap-3 rounded-2xl border p-3; border-color: var(--edge); background: var(--surface); }
+  .c-rpos { @apply flex h-9 w-9 flex-none items-center justify-center rounded-full text-base font-bold; background: var(--tint-2); font-family: var(--f-display); }
+  .c-rank.top1 .c-rpos { background: var(--accent); color: var(--accent-ink); }
+  .c-rank.top2 .c-rpos, .c-rank.top3 .c-rpos { background: var(--water-soft); color: var(--fg); }
+  .c-rsize { @apply flex-none text-right font-bold; color: var(--accent-txt); }
+  .c-notes, .c-mod { @apply flex flex-col gap-2; }
+  .c-note { @apply grid items-center gap-x-2.5 rounded-xl p-2.5; grid-template-columns: auto 1fr; background: var(--surface); }
+  .c-note small { grid-column: 2; }
+  .c-note.new { box-shadow: inset 3px 0 0 var(--accent); }
+  .c-report { @apply flex flex-col gap-2; }
   /* widget preview in Beállítások: the same Evergreen panel as the home-screen widget */
   .wpv { @apply mb-3 flex flex-col gap-1.5 rounded-3xl p-4; background: linear-gradient(150deg, var(--hero-a), var(--hero-b) 55%, var(--hero-c)); color: var(--hero-side); box-shadow: var(--shadow-pop); }
   .wpv-top { @apply flex items-center justify-between gap-2 text-xs; color: var(--hero-lbl); }

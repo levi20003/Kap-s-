@@ -3,7 +3,7 @@ const plugin = require('tailwindcss/plugin');
 
 // the app's theme is an attribute: dark by default, light under data-theme="light"
 module.exports = {
-  content: [path.join(__dirname, '../app/src/main/assets/index.html')],
+  content: [path.join(__dirname, '../app/src/main/assets/index.html'), path.join(__dirname, '../app/src/main/assets/community.js')],
   corePlugins: { preflight: false },
   // words that also appear in the hand-written CSS; as utilities they would reset transforms without the base layer
   blocklist: ['transform', 'filter', 'backdrop-filter'],

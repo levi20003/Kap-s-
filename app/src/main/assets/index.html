@@ -695,7 +695,8 @@ button{transition:transform .15s}
 
   <!-- ===== Fogások ===== -->
   <div id="tab-list" class="wrap" role="main" style="gap:16px" hidden>
-    <div class="pagehead"><span class="ic" data-ic="list"></span><div><h1>Fogásaid</h1><p>Minden fogás egy helyen: keresés, szűrés, megosztás</p></div></div>
+    <div class="pagehead"><span class="ic" data-ic="list"></span><div><h1>Napló</h1><p>Minden fogás egy helyen: keresés, szűrés, megosztás</p></div></div>
+    <div class="seg" role="group" aria-label="Napló nézet"><button type="button" data-go="list">Fogások</button><button type="button" data-go="stats">Statisztika</button></div>
     <section>
       <div class="sechead">
         <h2><span class="ic" data-ic="list"></span><span id="listTitle">Fogások</span></h2>
@@ -710,7 +711,8 @@ button{transition:transform .15s}
 
   <!-- ===== Statisztika ===== -->
   <div id="tab-stats" class="wrap" role="main" style="gap:22px" hidden>
-    <div class="pagehead"><span class="ic" data-ic="stats"></span><div><h1>Statisztika</h1><p>Mi, mikor, mivel: a számaid és a kihívásaid</p></div></div>
+    <div class="pagehead"><span class="ic" data-ic="stats"></span><div><h1>Napló</h1><p>Mi, mikor, mivel: a számaid és a kihívásaid</p></div></div>
+    <div class="seg" role="group" aria-label="Napló nézet"><button type="button" data-go="list">Fogások</button><button type="button" data-go="stats">Statisztika</button></div>
     <section class="yearcard" id="yearCard" hidden></section>
     <section id="gameSec" aria-label="Kap-ás Kihívások"></section>
     <div class="kpis" id="kpis"></div>
@@ -754,6 +756,12 @@ button{transition:transform .15s}
     </section>
   </div>
 
+  <!-- ===== Közösség (community.js, loaded on first open) ===== -->
+  <div id="tab-community" class="wrap" role="main" style="gap:16px" hidden>
+    <div class="pagehead"><span class="ic" data-ic="users"></span><div><h1>Közösség</h1><p>Fogások, tippek és kérdések más horgászoktól</p></div></div>
+    <div id="community"></div>
+  </div>
+
   <!-- ===== Térkép ===== -->
   <div id="tab-map" class="wrap" role="main" style="gap:12px" hidden>
     <div class="pagehead"><span class="ic" data-ic="pin"></span><div><h1>Térkép</h1><p>A helyeid és a fogásaid a térképen</p></div></div>
@@ -768,7 +776,8 @@ button{transition:transform .15s}
 
   <!-- ===== Beállítások ===== -->
   <div id="tab-more" class="wrap" role="main" style="gap:22px" hidden>
-    <div class="pagehead"><span class="ic" data-ic="more"></span><div><h1>Beállítások</h1><p>Halfajok, értesítések, widget, mentés</p></div></div>
+    <div class="pagehead"><span class="ic" data-ic="user"></span><div><h1>Profil</h1><p>A közösségi profilod, halfajok, értesítések, widget, mentés</p></div></div>
+    <section id="meSec" hidden></section>
     <section>
       <div class="sechead"><h2><span class="ic" data-ic="fish"></span>Halfajaim</h2></div>
       <div class="panel">
@@ -863,10 +872,10 @@ button{transition:transform .15s}
   <div class="in">
     <i class="tabind" id="tabind" aria-hidden="true"></i>
     <button role="tab" data-tab="home" aria-selected="true"><span data-ic="home"></span>Kezdőlap</button>
-    <button role="tab" data-tab="list" aria-selected="false"><span data-ic="list"></span>Fogások</button>
-    <button role="tab" data-tab="stats" aria-selected="false"><span data-ic="stats"></span>Statisztika</button>
+    <button role="tab" data-tab="list" aria-selected="false"><span data-ic="list"></span>Napló</button>
+    <button role="tab" data-tab="community" aria-selected="false"><span data-ic="users"></span>Közösség</button>
     <button role="tab" data-tab="map" aria-selected="false"><span data-ic="pin"></span>Térkép</button>
-    <button role="tab" data-tab="more" aria-selected="false"><span data-ic="more"></span>Beállítások</button>
+    <button role="tab" data-tab="more" aria-selected="false"><span data-ic="user"></span>Profil</button>
   </div>
 </nav>
 
@@ -1134,6 +1143,15 @@ button{transition:transform .15s}
 
   /* ---------- icons ---------- */
   const ICONS={
+    users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" />',
+    user:'<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />',
+    heart:'<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />',
+    message:'<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />',
+    bookmark:'<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />',
+    share:'<circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><line x1="8.59" x2="15.42" y1="13.51" y2="17.49" /><line x1="15.41" x2="8.59" y1="6.51" y2="10.49" />',
+    send:'<path d="m22 2-7 20-4-9-9-4Z" /><path d="M22 2 11 13" />',
+    image:'<rect width="18" height="18" x="3" y="3" rx="2" ry="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />',
+    dots:'<circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" />',
     timer:'<line x1="10" x2="14" y1="2" y2="2" /> <line x1="12" x2="15" y1="14" y2="11" /> <circle cx="12" cy="14" r="8" />',
     play:'<polygon points="6 3 20 12 6 21 6 3" />',
     flag:'<path d="M7 22V2l10 5-10 5" />',
@@ -1180,7 +1198,9 @@ button{transition:transform .15s}
   const wxIconName=c=>c<=1?"sunny":c<=3?"cloud":(c===45||c===48)?"fog":(c>=71&&c<=77)||c===85||c===86?"snow":c>=95?"storm":"rain";
 
   /* ---------- navigation + motion ---------- */
-  const TABS=["home","list","stats","map","more"];
+  const TABS=["home","list","stats","community","map","more"];
+  // the tab bar has 5 buttons; Statisztika is the second half of Napló (a switch at the top of both)
+  const TAB_BTN={home:"home",list:"list",stats:"list",community:"community",map:"map",more:"more"},TAB_POS=["home","list","community","map","more"];
   const reduced=()=>{try{return matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){return false}};
   let enterNext=true; // the first paint animates too
   function go(tab){
@@ -1210,9 +1230,10 @@ button{transition:transform .15s}
     $("yearLabel").textContent=y;
     $("prevYear").disabled=y<=Math.min(ys[0],NOW_Y-5);
     $("nextYear").disabled=y>=NOW_Y;
-    $("yearbar").hidden=state.tab==="more";
-    document.querySelectorAll(".tabbar button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===state.tab)));
-    $("tabind").style.setProperty("--ti",TABS.indexOf(state.tab));
+    $("yearbar").hidden=state.tab==="more"||state.tab==="community";
+    document.querySelectorAll(".tabbar button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===TAB_BTN[state.tab])));
+    $("tabind").style.setProperty("--ti",TAB_POS.indexOf(TAB_BTN[state.tab]));
+    document.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.go===state.tab)));
     TABS.forEach(t=>{$("tab-"+t).hidden=state.tab!==t});
     const st=stats(y);
     if(state.tab==="home")renderHome(st);
@@ -1220,6 +1241,8 @@ button{transition:transform .15s}
     if(state.tab==="stats")renderStats();
     if(state.tab==="map")renderMap();
     if(state.tab==="more")renderMore(st);
+    // only when the tab is opened: the app re-renders on many events (weather, sync), which must not wipe a half-typed form there
+    if(state.tab==="community"&&enterNext)withCommunity(c=>c.render());
     if(enterNext){enterNext=false;if(state.tab!=="map")playEnter($("tab-"+state.tab))}
   }
 
@@ -1899,6 +1922,7 @@ button{transition:transform .15s}
     const have=new Set(state.species.map(s=>norm(s.name)));
     const chips=$("chips");chips.replaceChildren();
     COMMON.filter(n=>!have.has(norm(n))).forEach(n=>{const b=el("button","chip","+ "+n);b.type="button";b.onclick=()=>addSpecies(n);chips.append(b)});
+    $("meSec").hidden=!window.__kapas.cfg().url;if(!$("meSec").hidden)withCommunity(C=>C.renderMe($("meSec")));
     renderNotify();renderWidgetBox();renderAutoBk();renderLureBox();renderSeasonPills();
     $("verLine").textContent=appVersionText();
   }
@@ -1936,6 +1960,23 @@ button{transition:transform .15s}
   /* ---------- big map ---------- */
   let bigMap=null,bigLayer=null;
   // leaflet (150 KB) is loaded the first time a map is opened, not at every start
+  /* ---------- Közösség: configuration and the lazy loader of community.js ----------
+     The owner's Supabase project: its URL and the PUBLIC anon (publishable) key. Both are meant to be public; every permission is enforced by
+     row level security in the database (supabase/migrations). NEVER put the service_role key here. Empty = the community is not switched on. */
+  const SUPABASE_URL="",SUPABASE_ANON_KEY="";
+  function withCommunity(cb){
+    if(window.__kapasCommunity){cb(window.__kapasCommunity);return}
+    if(!withCommunity.q){withCommunity.q=[];const sc=document.createElement("script");sc.src="community.js";
+      sc.onload=()=>{const q=withCommunity.q;withCommunity.q=null;const C=window.__kapasCommunity;if(C)q.forEach(f=>f(C))};
+      sc.onerror=()=>{withCommunity.q=null;sc.remove();toast("A Közösség nem töltött be.")};document.head.append(sc)}
+    withCommunity.q.push(cb);
+  }
+  // what community.js may use from the app (it never writes the fishing log)
+  window.__kapas={cfg:()=>({url:(window.__kapasCfg&&window.__kapasCfg.url)||SUPABASE_URL,key:(window.__kapasCfg&&window.__kapasCfg.key)||SUPABASE_ANON_KEY}),
+    el:(...a)=>el(...a),mkIc:(...a)=>mkIc(...a),toast:(...a)=>toast(...a),buzz:k=>buzz(k),go:t=>go(t),reducedMotion:()=>reducedMotion(),
+    catches:()=>state.catches.slice(),species:()=>state.species.slice(),spName:id=>spName(id),fmtDate:d=>fmtDate(d),fmtTime:d=>fmtTime(d),
+    mediaData:c=>mediaData(c),loadImg:u=>loadImg(u),shareDataUrl:(u,t,n)=>shareDataUrl(u,t,n),closeViewer:()=>closeViewer(),
+    lockScroll:on=>{document.body.style.overflow=on?"hidden":""},android:()=>ANDROID};
   function withLeaflet(cb){
     if(window.L){cb();return}
     if(!withLeaflet.q){withLeaflet.q=[];const sc=document.createElement("script");sc.src="lib/leaflet.js";
@@ -2068,6 +2109,8 @@ button{transition:transform .15s}
     const share=el("button","btn-ghost","Kártya megosztása");share.type="button";share.onclick=()=>{view.card=cardPref();renderViewer()};
     const edit=el("button","btn-main","Szerkesztés");edit.type="button";edit.onclick=()=>{const id=c.id;view=null;sh.classList.remove("viewing");openEditor({mode:"edit",id,fromView:true})};
     act.append(share,edit);sh.append(act);
+    if(window.__kapas.cfg().url){const cm=el("button","btn-ghost","Megosztás a Közösségben");cm.type="button";cm.id="shareCommunity";
+      cm.onclick=()=>{const id=c.id;withCommunity(C=>C.shareCatch(id))};sh.append(cm)}
   }
 
   function renderSheet(){
@@ -3566,6 +3609,7 @@ button{transition:transform .15s}
   /* ---------- back button (Android) ---------- */
   window.__fnBack=function(){
     if(welcome){welcomeNext();return true}
+    if(window.__kapasCommunity&&window.__kapasCommunity.back())return true;
     if(!$("tripWrap").hidden){closeTripSheet();return true}
     if(!$("quickWrap").hidden){closeQuick();return true}
     if(!$("picker").hidden){closePicker();return true}
@@ -3830,6 +3874,8 @@ button{transition:transform .15s}
   $("addLater").onclick=()=>openEditor({mode:"create"});
   $("catchSearch").oninput=e=>{state.q=e.target.value;render()};
   document.querySelectorAll(".tabbar button").forEach(b=>b.onclick=()=>go(b.dataset.tab));
+  document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>go(b.dataset.go));
+  window.__fnGo=t=>{if(TABS.includes(t))go(t)};
 
   state.catches=data.catches.slice();closeOldTrip();sync();
   renderAutoBk();renderGAcct();applySeason();applyTheme();

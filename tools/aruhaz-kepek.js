@@ -83,7 +83,7 @@ function wxMock(now){
   await q.locator('#sheet .btn-ghost',{hasText:'Kártya megosztása'}).click();await q.waitForTimeout(300);
   await q.locator('#sheet .pill',{hasText:'Trófea'}).click();await q.waitForSelector('#sheet .cm-preview img');await q.waitForTimeout(500);
   await q.screenshot({path:TMP+'/t1.png'});await q.evaluate(()=>{window.__fnBack();window.__fnBack()});
-  await q.locator('.tabbar button[data-tab="stats"]').click();await q.waitForTimeout(400);
+  await q.evaluate(()=>window.__fnGo('stats'));await q.waitForTimeout(400);
   await top(q,'#patSec',-16);await q.screenshot({path:TMP+'/s5.png'});
   await top(q,'#offSec',-16);await q.screenshot({path:TMP+'/s6.png'});
   await ctx.close();
@@ -96,7 +96,7 @@ function wxMock(now){
   {const c2=await b.newContext({viewport:{width:390,height:780},deviceScaleFactor:1,reducedMotion:'reduce',locale:'hu-HU',timezoneId:'Europe/Budapest'});const q2=await c2.newPage();await q2.clock.setFixedTime(dec);
    await q2.addInitScript(({d})=>{localStorage.setItem('fogasnaplo.theme','light');localStorage.setItem('fogasnaplo.welcome','1');localStorage.setItem('fogasnaplo.v1',JSON.stringify(d));window.FogasnaploAndroid={saveThumb(){return''},cleanup(){},getLocation(){},pickPhoto(){},shareImage(u){window.__card=u}}},{d:{species,catches:year}});
    await q2.route('https://**/*',r=>r.abort());await q2.goto(PAGE);await q2.waitForTimeout(600);
-   await q2.locator('.tabbar button[data-tab="stats"]').click();await q2.waitForTimeout(300);await q2.locator('#yearCard .hero-go').click();await q2.waitForTimeout(1200);
+   await q2.evaluate(()=>window.__fnGo('stats'));await q2.waitForTimeout(300);await q2.locator('#yearCard .hero-go').click();await q2.waitForTimeout(1200);
    const card=await q2.evaluate(()=>window.__card);fs.writeFileSync(TMP+'/s8.jpg',Buffer.from(card.split(',')[1],'base64'));await c2.close()}
   // ---------- compositions ----------
   const caps=[['Jó horgászidő ma?','Légnyomás, szél, eső és a folyó vízállása, egy pillantásra.','s1.png'],
