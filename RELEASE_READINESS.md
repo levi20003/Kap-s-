@@ -1,0 +1,80 @@
+# Kapás – kiadási készültség (2026. november 19.)
+
+Ág: `fejlesztesek` (a `main` a régi 1.4-es állapot). A változások **helyben commitolva, nincsenek pusholva**; a push és a kiadás a tulajdonos döntése.
+Jelölés: ✅ kész · 🟡 részben kész · ❌ nem kész · ⛔ blokkoló (nélküle nem adható ki).
+
+## Napló (offline app)
+
+| Terület | Állapot | Megjegyzés |
+|---|---|---|
+| Fogásnapló: rögzítés, szerkesztés, törlés visszavonással, fotó/videó, halfajok | ✅ | böngészős tesztekkel lefedve |
+| Statisztika, év-összefoglaló, kihívások, mintázatok, hivatalos fogási napló | ✅ | a Napló fülön, „Statisztika” váltóval |
+| Tilalmi idők és méretkorlátok (133/2013. VM rendelet + Duna/Tisza) | ✅ | `rules.test.js`; a 2027-es áthelyezett munkanapok (`BRIDGE_DAYS`) a rendelet megjelenésekor |
+| Térkép, helyválasztó, Helyeim | ✅ | internet nélkül jelzi az üres hátteret |
+| Időjárás, vízhozam, horgászidő-értékelés, widget, értesítések | ✅ | a natív részek telefonon nincsenek kipróbálva |
+| Mentés: belső tükör, ZIP, heti mappa, Android felhőmentés, Google Drive | ✅ | a Drive-ot élesben csak telefonon lehet kipróbálni |
+| Adatmegőrzés, migráció | ✅ | a `fogasnaplo.v1` formátuma nem változott; a közösség külön kulcsot használ, migráció nem kellett |
+| Teljesítmény (1000 fogás) | ✅ | fülváltás 0,15–0,4 mp, 4× lassított CPU-val |
+| Biztonság: CSP, a JS-híd fájlelérése, ZIP-visszaállítás | ✅ | `docs/AUDIT.md` C |
+| Valódi telefonos próba | ⛔ | `store/TELEFONOS-TESZT.md` – itt nincs emulátor |
+
+## Közösség
+
+| Terület | Állapot | Megjegyzés |
+|---|---|---|
+| Backend-döntés (Supabase) és architektúra | ✅ | `docs/KOZOSSEG-ARCHITEKTURA.md` |
+| Adatbázis-séma, RLS, rate limit, tiltott szavak, értesítés-triggerek, moderáció, export, fióktörlés | ✅ | 59 teszt valódi PostgreSQL 16-on (Supabase-szerepkörökkel) |
+| Kliens: belépés, profil, feed (4 fül, lapozás), bejegyzés, fogásmegosztás, kedvelés, hozzászólás, mentés, követés, jelentés, letiltás, csoportok, ranglista, értesítések, moderálás | ✅ | `community.test.js`, ál-Supabase ellen |
+| Élő Supabase-projekt | ❌ | a tulajdonos hozza létre (`docs/KOZOSSEG-BEALLITAS.md`); addig a fül „hamarosan indul” |
+| E-mail-kódos belépés élesben (SMTP, levélsablon `{{ .Token }}`) | ❌ | tulajdonosi beállítás |
+| Valódi végponttól végpontig próba (Auth + Storage + RLS egyszerre) | ❌ | csak élő projekten lehetséges |
+| Telefonos push-értesítés közösségi eseményekről | ❌ | most az appon belüli értesítéslista van; a push (FCM/Edge Function) későbbi fejlesztés |
+| Saját közösség létrehozása felhasználóknak | 🟡 | az adatbázis kész rá (moderátor hozhat létre); felhasználói felület későbbre |
+| Profilkép feltöltése | 🟡 | a séma kész (`avatar_path`); most kezdőbetűs avatar |
+| Fióktörlés weboldalon (Play-követelmény) | ❌ | kell egy oldal a `docs/` alá és egy kapcsolati e-mail |
+
+## Jog és áruház
+
+| Terület | Állapot | Megjegyzés |
+|---|---|---|
+| Adatkezelési tájékoztató (napló + Drive) | 🟡 | `docs/adatvedelem.html`; az e-mail-cím helyőrző ⛔ |
+| Adatkezelési tájékoztató – közösségi rész | 🟡 | vázlat a `docs/adatvedelem.html`-ben, **jogászi ellenőrzés kell** |
+| Felhasználási feltételek | 🟡 | `docs/FELHASZNALASI-FELTETELEK-VAZLAT.md`, **jogászi ellenőrzés kell** |
+| GitHub Pages (az adatvédelmi oldal URL-je) | ⛔ | Settings → Pages → `fejlesztesek` / `docs` |
+| Data safety válaszok | ✅ | `store/play-aruhaz.md` (a közösségi rész csak bekapcsolás után kell) |
+| Áruházi leírás, képek, ikon | ✅ | `store/`; a közösség bekapcsolásakor érdemes egy képet a feedről |
+
+## Build és kiadás
+
+| Terület | Állapot | Megjegyzés |
+|---|---|---|
+| Csomagnév `hu.fogasnaplo.app`, targetSdk 36, minSdk 24 | ✅ | a Play 2026. aug. 31-i követelménye teljesül |
+| `build.sh` (APK) | ✅ | itt is lefordult eldobható kulccsal, 1,4 MB |
+| AAB, kiadási workflow | ✅ | a CI-ban ellenőrizve (a mostani helyi változások még nincsenek pusholva) |
+| R8 / ProGuard | ✅ nem szükséges | WebView-app, kis méret; a Play-szolgáltatás könyvtárai miatt később szűkíthető |
+| Splash screen | ✅ | Android 12+ rendszer-splash az ikonnal |
+| Összeomlás-naplózás | ✅ | helyi hibanapló a visszajelző levélben + Play Console Vitals; harmadik fél nélkül |
+| Visszajelzési e-mail (`FEEDBACK_EMAIL`) | ⛔ | a kiadási workflow nélküle megáll |
+| Valódi aláírókulcs a GitHubon, Google Cloud OAuth-kliens a valódi apphoz | ⛔ | `store/KIADAS.md`, `store/GOOGLE-BEJELENTKEZES.md` |
+| Zárt teszt: 12 tesztelő × 14 nap | ⛔ | új személyes Play-fióknál kötelező |
+
+## Lefuttatott tesztek (2026. 11. 19., ebben a környezetben)
+
+| Teszt | Eredmény |
+|---|---|
+| `tests/rules.test.js` (tilalmi számítás) | 20 ellenőrzés, mind rendben |
+| `tests/browser.test.js` (napló, mentés, navigáció, widget, értesítés-ütemezés, 320–412 px) | 305 ellenőrzés, mind rendben |
+| `tests/login.test.js` (Google-fiók felülete, 5 szélesség × 2 téma) | 1115 ellenőrzés, 0 hiba |
+| `tests/community.test.js` (közösségi kliens, ál-Supabase) | 41 ellenőrzés, mind rendben |
+| `tests/db/run.sh` (séma + RLS, PostgreSQL 16) | 59 ellenőrzés, mind rendben |
+| `build.sh` | sikeres APK |
+
+**Nem futott** (és nem tekintem sikeresnek): valódi telefon / emulátor; élő Supabase (Auth, Storage); az AAB a mostani változásokkal (a CI a push után építi meg).
+
+## Megmaradt kockázatok
+
+- A natív részek (értesítés, widget, kamera, videó, Drive, Google-belépés) csak kódszinten ellenőrzöttek.
+- A tiltottszó-szűrő egyszerű szólista: a moderátori munkát nem váltja ki.
+- A ranglista hitelessége a moderátor ellenőrzésén múlik (fotó + méret); visszaélésnél a jelentés és a kitiltás a védelem.
+- Az `eval`-t a CSP `file://` alatt a Chromium nem tiltotta; a fő XSS-védelem az, hogy más szövege soha nem kerül HTML-ként az oldalba.
+- Egy másik app indíthat fogásrögzítést az exportált `ACTION_QUICK` intenttel (kis kár, a felhasználó látja; `docs/AUDIT.md` C2).

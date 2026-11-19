@@ -52,9 +52,11 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 - Vissza gomb: API 33+ `OnBackInvokedCallback` (Android 16-tól csak ez működik), régebben `onBackPressed`; mindkettő `handleBack()` → `__fnBack`.
 - Térkép: a fogás helye `coordsOf(c)` (kézi `place`, ennek híján az automatikus `gps`); a csak GPS-es fogás kék (`.pin.gps`) jelölőt kap.
 - Helyválasztó: a fogás GPS-helyén nyílik, a jelölő előre ott van; 12-es nagyítás alatt a koppintás csak ránagyít (pontatlan jelölés ellen).
-- **Öt fül** (`TABS` = home, list, stats, map, more; `go(tab)` vált, `render()` rajzolja az aktívat):
-  Kezdőlap (hős-összesítő, mai horgászidő, halfaj-számlálók, rekordok), Fogások (lista, keresés, szűrők), Statisztika (összefoglaló csempék + diagramok),
-  Térkép, Beállítások (halfajaim, értesítések, biztonsági mentés, verzió). A Kezdőlapon csak az kell, ami a vízparton: régebbi fogások adatai nem.
+- **Fülsáv (2026. nov.): Kezdőlap · Napló · Közösség · Térkép · Profil.** `TABS` = home, list, stats, community, map, more; `go(tab)` vált
+  (`window.__fnGo` is), `render()` rajzolja az aktívat. A Statisztikának nincs gombja: a Napló tetején a „Fogások | Statisztika” váltó (`.seg`),
+  és a `TAB_BTN` szerint ilyenkor is a Napló gomb világít. A Profil (`more`) tetején a közösségi fiók (`#meSec`), alatta a régi beállítások.
+  Kezdőlap (hős-összesítő, mai horgászidő, halfaj-számlálók, rekordok), Napló (lista, keresés, szűrők / statisztika),
+  Térkép, Profil (közösségi fiók, halfajaim, értesítések, widget, biztonsági mentés, verzió). A Kezdőlapon csak az kell, ami a vízparton: régebbi fogások adatai nem.
   Új funkciónak először a helyét döntsd el, ne a Kezdőlapra tedd alapból.
 - Kezdőlap → Időjárás: a hely kézi (`wxPlace()`, alapból **Szeged**; a fejléc helygombja: település-keresés az Open-Meteo geocodinggal,
   vagy egyszeri „Jelenlegi helyem”). Az időjárás **soha nem kér GPS-t magától** (akkumulátor). Mutatja: értékelés (1–5), hőmérséklet, szél/lökés,
@@ -142,6 +144,19 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 - Internet nélkül: időjárás „Nincs internet…” (15 mp-es `fetchT` után is), a térkép üres hátterénél `.map-offline` jelzés (`tileerror`/`tileload`).
 - Ha a WebView renderelője összeomlik, a `MainActivity` újraindítja magát (`onRenderProcessGone`).
 
+## Közösség (Supabase)
+
+- Döntés és architektúra: `docs/KOZOSSEG-ARCHITEKTURA.md`; a tulajdonos teendői: `docs/KOZOSSEG-BEALLITAS.md`; audit: `docs/AUDIT.md`; állapot: `RELEASE_READINESS.md`.
+- Séma, RLS, triggerek (rate limit, tiltott szavak, számlálók, értesítések), moderáció, export, fióktörlés: `supabase/migrations/0001_community.sql`.
+  Új migráció új fájlba (`0002_…`), a meglévőt ne írd át, ha már élesben fut.
+- Kliens: `app/src/main/assets/community.js`, a Közösség fül első megnyitásakor töltődik (`withCommunity`); az app API-ját a `window.__kapas` adja.
+  Konfiguráció: `SUPABASE_URL`, `SUPABASE_ANON_KEY` az `index.html`-ben (a publikus kulcs; **a service_role kulcs soha**); üresen „hamarosan indul”.
+  A tesztek `window.__kapasCfg`-gel állítják be. Munkamenet: `fogasnaplo.kozosseg` (token, frissítő token), a napló kulcsaihoz nem nyúl.
+- Szabályok: más felhasználó szövege csak `textContent`-ként; a napló semmit nem tölt fel magától; fogásmegosztásnál csak a bepipált mezők,
+  koordináta / helynév / megjegyzés soha (az adatbázis `catch_ok` CHECK-je is tiltja). Feed: kurzoros lapozás (`created_at`, `id`), 20-asával.
+- A Közösség csak fülváltáskor rajzolódik újra (az app sok eseményre újrarajzol, ez nem törölheti a félig kitöltött űrlapot).
+- CSP (`<meta http-equiv="Content-Security-Policy">` az `index.html`-ben): új külső cím csak oda felvéve működik.
+
 ## Tesztek és CI
 
 - `cd tests && npm ci && npx playwright install chromium && npm test`: tilalmi számítás (`rules.test.js`) és böngészős tesztek ál-Android híddal (`browser.test.js`).
@@ -153,6 +168,10 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   nincs net, feltöltés, kész, hosszú név, másik telefon, letöltés, visszaállítva, újra kéri, megtelt, kijelentkezés, új telefon, üdvözlő) 320–800 px-en,
   világos és sötét témában: szöveg, gombok (és tiltásuk), 40 px-es érintési cél, túlcsordulás, a híd hívásai. `node login.test.js <mappa>` képet is ment.
   A túlcsordulás-teszt 320 px-en is fut (a fejléc 340 px alatt összébb húzódik).
+- `community.test.js` (az `npm test` része): a közösségi kliens egy ál-Supabase ellen (belépés, profil, feed + lapozás, XSS, kedvelés, hozzászólás,
+  jelentés, fogásmegosztás koordináta nélkül, csoport, ranglista, profil, export, fióktörlés, offline). `SHOTS=<mappa>` képernyőképet is ment.
+- `tests/db/run.sh`: a migrációk és 59 jogosultsági teszt valódi PostgreSQL-en (helyben `runuser -u postgres`, CI-ban `PSQL="sudo -u postgres psql"`).
+- `PW_CHROMIUM=/opt/pw-browsers/chromium`: egy előre telepített Chromiummal futnak a böngészős tesztek (ha a rögzített Playwright-böngésző nincs meg).
 - Új funkcióhoz tegyél tesztet a `browser.test.js`-be. A GitHub Actions (`.github/workflows/ci.yml`) minden pushnál lefuttatja, és a `build.sh`-val egy eldobható CI-kulccsal megépíti az APK-t.
 
 ## Adattárolás

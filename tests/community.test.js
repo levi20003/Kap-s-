@@ -8,6 +8,8 @@ require('http').createServer((q, r) => { const f = path.join(ASSETS, decodeURICo
   if (!f.startsWith(ASSETS) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
   r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(47829, '127.0.0.1').unref();
 const PAGE = 'http://127.0.0.1:47829/index.html', SB = 'https://kapas-teszt.supabase.co', KEY = 'anon-publishable-key';
+const SHOTS = process.env.SHOTS || ''; // a folder: screenshots of the community screens
+const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: SHOTS + '/' + n + '.png' }) };
 let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails++; };
 const JPEG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==', 'base64');
 
@@ -30,6 +32,7 @@ function backend() {
     const reply = (status, data, headers) => route.fulfill({ status, contentType: 'application/json', headers: Object.assign({ 'access-control-allow-origin': '*' }, headers || {}), body: data === undefined ? '' : JSON.stringify(data) });
     db.calls.push({ m, path: u.pathname, q: decodeURIComponent(u.search), auth: h.authorization || '', apikey: h.apikey || '', body: body ? body.toString().slice(0, 2000) : '' });
     if (m === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+    if (u.pathname.startsWith('/storage/v1/object/sign/') && m === 'GET') return route.fulfill({ status: 200, contentType: 'image/jpeg', body: JPEG }); // a signed URL needs no key
     if (h.apikey !== KEY) return reply(401, { message: 'no apikey' });
     const p = u.pathname;
     if (p === '/auth/v1/otp') return reply(200, {});
@@ -39,6 +42,7 @@ function backend() {
     if (p === '/auth/v1/token') return reply(200, { access_token: 'tok' + (++db.sessions), refresh_token: 'ref' + db.sessions, expires_in: 3600, user: db.users[0] });
     if (p === '/auth/v1/logout') return reply(204);
     if (!/^Bearer tok\d+$/.test(h.authorization || '')) return reply(401, { message: 'JWT missing' });
+    if (p.startsWith('/storage/v1/object/sign/') && m === 'GET') return route.fulfill({ status: 200, contentType: 'image/jpeg', body: JPEG });
     if (p.startsWith('/storage/v1/object/sign/')) { const j = json(); return reply(200, j.paths.map(x => ({ path: x, signedURL: '/object/sign/post-images/' + x + '?token=t' }))) }
     if (p.startsWith('/storage/v1/object/post-images/') && m === 'POST') { db.uploads.push({ path: p.slice('/storage/v1/object/post-images/'.length), type: h['content-type'], size: body.length }); return reply(200, { Key: p }) }
     if (p === '/storage/v1/object/post-images' && m === 'DELETE') return reply(200, []);
@@ -113,7 +117,7 @@ function backend() {
   // sign-in with an e-mail code
   await p.locator('.tabbar button[data-tab="community"]').click(); await p.waitForTimeout(500);
   const box = p.locator('#community');
-  ok((await box.innerText()).includes('Lépj be a Közösségbe'), 'Közösség: belépés e-mail-kóddal');
+  ok((await box.innerText()).includes('Lépj be a Közösségbe'), 'Közösség: belépés e-mail-kóddal'); await shot(p, '1-belepes');
   await box.locator('input[type=email]').fill('nem-email'); await box.locator('button', { hasText: 'Kód küldése' }).click(); await p.waitForTimeout(150);
   ok((await p.locator('#toast').innerText()).includes('érvényes e-mail'), 'hibás e-mail-cím: üzenet, nincs kérés');
   await box.locator('input[type=email]').fill('horgasz@example.com'); await box.locator('button', { hasText: 'Kód küldése' }).click(); await p.waitForTimeout(300);
@@ -131,6 +135,7 @@ function backend() {
 
   // feed: 20 at a time, cursor, text never as HTML
   ok(await box.locator('.c-post').count() === 20 && (await box.locator('.c-feedtabs').innerText()).replace(/\s+/g, ' ').includes('Neked Követettek Népszerű Legújabb'), 'feed: 4 fül, az első 20 bejegyzés');
+  await shot(p, '2-feed');
   const feed1 = be.db.calls.filter(c => c.path === '/rest/v1/feed').pop();
   ok(feed1.q.includes('limit=20') && feed1.q.includes('order=created_at.desc,id.desc'), 'feed: lapozott lekérés (limit 20, időrend)');
   ok(be.db.calls.filter(c => c.path.startsWith('/rest/')).every(c => c.apikey === KEY && /^Bearer tok/.test(c.auth)), 'minden adatkérés a publikus kulccsal és a felhasználó tokenjével megy');
@@ -143,6 +148,7 @@ function backend() {
   await box.locator('.c-moreposts').scrollIntoViewIfNeeded(); await box.locator('.c-moreposts').click().catch(() => {}); await p.waitForTimeout(500);
   const feed2 = be.db.calls.filter(c => c.path === '/rest/v1/feed').pop();
   ok(await box.locator('.c-post').count() === 25 && feed2.q.includes('created_at.lt.'), 'feed: a következő oldal kurzorral (created_at, id), összesen 25');
+  await box.locator('.c-post', { hasText: 'Hajnali balin' }).scrollIntoViewIfNeeded(); await shot(p, '3-feed-rekord'); await p.evaluate(() => scrollTo(0, 0));
 
   // like, comment, report
   const first = box.locator('.c-post').first(); const likeBtn = first.locator('.c-act').first(); const n0 = +(await likeBtn.innerText());
@@ -166,6 +172,7 @@ function backend() {
   await p.locator('#shareCommunity').click(); await p.waitForTimeout(500);
   const sh = p.locator('#cSheetWrap');
   ok((await sh.innerText()).includes('A pontos hely (GPS) soha nem kerül fel') && !(await sh.locator('input[placeholder^="csak a víz"]').isEnabled()), 'fogásmegosztás: a hely alapból ki, figyelmeztetés');
+  await shot(p, '4-fogasmegosztas');
   await sh.locator('.c-pickrow', { hasText: 'Súly' }).locator('input').uncheck();
   await sh.locator('textarea').fill('Első közös fogásom!'); await sh.locator('button', { hasText: 'Megosztás a Közösségben' }).click(); await p.waitForTimeout(800);
   const post = JSON.parse(be.db.calls.filter(c => c.path === '/rest/v1/posts' && c.m === 'POST').pop().body);
@@ -186,7 +193,7 @@ function backend() {
   // groups and leaderboard views open
   await box.locator('.c-views button', { hasText: 'Csoportok' }).click(); await p.waitForTimeout(300);
   await box.locator('.c-group button', { hasText: 'Csatlakozás' }).click(); await p.waitForTimeout(300);
-  ok(be.db.members.includes(1) && (await box.innerText()).includes('Kilépés'), 'csoporthoz csatlakozás');
+  ok(be.db.members.includes(1) && (await box.innerText()).includes('Kilépés'), 'csoporthoz csatlakozás'); await shot(p, '5-csoportok');
   await box.locator('.c-views button', { hasText: 'Ranglista' }).click(); await p.waitForTimeout(300);
   const lb = be.db.calls.filter(c => c.path === '/rest/v1/leaderboard').pop();
   ok(lb && lb.q.includes('species=eq.Balin') && lb.q.includes('caught_on=gte.') && (await box.innerText()).includes('ellenőrzött'), 'ranglista: faj és időszak szerint, csak ellenőrzött');
@@ -194,7 +201,7 @@ function backend() {
   // Profil tab: the community card, edit, export, account deletion
   await p.locator('.tabbar button[data-tab="more"]').click(); await p.waitForTimeout(700);
   const meSec = p.locator('#meSec');
-  ok(await meSec.isVisible() && (await meSec.innerText()).includes('@szegedi_balinos'), 'Profil: a közösségi fiók kártyája');
+  ok(await meSec.isVisible() && (await meSec.innerText()).includes('@szegedi_balinos'), 'Profil: a közösségi fiók kártyája'); await shot(p, '6-profil');
   await meSec.locator('textarea').first().fill('Szegedi pergető, balin és süllő.'); await meSec.locator('button', { hasText: 'Mentés' }).first().click(); await p.waitForTimeout(300);
   ok(be.db.profiles.find(x => x.username === 'szegedi_balinos').bio === 'Szegedi pergető, balin és süllő.', 'profil szerkesztése mentve');
   const dl = p.waitForEvent('download', { timeout: 3000 }).catch(() => null);

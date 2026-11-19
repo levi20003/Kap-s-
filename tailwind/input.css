@@ -295,13 +295,14 @@
   .c-off, .c-auth { @apply flex flex-col gap-3; }
   .c-step2 { @apply flex flex-col gap-3; }
   .c-field { @apply flex flex-col gap-1; }
-  .c-field input, .c-field textarea, .c-field select, .c-auth input { @apply w-full rounded-xl border px-3 py-2.5 text-base; border-color: var(--line); background: var(--surface-2); color: var(--fg); font: inherit; }
+  .c-field input, .c-field textarea, .c-field select, .c-auth input { @apply w-full rounded-xl border px-3 py-2.5 text-base; box-sizing: border-box; border-color: var(--line); background: var(--surface-2); color: var(--fg); font: inherit; }
   .c-bar { @apply flex items-center gap-2; }
   .c-views { @apply flex-1; }
   .c-bell { @apply relative flex h-11 w-11 flex-none items-center justify-center rounded-full border; border-color: var(--edge); background: var(--surface); color: var(--fg); }
   .c-bell svg { @apply h-5 w-5; }
   .c-bell b { @apply absolute -right-1 -top-1 min-w-5 rounded-full px-1.5 text-xs font-bold leading-5; background: var(--accent); color: var(--accent-ink); }
-  .c-feedtabs { @apply flex flex-wrap gap-2; }
+  .chips.c-feedtabs, .c-feedtabs { @apply flex gap-2 overflow-x-auto pb-1; flex-wrap: nowrap; scrollbar-width: none; }
+  .c-feedtabs .pill { @apply flex-none; }
   .c-new { @apply flex items-center justify-center gap-2; }
   .c-new svg { @apply h-5 w-5; }
   .c-feed { @apply flex flex-col gap-3.5; }
@@ -310,7 +311,7 @@
   .c-who { @apply flex min-w-0 flex-1 items-center gap-2.5 border-0 bg-transparent p-0 text-left; color: var(--fg); font: inherit; }
   .c-name { @apply flex min-w-0 flex-col; }
   .c-name b, .c-who b { @apply truncate; }
-  .c-name span, .c-who span { @apply truncate text-xs; color: var(--muted); }
+  .c-name span, .c-who > span:not(.c-av) { @apply truncate text-xs; color: var(--muted); }
   .c-av { @apply flex h-10 w-10 flex-none items-center justify-center rounded-full text-base font-bold; background: linear-gradient(150deg, var(--hero-a), var(--hero-c)); color: var(--hero-side); font-family: var(--f-display); }
   .c-av.big { @apply h-16 w-16 text-2xl; }
   .c-kind { @apply flex-none rounded-full px-2.5 py-1 text-xs font-bold; background: var(--tint-2); color: var(--muted); }
@@ -345,14 +346,14 @@
   .c-chead { @apply flex items-baseline gap-2 text-sm; }
   .c-chead span { @apply text-xs; color: var(--muted); }
   .c-compose { @apply flex items-end gap-2; }
-  .c-compose textarea { @apply min-w-0 flex-1 rounded-xl border px-3 py-2; border-color: var(--line); background: var(--surface-2); color: var(--fg); font: inherit; }
+  .c-compose textarea { @apply min-w-0 flex-1 rounded-xl border px-3 py-2; box-sizing: border-box; border-color: var(--line); background: var(--surface-2); color: var(--fg); font: inherit; }
   .c-pv { @apply grid grid-cols-4 gap-1.5; }
   .c-pv img { @apply w-full rounded-lg; aspect-ratio: 1; object-fit: cover; }
   .c-pick { @apply flex flex-col gap-1 rounded-xl p-2; background: var(--tint); }
   .c-pickrow { @apply flex items-center gap-2.5 rounded-lg px-2 py-2 text-sm; min-height: 40px; }
-  .c-pickrow.fixed { @apply font-semibold; }
+  .c-pickrow.c-fixedrow { @apply font-semibold; }
   .c-pickrow input { @apply h-5 w-5; accent-color: var(--water); }
-  .c-sheet > input[type="text"] { @apply w-full rounded-xl border px-3 py-2.5; border-color: var(--line); background: var(--surface-2); color: var(--fg); font: inherit; }
+  .c-sheet > input[type="text"] { @apply w-full rounded-xl border px-3 py-2.5; box-sizing: border-box; border-color: var(--line); background: var(--surface-2); color: var(--fg); font: inherit; }
   .c-prof { @apply flex flex-col gap-3 rounded-2xl border p-4; border-color: var(--edge); background: var(--surface); }
   .c-prof h2, .c-proftop h2 { @apply m-0 text-xl; font-family: var(--f-display); }
   .c-proftop { @apply flex items-center gap-3; }

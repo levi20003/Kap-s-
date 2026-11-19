@@ -304,7 +304,7 @@
         ["photo", "Fotó", photo ? "az első fotó" : null, true]].filter(o => o[2]);
       sh.append(el("p", "hint", "Csak az kerül fel, amit bepipálsz. A pontos hely (GPS) soha nem kerül fel."));
       const box = el("div", "c-pick"), on = {};
-      box.append(el("div", "c-pickrow fixed", sp + " · halfaj"));
+      box.append(el("div", "c-pickrow c-fixedrow", sp + " · halfaj"));
       opts.forEach(([k, l, v, d]) => { const lab = el("label", "c-pickrow"), cb = el("input"); cb.type = "checkbox"; cb.checked = d; on[k] = d; cb.onchange = () => { on[k] = cb.checked };
         lab.append(cb, el("span", null, l + ": " + v)); box.append(lab) });
       sh.append(box);

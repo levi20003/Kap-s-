@@ -132,6 +132,22 @@ Az app szerver nélkül működik: a napló, a fotók és a videók a telefonon 
 | Cél | **Alkalmazás funkciói** |
 | Fotók, videók, személyes adatok, pénzügyi adatok, névjegyek, alkalmazás-aktivitás | Lásd lent: a Google-fiókos mentés miatt a fotók, videók és a napló **gyűjtöttnek** számítanak |
 
+### Közösség – a Data safety kiegészítése (csak ha a Közösség be van kapcsolva: `SUPABASE_URL` nem üres)
+
+Amíg a Közösség nincs bekapcsolva, ez a rész nem kell. Bekapcsolás után ezeket is be kell jelölni (szerver: Supabase, EU):
+
+| Adattípus | Gyűjtött | Megosztott | Kötelező? | Cél |
+|---|---|---|---|---|
+| Személyes adatok → E-mail-cím | igen | nem | a Közösséghez kötelező | Fiókkezelés |
+| Személyes adatok → Felhasználói azonosítók (felhasználónév) | igen | nem | a Közösséghez kötelező | Alkalmazás funkciói, fiókkezelés |
+| Fotók és videók → Fotók (csak a megosztott) | igen | nem | választható | Alkalmazás funkciói |
+| Alkalmazás-aktivitás → Egyéb felhasználói tartalom (bejegyzés, hozzászólás) | igen | nem | választható | Alkalmazás funkciói |
+| Alkalmazás-aktivitás → Alkalmazásbeli interakciók (kedvelés, követés) | igen | nem | választható | Alkalmazás funkciói |
+| Hely | **nem kerül fel** (csak a vízterület neve, ha a felhasználó beírja) | – | – | – |
+
+- Titkosítva továbbítódik: **igen** (HTTPS). Törlés kérhető: **igen**, az appban (Profil → Közösségi fiók törlése) és weboldalon (a Play kéri, lásd `docs/KOZOSSEG-BEALLITAS.md`).
+- Play-irányelv (felhasználói tartalom): van jelentés, letiltás, moderáció, és a belépéskor el kell fogadni a feltételeket.
+
 ### Google-fiókos mentés (Drive) – a Data safety kiegészítése
 
 Ha a felhasználó bejelentkezik a Google-fiókjával, az app a naplót (benne a fogások helyével), a fotókat és a videókat a **saját Google Drive-jába**
