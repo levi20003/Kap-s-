@@ -22,6 +22,9 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm test
+      # the community database: migrations + row level security tests on the runner's own PostgreSQL
+      - name: Közösségi adatbázis (RLS-tesztek)
+        run: sudo systemctl start postgresql && PSQL="sudo -u postgres psql" bash db/run.sh
 
   apk:
     runs-on: ubuntu-24.04 # pinned: ubuntu-latest moves to Ubuntu 26, the build was tested on 24.04
