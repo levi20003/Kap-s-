@@ -21,7 +21,7 @@ const seed = {species:[{id:'s1',name:'Csuka'},{id:'s2',name:'Süllő'}],
     {id:'c3',sp:'s2',at:new Date(Date.now()-3*864e5).toISOString(),y:new Date().getFullYear(),t:true}]};
 let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails++; };
 (async () => {
-  const b = await chromium.launch();
+  const b = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}); // PW_CHROMIUM: a preinstalled Chromium instead of the pinned one
   // reduced motion makes the checks deterministic; the motion tests ask for 'no-preference' themselves
   const rawNew = b.newContext.bind(b);
   // the river discharge API is never reached for real (page routes in a test override this)

@@ -10,7 +10,7 @@ const OUT = process.argv[2] || ''; // a folder for screenshots (optional)
 let fails = 0, n = 0; const ok = (c, m) => { n++; if (!c) { fails++; console.log('FAIL ' + m); } };
 const LOG = { species: [{ id: 's1', name: 'Balin' }], catches: [{ id: 'c1', sp: 's1', at: '2026-09-01T17:00:00.000Z', y: 2026 }] };
 (async () => {
-  const b = await chromium.launch();
+  const b = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}); // PW_CHROMIUM: a preinstalled Chromium instead of the pinned one
   for (const width of [320, 360, 412, 600, 800]) for (const theme of ['light', 'dark']) {
     const tag = width + '/' + theme;
     const ctx = await b.newContext({ reducedMotion: 'reduce', viewport: { width, height: 900 } });

@@ -45,7 +45,7 @@ function wxMock(now){
   return{fetched:now.getTime(),lat:46.253,lng:20.148,h:H,d:D};
 }
 (async()=>{
-  const b=await chromium.launch();
+  const b=await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}); // PW_CHROMIUM: a preinstalled Chromium instead of the pinned one
   async function app(now,catches,theme='light',extra){
     const ctx=await b.newContext({viewport:{width:390,height:780},deviceScaleFactor:2.4,reducedMotion:'reduce',locale:'hu-HU',timezoneId:'Europe/Budapest'});
     const q=await ctx.newPage();q.on('pageerror',e=>console.log('ERR',e.message));await q.clock.setFixedTime(now);

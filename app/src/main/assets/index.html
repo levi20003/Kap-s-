@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#121915">
+<meta name="theme-color" content="#0d120f">
+<!-- Content Security Policy: only the app's own code runs (no eval, no remote scripts, no frames); network only to the weather, map and
+     (when the owner switches it on) the Supabase community backend. It matters most for the community, where other people write the text. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file: 'unsafe-inline'; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data: blob: https://tile.openstreetmap.org https://*.supabase.co; media-src 'self' file: data: blob: https://*.supabase.co; font-src 'self' file: data:; connect-src 'self' file: https://api.open-meteo.com https://archive-api.open-meteo.com https://flood-api.open-meteo.com https://geocoding-api.open-meteo.com https://*.supabase.co; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <script>
 // error log (on the phone only, last 20; goes out only in the feedback e-mail the user sends): starts first, so even a broken main script is caught
 (function(){var K="fogasnaplo.errlog";
