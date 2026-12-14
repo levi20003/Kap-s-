@@ -70,6 +70,9 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   a szerkesztő csali-gombjai (`knownLures`) a csalitárral kezdődnek.
   Szerkesztés: a csali nevére koppintva (`lureEditForm`, `store.updateLure(id, patch, renameIn)`); új névnél a korábbi fogások `lure` mezője is
   átírható (alapból igen), hogy az ajánló „saját fogás” bonusza és a csali-rangsor ne szakadjon ketté.
+  **„Mire jó?”** (`lure.fish` = halfajnevek listája, opcionális; a csali szerkesztőjében chipek, a Csalitár sorában narancs címke): az ajánló
+  az így jelölt csalit +2,5-tel előre veszi annál a halnál („a Csalitárban ehhez a halhoz jelölted”, `lureFish` → `canon`). Az import megtartja (max. 8 név).
+  Ez azért kell, mert az ajánló a csalit különben csak a típusa (pl. mind „Gumihal / jig”), színe és mérete szerint ítéli meg.
   Csalifotó: `lure.photo = {src, thumb}` fájlként (a Csalitár sorában a képre koppintva fotó/galéria, `photoFor` irányítja a `__fnPhoto`-t a csalihoz);
   a takarítás (`sweepFiles`) megtartja, a JSON-mentés beágyazza, visszaállításkor `saveThumb` fájlba teszi, a ZIP-visszaállítás áthelyezi.
   Kezdőlap → „Mivel horgássz?” (`#planSec`, `renderPlan`, az időjárás alatt): hal, nap (7 nap), napszak (hajnal/nappal/alkony/éjszaka) választható,

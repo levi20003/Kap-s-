@@ -881,6 +881,36 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
     ok(l1.name === 'Spintail 2' && !('color' in l1) && d.catches.every(c => c.lure === 'Spintail kék'), 'csali szerkesztése: kikapcsolva a fogások nem változnak; a szín törölhető');
     await ctx.close();
   }
+  // "Mire jó?": a lure marked for a fish comes first in the advisor for that fish, with the reason; an imported list keeps the marks
+  {
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const q = await ctx.newPage(); q.on('pageerror', e => errs.push(e.message));
+    await q.addInitScript(() => { if (sessionStorage.getItem('s')) return; sessionStorage.setItem('s', 1);
+      localStorage.setItem('fogasnaplo.v1', JSON.stringify({ species: [{ id: 's1', name: 'Süllő' }, { id: 's2', name: 'Csuka' }], catches: [],
+        lures: [{ id: 'g1', name: 'Gumi A', type: 'gumi', color: 'arany', size: 12 }, { id: 'g2', name: 'Gumi B géb', type: 'gumi', color: 'natur', size: 11.5 }] }));
+      localStorage.setItem('fogasnaplo.terv', JSON.stringify({ sp: ['s1'], day: 0, parts: ['nappal'] })); });
+    await q.route('https://**/*', r => r.abort());
+    await q.goto(PAGE); await q.waitForTimeout(250);
+    const first = async () => { await q.locator('.tabbar button[data-tab="home"]').click(); await q.waitForTimeout(150);
+      const t = (await q.locator('#planSec').innerText()).split('\n').map(x => x.trim()).filter(Boolean); const i = t.indexOf('1'); return [t[i + 1], t.join(' ')] };
+    let [top] = await first();
+    ok(top === 'Gumi A', 'mire jó: jelölés nélkül a két gumi közül a nagyobb, élénkebb az első');
+    await q.locator('.tabbar button[data-tab="more"]').click(); await q.waitForTimeout(100);
+    await q.locator('#lureBoxList .lure-edit-btn', { hasText: 'Gumi B géb' }).click(); await q.waitForTimeout(100);
+    await q.locator('#lureBoxList .lure-fish .pill', { hasText: 'Süllő' }).click(); await q.locator('#lureBoxList .lure-edit .btn-main').click(); await q.waitForTimeout(150);
+    const d = await q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.v1')));
+    ok(JSON.stringify(d.lures.find(l => l.id === 'g2').fish) === '["Süllő"]' && !('fish' in d.lures.find(l => l.id === 'g1')), 'mire jó: a csali szerkesztőjében halfajra jelölhető, mentve');
+    ok((await q.locator('#lureBoxList .myrow', { hasText: 'Gumi B géb' }).innerText()).includes('Süllő'), 'mire jó: a Csalitár sorában látszik');
+    let txt; [top, txt] = await first();
+    ok(top === 'Gumi B géb' && /a csalitárban ehhez a halhoz jelölted/i.test(txt), 'mire jó: süllőre a jelölt csali kerül előre, indoklással');
+    // an imported list keeps the marks (and ignores junk)
+    const f = path.join(TMP, 'lures-fish.json');
+    fs.writeFileSync(f, JSON.stringify({ app: 'fogasnaplo', version: 2, species: [], catches: [], lures: [{ id: 'g9', name: 'Gobster', type: 'gumi', fish: ['Csuka', 42, '', 'Süllő'] }] }));
+    await q.locator('.tabbar button[data-tab="more"]').click(); await q.locator('#importFile').setInputFiles(f); await q.waitForTimeout(300);
+    await q.locator('#importAsk button', { hasText: 'Betöltés' }).click(); await q.waitForTimeout(300);
+    const g9 = (await q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.v1')))).lures.find(l => l.id === 'g9');
+    ok(g9 && JSON.stringify(g9.fish) === '["Csuka","Süllő"]', 'mire jó: a visszaállított csali megtartja a jelölést (a hibás elemek nélkül)');
+    await ctx.close();
+  }
   // first start: species + water, Google backup, reminders; skippable; never for an existing log
   {
     let ctx = await b.newContext({ welcome: true, viewport: { width: 360, height: 760 } }); let q = await ctx.newPage(); q.on('pageerror', e => errs.push(e.message));
@@ -1102,6 +1132,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
     // Helyeim + Ma neked: spots from catches and trips, each with its own forecast (one request), the best one for today
     {
       const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const q = await ctx.newPage(); q.on('pageerror', e => errs.push(e.message));
+      // "today's best hours" need hours left in the day: run at noon (late in the evening there are none, and the check would depend on the clock)
+      { const noon = new Date(); noon.setHours(12, 0, 0, 0); await q.clock.setFixedTime(noon); }
       const Y = new Date().getFullYear(), at = (d, h) => new Date(Y, 4, d, h).toISOString();
       const HM = { name: 'Holt-Maros', lat: 46.2, lng: 20.3 }, BH = { name: 'Bertalan híd', lat: 46.25, lng: 20.15 };
       const cs = [{ id: 'm1', sp: 's1', at: at(2, 18), y: Y, place: HM, lure: 'Spintail' }, { id: 'm2', sp: 's1', at: at(5, 18), y: Y, place: HM, lure: 'Spintail' },

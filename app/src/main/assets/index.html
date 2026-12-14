@@ -1073,7 +1073,7 @@ button{transition:transform .15s}
     addLure(l){if(!Array.isArray(data.lures))data.lures=[];data.lures.push({id:rid(),...l});save()},
     updateLure(id,patch,renameIn){if(!Array.isArray(data.lures))return;const old=data.lures.find(l=>l.id===id);if(!old)return;
       if(renameIn&&patch.name&&norm(patch.name)!==norm(old.name)){const from=norm(old.name);data.catches=data.catches.map(c=>c.lure&&norm(c.lure)===from?{...c,lure:patch.name}:c)}
-      data.lures=data.lures.map(l=>{if(l.id!==id)return l;const n={...l,...patch};["color","size"].forEach(k=>{if(n[k]==null||n[k]==="")delete n[k]});return n});save()},
+      data.lures=data.lures.map(l=>{if(l.id!==id)return l;const n={...l,...patch};["color","size"].forEach(k=>{if(n[k]==null||n[k]==="")delete n[k]});if(!Array.isArray(n.fish)||!n.fish.length)delete n.fish;return n});save()},
     removeLure(id){const i=lureBox().findIndex(l=>l.id===id);if(i<0)return null;const [l]=data.lures.splice(i,1);save();return{l,i}},
     restoreLure(x){if(!Array.isArray(data.lures))data.lures=[];if(!data.lures.some(l=>l.id===x.l.id)){data.lures.splice(Math.min(x.i,data.lures.length),0,x.l);save()}},
     startTrip(t){if(!Array.isArray(data.trips))data.trips=[];const n={id:rid(),...t};data.trips.push(n);save();return n.id},
@@ -2481,6 +2481,8 @@ button{transition:transform .15s}
     return{cloud:cc.length?cc.reduce((a,b)=>a+b,0)/cc.length:null,wind:D.wind_speed_10m_max?D.wind_speed_10m_max[dk]:null,rain:D.precipitation_sum?D.precipitation_sum[dk]||0:0,temp:D.temperature_2m_max?D.temperature_2m_max[dk]:null};
   }
   const sameLure=(a,b)=>norm(a)===norm(b);
+  // the fish a lure is marked for, as canonical keys (lure.fish holds the species names; optional, older logs have none)
+  const lureFish=l=>Array.isArray(l.fish)?l.fish.map(n=>canon(n)):[];
   function rankLures(sp,date,parts,wx){
     const key=canon(sp.name),fit=LURE_FIT[key],m=date.getMonth(),cold=m>=10||m<=2,warm=m>=5&&m<=8;
     const avgFit=t=>{const v=Object.values(LURE_FIT).map(f=>f[t]||0);return v.reduce((a,b)=>a+b,0)/v.length};
@@ -2507,6 +2509,7 @@ button{transition:transform .15s}
       }
       sc+=cs;if(cw&&cs>=1)why.push([cs,cw]);
       if(l.size){if(key==="sügér"){if(l.size<=6)sc+=1;else if(l.size>=10)sc-=1.5}if((key==="csuka"||key==="harcsa")&&l.size>=10)sc+=1;if(key==="balin"&&l.size>=12)sc-=0.5}
+      if(lureFish(l).includes(key)){sc+=2.5;why.unshift([4,"a Csalitárban ehhez a halhoz jelölted"])}
       const own=mine.filter(x=>sameLure(x.lure,l.name)).length,gen=mine.filter(x=>GENERIC_LURE[norm(x.lure)]===l.type).length;
       if(own){sc+=Math.min(6,3*own);why.unshift([5,"a naplód szerint ezzel már "+own+" "+sp.name.toLowerCase()+" jött"])}
       else if(gen){sc+=Math.min(2,gen);why.push([2,"ilyen típusú csalival már "+gen+" "+sp.name.toLowerCase()+" jött"])}
@@ -2587,6 +2590,11 @@ button{transition:transform .15s}
     LURE_COLORS.forEach(([k,n])=>{const o=el("option",null,n);o.value=k;co.append(o)});co.value=l.color||"";
     const sz=el("input");sz.type="number";sz.inputMode="decimal";sz.min="1";sz.max="40";sz.step="0.5";sz.placeholder="cm";sz.setAttribute("aria-label","Méret (cm)");if(l.size)sz.value=l.size;
     nm.id="lureEditName";f.append(nm,ty,co,sz);
+    // which fish it is for (optional): the advisor puts it first for them
+    const fish=new Set(lureFish(l)),fl=el("div","lure-fish");fl.append(el("span","flabel","Mire jó? (az ajánló ezekre a halakra előre veszi)"));
+    const fc=el("div","chips");state.species.forEach(sp=>{const on=fish.has(canon(sp.name)),b=el("button","pill"+(on?" on":""),sp.name);b.type="button";b.setAttribute("aria-pressed",String(on));
+      b.onclick=()=>{const k=canon(sp.name);if(fish.has(k))fish.delete(k);else fish.add(k);b.classList.toggle("on",fish.has(k));b.setAttribute("aria-pressed",String(fish.has(k)))};fc.append(b)});
+    fl.append(fc);f.append(fl);
     const used=state.catches.filter(c=>c.lure&&norm(c.lure)===norm(l.name)).length;
     let carry=null;
     if(used){const lab=el("label","g-opt lure-carry");carry=el("input");carry.type="checkbox";carry.checked=true;
@@ -2596,7 +2604,8 @@ button{transition:transform .15s}
     f.onsubmit=e=>{e.preventDefault();const name=nm.value.trim().replace(/\s+/g," ");if(!name)return;
       if(lureBox().some(x=>x.id!==l.id&&norm(x.name)===norm(name))){toast("Ilyen nevű csali már van.");return}
       const z=parseFloat(String(sz.value).replace(",","."));
-      store.updateLure(l.id,{name,type:ty.value,color:co.value||null,size:z>0?Math.round(z*10)/10:null},!!(carry&&carry.checked));
+      const fishNames=state.species.filter(sp=>fish.has(canon(sp.name))).map(sp=>sp.name).concat((l.fish||[]).filter(n=>!state.species.some(sp=>canon(sp.name)===canon(n))));
+      store.updateLure(l.id,{name,type:ty.value,color:co.value||null,size:z>0?Math.round(z*10)/10:null,fish:fishNames},!!(carry&&carry.checked));
       lureEditOpen=null;buzz("confirm");toast("Csali mentve")};
     return f;
   }
@@ -2609,7 +2618,8 @@ button{transition:transform .15s}
       th.onclick=()=>{lurePhotoOpen=lurePhotoOpen===l.id?null:l.id;renderLureBox()};r.append(th);
       const t=el("button","mytxt lure-edit-btn");t.type="button";t.setAttribute("aria-label",l.name+" szerkesztése");t.append(el("b",null,l.name));
       const ps=el("div","specs");ps.append(el("span","spec",typeName(l.type)));
-      if(l.color)ps.append(el("span","spec",colorName(l.color)));if(l.size)ps.append(el("span","spec",String(l.size).replace(".",",")+" cm"));t.append(ps);
+      if(l.color)ps.append(el("span","spec",colorName(l.color)));if(l.size)ps.append(el("span","spec",String(l.size).replace(".",",")+" cm"));
+      if(l.fish&&l.fish.length)ps.append(el("span","spec lure-for",l.fish.join(", ")));t.append(ps);
       t.onclick=()=>{lureEditOpen=lureEditOpen===l.id?null:l.id;lurePhotoOpen=null;renderLureBox()};
       const d=el("button","del","Törlés");d.type="button";d.setAttribute("aria-label",l.name+" törlése");
       d.onclick=()=>{const x=store.removeLure(l.id);if(x)toast(l.name+" törölve",{label:"Visszavonás",fn:()=>store.restoreLure(x)})};r.append(t,d);
@@ -3652,6 +3662,7 @@ button{transition:transform .15s}
     (Array.isArray(d.lures)?d.lures:[]).forEach(l=>{if(!l||!l.name||lIds.has(l.id)||lNames.has(norm(l.name)))return;
       const nl={id:String(l.id||rid()),name:String(l.name).slice(0,50),type:LURE_TYPES.some(t=>t[0]===l.type)?l.type:"minnow"};
       if(LURE_COLORS.some(c=>c[0]===l.color))nl.color=l.color;if(+l.size>0)nl.size=Math.round(+l.size*10)/10;if(l.note)nl.note=String(l.note).slice(0,120);
+      if(Array.isArray(l.fish)){const fl=l.fish.filter(x=>typeof x==="string"&&x.trim()).map(x=>x.trim().slice(0,30)).slice(0,8);if(fl.length)nl.fish=fl}
       if(l.photo&&(typeof l.photo.thumb==="string"||typeof l.photo.src==="string")){const ph={};
         if(typeof l.photo.thumb==="string"&&/^(data:image\/|file:)/.test(l.photo.thumb))ph.thumb=l.photo.thumb;
         if(typeof l.photo.src==="string"&&l.photo.src.startsWith("file:"))ph.src=l.photo.src;if(ph.thumb||ph.src)nl.photo=ph}
