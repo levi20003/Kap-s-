@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ContentResolver;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
@@ -82,6 +83,15 @@ public class MainActivity extends Activity {
     private static final int PERM_NOTIF = 11;
     private static final int PERM_NOTIF_TRIP = 12;
     static final String ACTION_QUICK = "hu.fogasnaplo.app.QUICK";
+
+    /** A per-install secret that our own shortcuts, widget and notifications carry with ACTION_QUICK. MainActivity is exported (the
+     *  launcher needs it), so any app could send ACTION_QUICK: without this key the page only opens an unsaved new catch for the user to confirm. */
+    static String quickKey(Context c) {
+        android.content.SharedPreferences sp = c.getSharedPreferences("fogasnaplo", Context.MODE_PRIVATE);
+        String k = sp.getString("quickKey", null);
+        if (k == null) { k = java.util.UUID.randomUUID().toString(); sp.edit().putString("quickKey", k).apply(); }
+        return k;
+    }
     static final String ACTION_TRIP_END = "hu.fogasnaplo.app.TRIP_END";
     private static final String TRIP_CHANNEL = "trip";
     private static final int TRIP_NOTIF = 4242;
@@ -95,6 +105,7 @@ public class MainActivity extends Activity {
     private boolean pageReady = false;
     private FrameLayout root;
     private String pendingQuick; // species id from a home-screen shortcut, delivered once the page is loaded
+    private boolean pendingTrusted; // the intent carried our quickKey (our own shortcut / widget / notification)
     private ValueCallback<Uri[]> fileCallback;
     private String pendingBackup;
     private String pendingZipJson;
@@ -536,6 +547,7 @@ public class MainActivity extends Activity {
         }
         if (i == null || !ACTION_QUICK.equals(i.getAction())) return;
         pendingQuick = i.getStringExtra("sp");
+        pendingTrusted = quickKey(this).equals(i.getStringExtra("k"));
         setIntent(new Intent(this, MainActivity.class));
         deliverQuick();
     }
@@ -546,7 +558,7 @@ public class MainActivity extends Activity {
         if (pageReady && pendingWidgetSettings) { pendingWidgetSettings = false; js("__fnWidgetSettings", new JSONObject()); }
         if (!pageReady || pendingQuick == null) return;
         JSONObject o = new JSONObject();
-        try { o.put("sp", pendingQuick); } catch (Exception ignored) {}
+        try { o.put("sp", pendingQuick); o.put("trusted", pendingTrusted); } catch (Exception ignored) {}
         pendingQuick = null;
         js("__fnQuick", o);
     }
@@ -575,7 +587,7 @@ public class MainActivity extends Activity {
             JSONArray sp = o.optJSONArray("sp");
             for (int i = 0; sp != null && i < sp.length() && i < 2; i++) {
                 JSONObject x = sp.getJSONObject(i);
-                Intent in = new Intent(this, MainActivity.class).setAction(ACTION_QUICK).putExtra("sp", x.optString("id"))
+                Intent in = new Intent(this, MainActivity.class).setAction(ACTION_QUICK).putExtra("sp", x.optString("id")).putExtra("k", quickKey(this))
                         .setData(Uri.parse("kapas://trip/" + x.optString("id"))); // distinct per fish, so the PendingIntents do not merge
                 b.addAction(new android.app.Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_shortcut_add),
                         "+ " + x.optString("name"), android.app.PendingIntent.getActivity(this, 41 + i, in, flags)).build());
@@ -603,7 +615,7 @@ public class MainActivity extends Activity {
             for (int i = 0; i < a.length() && i < Math.min(4, sm.getMaxShortcutCountPerActivity()); i++) {
                 JSONObject sp = a.getJSONObject(i);
                 String id = sp.getString("id"), name = sp.getString("name");
-                Intent in = new Intent(this, MainActivity.class).setAction(ACTION_QUICK).putExtra("sp", id);
+                Intent in = new Intent(this, MainActivity.class).setAction(ACTION_QUICK).putExtra("sp", id).putExtra("k", quickKey(this));
                 list.add(new ShortcutInfo.Builder(this, "sp-" + id).setShortLabel("+ " + name).setLongLabel("Új fogás: " + name)
                         .setIcon(Icon.createWithResource(this, R.drawable.ic_shortcut_add)).setIntent(in).build());
             }

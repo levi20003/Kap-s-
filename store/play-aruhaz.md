@@ -145,7 +145,7 @@ Amíg a Közösség nincs bekapcsolva, ez a rész nem kell. Bekapcsolás után e
 | Alkalmazás-aktivitás → Alkalmazásbeli interakciók (kedvelés, követés) | igen | nem | választható | Alkalmazás funkciói |
 | Hely | **nem kerül fel** (csak a vízterület neve, ha a felhasználó beírja) | – | – | – |
 
-- Titkosítva továbbítódik: **igen** (HTTPS). Törlés kérhető: **igen**, az appban (Profil → Közösségi fiók törlése) és weboldalon (a Play kéri, lásd `docs/KOZOSSEG-BEALLITAS.md`).
+- Titkosítva továbbítódik: **igen** (HTTPS). Törlés kérhető: **igen**, az appban (Profil → Közösségi fiók törlése) és weboldalon: `https://levi20003.github.io/Kap-s-/fiok-torles.html` (Play Console → Adatbiztonság → „Fióktörlés URL”).
 - Play-irányelv (felhasználói tartalom): van jelentés, letiltás, moderáció, és a belépéskor el kell fogadni a feltételeket.
 
 ### Google-fiókos mentés (Drive) – a Data safety kiegészítése

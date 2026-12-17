@@ -31,7 +31,7 @@ Jelölés: ✅ kész · 🟡 részben kész · ❌ nem kész · ⛔ blokkoló (n
 | Telefonos push-értesítés közösségi eseményekről | ❌ | most az appon belüli értesítéslista van; a push (FCM/Edge Function) későbbi fejlesztés |
 | Saját közösség létrehozása felhasználóknak | 🟡 | az adatbázis kész rá (moderátor hozhat létre); felhasználói felület későbbre |
 | Profilkép feltöltése | 🟡 | a séma kész (`avatar_path`); most kezdőbetűs avatar |
-| Fióktörlés weboldalon (Play-követelmény) | ❌ | kell egy oldal a `docs/` alá és egy kapcsolati e-mail |
+| Fióktörlés weboldalon (Play-követelmény) | 🟡 | `docs/fiok-torles.html` kész (belinkelve az adatvédelmi oldalról); a helyőrző e-mail-címet ki kell cserélni, a kiadási workflow addig megáll |
 
 ## Jog és áruház
 
@@ -77,4 +77,3 @@ Jelölés: ✅ kész · 🟡 részben kész · ❌ nem kész · ⛔ blokkoló (n
 - A tiltottszó-szűrő egyszerű szólista: a moderátori munkát nem váltja ki.
 - A ranglista hitelessége a moderátor ellenőrzésén múlik (fotó + méret); visszaélésnél a jelentés és a kitiltás a védelem.
 - Az `eval`-t a CSP `file://` alatt a Chromium nem tiltotta; a fő XSS-védelem az, hogy más szövege soha nem kerül HTML-ként az oldalba.
-- Egy másik app indíthat fogásrögzítést az exportált `ACTION_QUICK` intenttel (kis kár, a felhasználó látja; `docs/AUDIT.md` C2).

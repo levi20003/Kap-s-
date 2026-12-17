@@ -39,4 +39,4 @@ Moderátort ezután az appból nem, csak SQL-ből vagy a `set_role` függvénnye
 - Google Play → Data safety: a „Közösség” sor (`store/play-aruhaz.md`).
 - Play-irányelv a felhasználói tartalomra (UGC): jelentés, letiltás, moderáció, és a feltételek elfogadása – ez az appban megvan; a moderátoroknak naponta át kell nézniük a jelentéseket.
 - Legyen legalább egy aktív moderátor. A moderálás az appban: Profil → Moderálás.
-- Fióktörlés: az appban van (Profil → Közösségi fiók törlése). A Play ezen felül egy **weboldalt** is kér, ahol app nélkül kérhető a törlés: erre a `docs/` alatt egy oldal és egy e-mail-cím kell.
+- Fióktörlés: az appban van (Profil → Közösségi fiók törlése). A Play ezen felül egy **weboldalt** is kér, ahol app nélkül kérhető a törlés: ez a `docs/fiok-torles.html` (`https://levi20003.github.io/Kap-s-/fiok-torles.html`). Benne a helyőrző e-mail-címet a sajátodra kell cserélni (az adatvédelmi oldalon is); a kiadási workflow addig megáll.

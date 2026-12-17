@@ -234,8 +234,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
     ok(n.rem.some(r => r.title === 'Újra fogható: Csuka' && new Date(r.at).getMonth() === 3 && new Date(r.at).getDate() === 1), 'tilalom vége: ápr. 1. reggel „Újra fogható: Csuka”');
     ok(!n.rem.some(r => r.title.includes('Menyhal')), 'tilalom nélküli fajra nincs értesítés');
     ok((await q.locator('#notifyBox').innerText()).includes('Következő: jan. 31.'), 'állapot: következő értesítés látszik');
-    await q.evaluate(() => window.__fnQuick({ sp: 's1' })); await q.waitForTimeout(200);
-    const st = await q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.v1')).catches.filter(c => c.sp === 's1').length);
+    // a launch intent from another app (no install key) must not save on its own: it opens an unsaved new catch
+    await q.evaluate(() => window.__fnQuick({ sp: 's1', trusted: false })); await q.waitForTimeout(200);
+    const st0 = await q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.v1')).catches.filter(c => c.sp === 's1').length);
+    ok(st0 === 0 && await q.locator('#sheetWrap').isVisible() && (await q.locator('#sheet').innerText()).includes('Csuka'), 'idegen gyorsrögzítés: nem ment, csak megnyitja az új csukafogás szerkesztőjét');
+    await q.evaluate(() => window.__fnBack()); await q.waitForTimeout(100);
+    ok(await q.locator('#sheetWrap').isHidden() && await q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.v1')).catches.filter(c => c.sp === 's1').length) === 0, 'idegen gyorsrögzítés: vissza gombra semmi nem mentődik');
+    await q.evaluate(() => window.__fnQuick({ sp: 's1', trusted: true })); await q.waitForTimeout(200);
+    const st =await q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.v1')).catches.filter(c => c.sp === 's1').length);
     ok(st === 1 && (await q.locator('#sheet h3').innerText()).toLowerCase().includes('csuka rögzítve'), 'parancsikon: új csukafogás és megnyílt a szerkesztő');
     await ctx.close();
   }

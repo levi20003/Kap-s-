@@ -100,7 +100,7 @@ public class KapasWidget extends AppWidgetProvider {
             if (s == null) { v.setViewVisibility(btn[i], View.INVISIBLE); continue; }
             v.setViewVisibility(btn[i], View.VISIBLE);
             v.setTextViewText(btn[i], "+ " + s.optString("name"));
-            Intent in = new Intent(c, MainActivity.class).setAction(MainActivity.ACTION_QUICK).putExtra("sp", s.optString("id"))
+            Intent in = new Intent(c, MainActivity.class).setAction(MainActivity.ACTION_QUICK).putExtra("k", MainActivity.quickKey(c)).putExtra("sp", s.optString("id"))
                     .setData(Uri.parse("kapas://widget/" + s.optString("id")));
             v.setOnClickPendingIntent(btn[i], open(c, 61 + i, in));
         }

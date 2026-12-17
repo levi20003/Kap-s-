@@ -121,7 +121,7 @@ public class PinnedCard extends BroadcastReceiver {
         for (int i = 0; sp != null && i < sp.length() && i < 2; i++) {
             JSONObject x = sp.optJSONObject(i);
             if (x == null) continue;
-            Intent in = new Intent(c, MainActivity.class).setAction(MainActivity.ACTION_QUICK).putExtra("sp", x.optString("id"))
+            Intent in = new Intent(c, MainActivity.class).setAction(MainActivity.ACTION_QUICK).putExtra("k", MainActivity.quickKey(c)).putExtra("sp", x.optString("id"))
                     .setData(Uri.parse("kapas://pinned/" + x.optString("id"))); // distinct per fish, so the PendingIntents do not merge
             b.addAction(new Notification.Action.Builder(Icon.createWithResource(c, R.drawable.ic_shortcut_add),
                     "+ " + x.optString("name"), PendingIntent.getActivity(c, 72 + i, in, flags)).build());

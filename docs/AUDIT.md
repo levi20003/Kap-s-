@@ -38,7 +38,7 @@ a Drive-fiókválasztó megszakítása miatti kijelentkezés, a 320 px-es túlcs
 | # | Prio | Leírás | Állapot |
 |---|---|---|---|
 | C1 | P1 | Nem volt Content-Security-Policy. A közösségi résszel mások szövege is megjelenik, egy esetleges HTML-befecskendezés elérné a `FogasnaploAndroid` hidat | ✅ CSP: csak saját szkript, nincs frame/object, a hálózat az időjárás-, térkép- és (bekapcsolva) Supabase-címekre korlátozva. `file://` alatt a távoli szkriptet tiltja; az `eval`-t ott a Chromium nem tiltotta, ezért a fő védelem az, hogy felhasználói szöveg csak `textContent`-ként kerül az oldalba |
-| C2 | P3 | `MainActivity` exportált (kell a parancsikonokhoz): egy másik app `ACTION_QUICK` intenttel indíthat egy fogásrögzítést. Kár: egy fogás, amit a felhasználó lát és visszavonhat | ⏳ dokumentálva; megoldás: egyszeri titok az intentben |
+| C2 | P3 | `MainActivity` exportált (kell a parancsikonokhoz): egy másik app `ACTION_QUICK` intenttel indíthat egy fogásrögzítést. Kár: egy fogás, amit a felhasználó lát és visszavonhat | ✅ javítva: a saját indítók (parancsikon, widget, állandó kártya) telepítésenkénti kulcsot (`quickKey`) tesznek az intentbe; kulcs nélkül az app nem ment, csak megnyitja az új fogás szerkesztőjét (teszt: „idegen gyorsrögzítés”) |
 | C3 | – | Fájlelérés a hídon (`readPhoto`, `deletePhoto`, `readThumb`): kanonikus útvonal, csak a saját `photos/`/`thumbs/` mappa | rendben |
 | C4 | – | ZIP-visszaállítás: a fájlnevek szigorú mintán mennek át (`(photos|thumbs)/[A-Za-z0-9-]+\.(jpg|mp4)`), nincs zip slip | rendben |
 | C5 | – | Navigáció: nem `file:` URL a rendszerböngészőben nyílik, a WebView-ban sosem | rendben |
@@ -71,7 +71,7 @@ a Drive-fiókválasztó megszakítása miatti kijelentkezés, a 320 px-es túlcs
 
 ## G. Fejlesztési lehetőségek (P3)
 
-- A Horgászat-mód kódja (`tripSheet`) a felületről kikerült, de még a fájlban van: takarítható, az adatkezelés (`data.trips`) maradjon.
+- ✅ A Horgászat-mód felületi kódja (`tripSheet`, élő kártya, statisztika, CSS) törölve; az adatkezelés (`data.trips`, `closeOldTrip`, mentés/visszaállítás, `spotsOf`) maradt.
 - R8/minifikálás: most nincs (d8). Az APK 1,4 MB, nem szükséges; a Play-szolgáltatás könyvtárai miatt később csökkenthető.
 - A `index.html` ~3900 sor: a közösségi rész ezért külön fájlba (`community.js`) került.
 - Kép-előfeldolgozás a közösségi feltöltéshez: a natív oldal már 1600 px-re méretez; a feltöltés ebből a JPEG-ből megy.

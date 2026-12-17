@@ -24,7 +24,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   `jarsigner`). Kell hozzá `bundletool.jar` (alapból a projekt gyökerében, vagy `BUNDLETOOL=…`). A CI minden pushnál megépíti és ellenőrzi (universal APK-vá alakítja).
 - **Kiadás**: a „Kiadás (Play Áruház)” workflow (`.github/workflows/kiadas.yml`, kézzel indítva, versionCode/versionName bemenettel) a valódi kulccsal
   (secrets: `FOGASNAPLO_KEYSTORE_B64`, `FOGASNAPLO_KEYSTORE_PASS`) aláírt AAB-t és APK-t ad artifactként. Lépések, Play Console-válaszok, képek:
-  `store/KIADAS.md`, `store/play-aruhaz.md`, `store/kepek/`. Adatvédelmi oldal: `docs/adatvedelem.html` (GitHub Pages, `docs/` mappa, `.nojekyll`).
+  `store/KIADAS.md`, `store/play-aruhaz.md`, `store/kepek/`. Adatvédelmi oldal: `docs/adatvedelem.html`, fióktörlés: `docs/fiok-torles.html` (GitHub Pages, `docs/` mappa, `.nojekyll`; a kiadási workflow mindkettőben a helyőrző e-mailt keresi).
   Telefonos tesztlista a kiadás előtt: `store/TELEFONOS-TESZT.md`.
 - Tesztapp a valódi mellé: `APP_ID=hu.fogasnaplo.app.teszt LABEL="Kapás" ./build.sh …` (külön csomagnév, külön adatok).
   A CI minden pushnál ezt is megépíti („Fogasnaplo-TESZT-telefonra” artifact), egy csak CI-s kulccsal. A kamera-provider authority a csomagnévből jön.
@@ -47,7 +47,8 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   és `ANDROID.setReminders(json)`-nel átadja; a `ReminderReceiver` egyszerre egy riasztást tart, újraindítás után újra élesít.
   Be/ki: `fogasnaplo.notify` kulcs. Android 13+ engedélyt kér (`POST_NOTIFICATIONS`).
 - Parancsikonok: a 4 leggyakoribb faj „+ Faj” ikonja (`pushShortcuts` → `ShortcutManager`). Koppintásra `__fnQuick({sp})` → `quickCatch`.
-  Az activity `singleTask`; újra létrehozott activity nem rögzít újra fogást.
+  Az activity `singleTask`; újra létrehozott activity nem rögzít újra fogást. A saját indítók (parancsikon, widget, állandó kártya) a
+  telepítésenkénti `quickKey`-t teszik az intentbe (`k`); kulcs nélkül (más app indította) `trusted:false` → nem ment, csak az új fogás szerkesztője nyílik.
 - Android 15+ teljes képernyő: a WebView egy `FrameLayout`-ban van, ami a rendszersávok és a billentyűzet méretével párnáz (API 35+).
 - Vissza gomb: API 33+ `OnBackInvokedCallback` (Android 16-tól csak ez működik), régebben `onBackPressed`; mindkettő `handleBack()` → `__fnBack`.
 - Térkép: a fogás helye `coordsOf(c)` (kézi `place`, ennek híján az automatikus `gps`); a csak GPS-es fogás kék (`.pin.gps`) jelölőt kap.
@@ -98,7 +99,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   helyőrző e-mail maradt. A tesztapp versionName-je a CI-ban `1.8-<commit>`, így a levélben a build-azonosító is ott van.
 - **Horgászat-mód: 2026. nov. óta nincs a felületen** (a felhasználó kérésére: túl bonyolult). A `data.trips` adat marad (mentés, visszaállítás `newT`,
   a helyek `spotsOf` még olvassa); induláskor `closeOldTrip` lezárja a régi verzióból futva maradtat (utolsó fogás + 30 perc), `pushTripNotif` csak
-  eltünteti a régi stopperes értesítést, `__fnTripStart`/`__fnTripEnd` (régi widget-gomb) csak megnyitja az appot. A `tripSheet` kód még bent van, de nem hívja semmi.
+  eltünteti a régi stopperes értesítést, `__fnTripStart`/`__fnTripEnd` (régi widget-gomb) csak megnyitja az appot. A felületi kód (`tripSheet`, élő kártya, statisztika) törölve.
 - **Kezdőképernyő-widget** (`KapasWidget.java`, `res/layout/widget.xml`, `res/xml/widget_info.xml`): a JS `pushWidget` → `ANDROID.setWidget(json)`
   a következő 7 nap értékelését adja (`days:[{d,lv,label,win}]`), így a widget egy hétig az app megnyitása nélkül is a jó napot mutatja; ezen kívül
   a hely és a 2 „+ hal” (a gyorsrögzítés útján); a harmadik gomb „Megnyitás” (a `trip` mindig null). A rendszer 3 óránként újrarajzolja (`updatePeriodMillis`), változáskor az app. RemoteViews-ban csak egyszerű nézetek lehetnek.
@@ -123,8 +124,8 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 - **Helyeim és Ma neked** (Térkép `#spotsSec`, `renderSpots`; Kezdőlap `#forYouSec`, `renderForYou`, az időjárás alatt): a helyek a fogások és a
   befejezett horgászatok `place` mezőjéből, név szerint, 2+ alkalomtól (`spotsOf`). A top 4 mai előrejelzése egy Open-Meteo-kérésben (koordináta-lista),
   vízhozama a saját `floodNear`-ével (`loadSpotsWx`, `fogasnaplo.spotswx`, 1 óra); a pontozás a hely saját vizével (`scoreToday`/`dayLevel` `waterFn`
-  paramétere). Kártyán: mai szint, legjobb 2 óra (`spotToday`), víz, fogások, siker (horgászatok), legjobb csali, napszak; „Horgászat itt” →
-  `openTripSheet("start",null,{place})`. A „Ma neked” a ma legjobb helyét ajánlja a legjobb órákkal, a víz irányával, a csaliajánlóval.
+  paramétere). Kártyán: mai szint, legjobb 2 óra (`spotToday`), víz, fogások, siker (horgászatok), legjobb csali, napszak.
+  A „Ma neked” a ma legjobb helyét ajánlja a legjobb órákkal, a víz irányával, a csaliajánlóval.
 - **Hibanapló** (`fogasnaplo.errlog`, legfeljebb 20, ismétlődés ×n-nel): a `<head>` első szkriptje gyűjti (`error`, `unhandledrejection`,
   `window.__fnLogError`), így a fő szkript szintaxishibáját is; a natív összeomlást (`installCrashHook`) és a WebView-renderer leállását a
   `no_backup/crash.txt` őrzi, a következő induláskor `ANDROID.takeCrashes()` veszi át. Csak a visszajelző levélbe kerül (`errLogText`).
