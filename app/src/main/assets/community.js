@@ -87,10 +87,20 @@
   async function loadMe() {
     if (!ses) { me = null; meLoaded = true; return }
     const r = await rest("profiles?id=eq." + ses.uid + "&select=*"); me = r && r[0] || null; meLoaded = true;
+    // a new phone: the water saved in the profile becomes the app's water, unless one was already picked here
+    const W = waters(); if (me && me.home_water && W && !W.chosen && W.list.some(w => w.id === me.home_water)) try { W.set(me.home_water) } catch (e) {}
     if (me) { const g = await rest("community_members?user_id=eq." + ses.uid + "&select=community_id"); ui.myGroups = (g || []).map(x => x.community_id) }
   }
 
   /* ---------- small helpers ---------- */
+  function waters() { try { return K.waters ? K.waters() : null } catch (e) { return null } }
+  const waterName = id => { const W = waters(), w = W && W.list.find(x => x.id === id); return w ? w.name : null };
+  // the water the user fishes most: the app's "Mire menj?" uses the same list; empty = not given
+  function waterSelect(cur) {
+    const s = el("select"), W = waters(); const o0 = el("option", null, "Nem adom meg"); o0.value = ""; s.append(o0);
+    (W ? W.list : []).forEach(w => { const o = el("option", null, w.name); o.value = w.id; if (w.id === cur) o.selected = true; s.append(o) });
+    return s;
+  }
   const qv = v => encodeURIComponent(v);
   const KIND = { catch: "Fogás", tip: "Tipp", gear: "Felszerelés", question: "Kérdés", talk: "Beszélgetés" };
   const REASONS = [["spam", "Kéretlen tartalom (spam)"], ["offensive", "Sértő vagy trágár"], ["illegal_fishing", "Szabálytalan horgászat (tilalom, méret)"],
@@ -374,7 +384,7 @@
   async function openProfile(uid) {
     ui.view = "profile"; ui.profile = { id: uid, loading: true }; resetFeed(); render();
     try {
-      const r = await rest("profiles?id=eq." + uid + "&select=id,username,display_name,bio,fav_method,fav_species,is_private,catches_public");
+      const r = await rest("profiles?id=eq." + uid + "&select=id,username,display_name,bio,fav_method,fav_species,home_water,is_private,catches_public");
       if (!r || !r[0]) throw new Error("Ez a profil nem érhető el.");
       const [fol, fing, rel] = await Promise.all([count("follows?followee_id=eq." + uid + "&status=eq.accepted&select=follower_id"),
         count("follows?follower_id=eq." + uid + "&status=eq.accepted&select=followee_id"), rest("follows?follower_id=eq." + ses.uid + "&followee_id=eq." + uid + "&select=status")]);
@@ -390,7 +400,7 @@
     if (P.err) { card.append(el("p", "hint err", P.err)); box.append(card); return }
     const top = el("div", "c-proftop"); top.append(avatar(P, true)); const nm = el("div"); nm.append(el("h2", null, nameOf(P)), el("span", "hint", "@" + P.username)); top.append(nm); card.append(top);
     if (P.bio) card.append(el("p", "c-body", P.bio));
-    const f = el("div", "c-facts"); if (P.fav_method) f.append(el("span", "spec", P.fav_method)); (P.fav_species || []).forEach(s => f.append(el("span", "spec", s))); if (f.childElementCount) card.append(f);
+    const f = el("div", "c-facts"); if (waterName(P.home_water)) f.append(el("span", "spec", waterName(P.home_water))); if (P.fav_method) f.append(el("span", "spec", P.fav_method)); (P.fav_species || []).forEach(s => f.append(el("span", "spec", s))); if (f.childElementCount) card.append(f);
     const n = el("div", "c-counts"); n.append(el("span", null, P.followers + " követő"), el("span", null, P.following + " követett")); card.append(n);
     if (P.id !== ses.uid) {
       const row = el("div", "btnrow");
@@ -424,21 +434,24 @@
     if (me.avatar_path) prow.append(btn("btn-ghost", "Profilkép törlése", e => act(e.currentTarget, async () => { await setAvatar(null); renderMe(box) }, "Profilkép törölve")));
     p.append(prow);
     const dn = textInput(me.display_name, 40, "Megjelenő név"), bio = textInput(me.bio, 300, "Pár szó magadról", true), fm = textInput(me.fav_method, 40, "pl. pergetés");
-    const favs = new Set(me.fav_species || []), chips = el("div", "chips");
+    const favs = new Set(me.fav_species || []), chips = el("div", "chips"), hw = waterSelect(me.home_water || "");
     K.species().forEach(s => { const b = btn("pill" + (favs.has(s.name) ? " on" : ""), s.name, () => { if (favs.has(s.name)) favs.delete(s.name); else if (favs.size < 5) favs.add(s.name); b.classList.toggle("on", favs.has(s.name)) }); chips.append(b) });
     const tog = (label, v) => { const l = el("label", "g-opt"), cb = el("input"); cb.type = "checkbox"; cb.checked = v; l.append(cb, el("span", null, label)); return { l, cb } };
     const priv = tog("Privát profil (a követést nekem kell elfogadnom)", me.is_private), cpub = tog("A fogás-bejegyzéseimet nem követők is láthatják", me.catches_public);
     const nt = Object.assign({ follow: true, like: true, comment: true, followed_post: false, invite: true, moderation: true }, me.notify || {});
     const nts = [["follow", "Új követő, kérelem"], ["like", "Kedvelés"], ["comment", "Hozzászólás"], ["followed_post", "Követett horgász új bejegyzése"], ["invite", "Közösségi meghívás"], ["moderation", "Moderációs értesítés"]].map(([k, l]) => [k, tog(l, nt[k])]);
-    p.append(field("Megjelenő név", dn), field("Bemutatkozás", bio), field("Kedvenc módszer", fm), el("div", "flabel", "Kedvenc halfajok (max. 5)"), chips, priv.l, cpub.l, el("div", "flabel", "Értesítések"));
+    p.append(field("Megjelenő név", dn), field("Bemutatkozás", bio));
+    if (waters()) p.append(field("Vized, vízszakaszod", hw));
+    p.append(field("Kedvenc módszer", fm), el("div", "flabel", "Kedvenc halfajok (max. 5)"), chips, priv.l, cpub.l, el("div", "flabel", "Értesítések"));
     nts.forEach(([, t]) => p.append(t.l));
     if (canPush()) { const ph = tog("Értesítés a telefonra (kb. 3 óránként megnézi, amikor az app zárva van)", pushOn());
       ph.cb.onchange = () => setPush(ph.cb.checked).then(() => K.toast(ph.cb.checked ? "A Közösség értesítései a telefonra is jönnek." : "Telefonos értesítés kikapcsolva."));
       p.append(ph.l, el("small", "hint", "Csak a fenti, bekapcsolt értesítéstípusok jönnek. A naplódból semmi nem megy a szerverre.")) }
     p.append(btn("btn-main", "Mentés", e => act(e.currentTarget, async () => {
-      const patch = { display_name: dn.value.trim() || null, bio: bio.value.trim() || null, fav_method: fm.value.trim() || null, fav_species: [...favs].slice(0, 5),
+      const patch = { display_name: dn.value.trim() || null, bio: bio.value.trim() || null, fav_method: fm.value.trim() || null, fav_species: [...favs].slice(0, 5), home_water: hw.value || null,
         is_private: priv.cb.checked, catches_public: cpub.cb.checked, notify: Object.fromEntries(nts.map(([k, t]) => [k, t.cb.checked])) };
       await rest("profiles?id=eq." + ses.uid, { method: "PATCH", json: patch }); Object.assign(me, patch);
+      const W = waters(); if (patch.home_water && W && patch.home_water !== W.cur) try { W.set(patch.home_water) } catch (e) {}
     }, "Profil mentve")));
     box.append(p);
     // follow requests
@@ -590,12 +603,15 @@
     const p = el("div", "panel c-auth");
     p.append(el("h2", "c-h2", "Hozd létre a profilod"), el("p", "hint", "A felhasználóneved mások is látják. 3–20 karakter: kisbetű, szám, pont, aláhúzás."));
     const u = el("input"); u.type = "text"; u.maxLength = 20; u.placeholder = "pl. tiszai_balinos"; u.autocapitalize = "none";
-    const dn = textInput("", 40, "Megjelenő név (nem kötelező)");
-    p.append(field("Felhasználónév", u), field("Megjelenő név", dn), btn("btn-main", "Profil létrehozása", e => {
+    const dn = textInput("", 40, "Megjelenő név (nem kötelező)"), W0 = waters(), hw = waterSelect(W0 ? W0.cur : "");
+    p.append(field("Felhasználónév", u), field("Megjelenő név", dn));
+    if (W0) p.append(field("Vized, vízszakaszod (ehhez ajánl halat, időt és csalit)", hw));
+    p.append(btn("btn-main", "Profil létrehozása", e => {
       const v = u.value.trim().toLowerCase(); if (!/^[a-z0-9_.]{3,20}$/.test(v)) { K.toast("A felhasználónév 3–20 karakter: kisbetű, szám, pont, aláhúzás."); return }
       act(e.currentTarget, async () => {
-        try { await rest("profiles", { method: "POST", json: { id: ses.uid, username: v, display_name: dn.value.trim() || null } }) }
+        try { await rest("profiles", { method: "POST", json: { id: ses.uid, username: v, display_name: dn.value.trim() || null, home_water: hw.value || null } }) }
         catch (err) { throw new Error(err.status === 409 ? "Ez a felhasználónév foglalt." : err.message) }
+        if (hw.value && W0 && hw.value !== W0.cur) try { W0.set(hw.value) } catch (e) {}
         await loadMe(); go("feed");
       }, "Kész, üdv a Közösségben!") }));
     p.append(btn("no", "Kijelentkezés", async () => { await signOut(); render() }));

@@ -974,6 +974,72 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
     ok(top === 'Gumi géb' && txt.includes('ezzel már 2 süllő jött (1 ebben az időszakban, 1 nappal)'), 'csaliajánló: saját fogás évszak és napszak szerint (' + txt.slice(txt.indexOf('naplód'), txt.indexOf('naplód') + 70) + ')');
     await ctx.close();
   }
+  // "Mire menj?": the chosen water's predators ranked for a day, the best two hours, own lures; the water sets rules and weather place; strong wind spoils it
+  {
+    const Y = new Date().getFullYear();
+    const lures = [{ id: 'k1', name: 'Gobster géb', type: 'gumi', color: 'natur', size: 10, form: 'geb' }, { id: 'k2', name: 'Salmo Thrill', type: 'minnow', color: 'ezust', size: 7 },
+      { id: 'k3', name: 'Spintail 14g', type: 'spintail', color: 'ezust' }, { id: 'k4', name: 'Kis twister', type: 'twister', color: 'fluo', size: 5 }];
+    const wxOf = (when, wind) => { const hours = [], days = [];
+      for (let k = -1; k < 8; k++) { const d = new Date(when); d.setDate(d.getDate() + k); const ds = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        days.push(ds); for (let h = 0; h < 24; h++) hours.push(ds + 'T' + String(h).padStart(2, '0') + ':00'); }
+      const H = { time: hours, temperature_2m: hours.map(() => 22), pressure_msl: hours.map(() => 1015), wind_speed_10m: hours.map(() => wind), wind_direction_10m: hours.map(() => 0),
+        wind_gusts_10m: hours.map(() => wind + 10), cloud_cover: hours.map(() => 30), weather_code: hours.map(() => 1), precipitation: hours.map(() => 0), precipitation_probability: hours.map(() => 0) };
+      const D = { time: days, weather_code: days.map(() => 1), temperature_2m_max: days.map(() => 27), temperature_2m_min: days.map(() => 16), precipitation_sum: days.map(() => 0),
+        precipitation_probability_max: days.map(() => 0), wind_speed_10m_max: days.map(() => wind), wind_gusts_10m_max: days.map(() => wind + 10), wind_direction_10m_dominant: days.map(() => 0),
+        sunrise: days.map(d => d + 'T05:10'), sunset: days.map(d => d + 'T20:30') };
+      return { fetched: when.getTime(), lat: 46.253, lng: 20.148, h: H, d: D }; };
+    const open = async (when, log, wx) => {
+      const ctx = await b.newContext({ viewport: { width: 360, height: 800 } }); const q = await ctx.newPage(); q.on('pageerror', e => errs.push(e.message));
+      await q.clock.setFixedTime(when);
+      await q.addInitScript(([log, wx]) => { if (sessionStorage.getItem('s')) return; sessionStorage.setItem('s', 1);
+        localStorage.setItem('fogasnaplo.v1', JSON.stringify(log)); if (wx) localStorage.setItem('fogasnaplo.today', JSON.stringify(wx)); }, [log, wx]);
+      await q.route('https://**/*', r => r.abort());
+      await q.goto(PAGE); await q.waitForTimeout(300); return [ctx, q];
+    };
+    const names = q => q.locator('#mire .best-head b').allInnerTexts();
+    // December, no forecast: the winter predators first, default water Tisza – Szeged, own lures for the top fish
+    let [ctx, q] = await open(new Date(Y, 11, 10, 9), { species: [{ id: 's1', name: 'Süllő' }, { id: 's2', name: 'Balin' }], catches: [], lures }, null);
+    ok(await q.locator('#mireSec').isVisible() && (await q.locator('#waterSel').inputValue()) === 'tisza-szeged', 'mire menj: a Kezdőlapon, alapból Tisza – Szeged');
+    let n = await names(q);
+    ok(n.length === 7 && ['Süllő', 'Csuka'].includes(n[0]) && n.indexOf('Harcsa') > 2, 'mire menj: télen süllő/csuka elöl, a harcsa hátrébb (' + n.join(', ') + ')');
+    let first = await q.locator('#mire .best-item').first().innerText();
+    ok(/\d+–\d+ óra/.test(first) && (first.match(/\d\. (Gobster géb|Salmo Thrill|Spintail 14g|Kis twister)/g) || []).length === 3, 'mire menj: a legjobb 2 óra és 3 saját csali');
+    ok((await q.locator('#mire .plan-water').innerText()).includes('Időjárás nélkül'), 'mire menj: időjárás nélkül is ad ajánlást, és jelzi');
+    ok(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'mire menj: 360 px-en nincs vízszintes túlcsordulás');
+    // a fish that is not on my list yet: one tap adds it and opens the lure plan for it
+    const csuka = q.locator('#mire .best-item', { hasText: 'Csuka' });
+    await csuka.locator('.linkbtn').click(); await q.waitForTimeout(200);
+    let d = await q.evaluate(() => ({ log: JSON.parse(localStorage.getItem('fogasnaplo.v1')), plan: JSON.parse(localStorage.getItem('fogasnaplo.terv')) }));
+    const cs = d.log.species.find(s => s.name === 'Csuka');
+    ok(cs && d.plan.sp.length === 1 && d.plan.sp[0] === cs.id && (await q.locator('#planSec .plan-head h3').first().innerText()) === 'Csuka', 'mire menj: a csukát felveszi, és a csaliajánló rá áll');
+    // choosing a water: rules, weather place and the water-temperature model follow it
+    await q.locator('#waterSel').selectOption('duna-baja'); await q.waitForTimeout(200);
+    d = await q.evaluate(() => [localStorage.getItem('fogasnaplo.viz'), localStorage.getItem('fogasnaplo.region'), JSON.parse(localStorage.getItem('fogasnaplo.wxplace')).name]);
+    ok(d.join() === 'duna-baja,duna,Baja' && (await q.locator('#wxPlaceBtn').innerText()).includes('Baja') && (await q.locator('#regionSel').inputValue()) === 'duna', 'vízválasztás: Duna – Baja → Duna-szabály, időjárás Baján');
+    await q.locator('#waterSel').selectOption('holtag-szeged'); await q.waitForTimeout(200);
+    ok((await q.locator('#planSec .plan-water').innerText()).includes('állóvizek havi átlagából') && (await names(q)).length === 4, 'vízválasztás: holtágnál állóvízi vízhő és a holtág 4 rablója');
+    await q.reload(); await q.waitForTimeout(300);
+    ok((await q.locator('#waterSel').inputValue()) === 'holtag-szeged', 'vízválasztás: újraindítás után is megmarad');
+    await ctx.close();
+    // April: the zander is closed: listed last, no lures for it
+    [ctx, q] = await open(new Date(Y, 3, 15, 9), { species: [{ id: 's1', name: 'Süllő' }], catches: [], lures }, null);
+    n = await names(q); const last = await q.locator('#mire .best-item').last().innerText();
+    const zander = await q.locator('#mire .best-item', { has: q.locator('b', { hasText: /^Süllő$/ }) }).innerText();
+    ok(n.slice(0, 2).sort().join() === 'Csuka,Harcsa' && zander.includes('tilalom') && !zander.includes('Saját csalid') && last.includes('tilalom'), 'mire menj: áprilisban a tilalmi halak (süllő, balin…) a végén, csali nélkül');
+    await ctx.close();
+    // wind: a calm summer day vs a stormy one, same everything else
+    const summer = new Date(Y, 6, 15, 6);
+    [ctx, q] = await open(summer, { species: [{ id: 's1', name: 'Balin' }], catches: [], lures }, wxOf(summer, 12));
+    const calm = await q.locator('#mire .best-item', { hasText: 'Balin' }).innerText();
+    const calmLv = await q.locator('#today .score .lbl').innerText();
+    await ctx.close();
+    [ctx, q] = await open(summer, { species: [{ id: 's1', name: 'Balin' }], catches: [], lures }, wxOf(summer, 42));
+    const storm = await q.locator('#mire .best-item', { hasText: 'Balin' }).innerText(), stormLv = await q.locator('#today .score .lbl').innerText();
+    const L = ['Gyenge', 'Közepes', 'Jó', 'Nagyon jó', 'Kiváló'], lv = t => L.findIndex(x => t.includes('\n' + x + '\n') || t.split('\n').includes(x));
+    ok(lv(storm) >= 0 && lv(calm) - lv(storm) >= 2 && /erős szél \(42 km\/h\)/i.test(storm), 'szél: viharos szélben a balin legalább 2 szinttel gyengébb, indoklással (' + L[lv(calm)] + ' → ' + L[lv(storm)] + ')');
+    ok(L.indexOf(calmLv) - L.indexOf(stormLv) >= 2, 'szél: a napi horgászidő is sokkal gyengébb (' + calmLv + ' → ' + stormLv + ')');
+    await ctx.close();
+  }
   // first start: species + water, Google backup, reminders; skippable; never for an existing log
   {
     let ctx = await b.newContext({ welcome: true, viewport: { width: 360, height: 760 } }); let q = await ctx.newPage(); q.on('pageerror', e => errs.push(e.message));

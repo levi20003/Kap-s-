@@ -23,7 +23,7 @@ Jelölés: ✅ kész · 🟡 részben kész · ❌ nem kész · ⛔ blokkoló (n
 | Terület | Állapot | Megjegyzés |
 |---|---|---|
 | Backend-döntés (Supabase) és architektúra | ✅ | `docs/KOZOSSEG-ARCHITEKTURA.md` |
-| Adatbázis-séma, RLS, rate limit, tiltott szavak, értesítés-triggerek, moderáció, export, fióktörlés | ✅ | 74 teszt valódi PostgreSQL 16-on (Supabase-szerepkörökkel); saját csoportok (`0002`) |
+| Adatbázis-séma, RLS, rate limit, tiltott szavak, értesítés-triggerek, moderáció, export, fióktörlés | ✅ | 77 teszt valódi PostgreSQL 16-on (Supabase-szerepkörökkel); saját csoportok (`0002`), saját víz a profilban (`0003`) |
 | Kliens: belépés, profil, feed (4 fül, lapozás), bejegyzés, fogásmegosztás, kedvelés, hozzászólás, mentés, követés, jelentés, letiltás, csoportok, ranglista, értesítések, moderálás | ✅ | `community.test.js`, ál-Supabase ellen |
 | Élő Supabase-projekt | ❌ | a tulajdonos hozza létre (`docs/KOZOSSEG-BEALLITAS.md`); addig a fül „hamarosan indul” |
 | E-mail-kódos belépés élesben (SMTP, levélsablon `{{ .Token }}`) | ❌ | tulajdonosi beállítás |
@@ -63,10 +63,10 @@ Jelölés: ✅ kész · 🟡 részben kész · ❌ nem kész · ⛔ blokkoló (n
 | Teszt | Eredmény |
 |---|---|
 | `tests/rules.test.js` (tilalmi számítás) | 20 ellenőrzés, mind rendben |
-| `tests/browser.test.js` (napló, mentés, navigáció, widget, értesítés-ütemezés, csaliajánló, 320–412 px) | 323 ellenőrzés, mind rendben |
+| `tests/browser.test.js` (napló, mentés, navigáció, widget, értesítés-ütemezés, csaliajánló, Mire menj?, vízválasztás, szél, 320–412 px) | 335 ellenőrzés, mind rendben |
 | `tests/login.test.js` (Google-fiók felülete, 5 szélesség × 2 téma) | 1115 ellenőrzés, 0 hiba |
-| `tests/community.test.js` (közösségi kliens, ál-Supabase, csoportok, profilkép, telefonos értesítés hídja) | 53 ellenőrzés, mind rendben |
-| `tests/db/run.sh` (séma + RLS, PostgreSQL 16) | 74 ellenőrzés, mind rendben |
+| `tests/community.test.js` (közösségi kliens, ál-Supabase, csoportok, profilkép, telefonos értesítés hídja, saját víz) | 55 ellenőrzés, mind rendben |
+| `tests/db/run.sh` (séma + RLS, PostgreSQL 16) | 77 ellenőrzés, mind rendben |
 | `build.sh` | sikeres APK |
 
 **Nem futott** (és nem tekintem sikeresnek): valódi telefon / emulátor; élő Supabase (Auth, Storage); az AAB a mostani változásokkal (a CI a push után építi meg).

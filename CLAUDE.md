@@ -65,6 +65,17 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   „Részletek” alatt 7 + légnyomás-görbe, horgászablakok, indoklás és magyarázat a pontozásról / hPa-ról). Kompakt/nyitott: `fogasnaplo.todayOpen`.
   A pontozás (`scoreToday`) változásakor a felületi magyarázatot (`explainEl`) is igazítsd.
   Üres naplónál a Kezdőlap a gyakori halfajokat kínálja egy koppintásra.
+- **Vizek és „Mire menj?”** (Kezdőlap `#mireSec`, `renderMire`, a „Ma neked” alatt, a „Mivel horgássz?” fölött): `WATERS` (10 víz/vízszakasz:
+  Tisza – Szeged/Csongrád/Szolnok, Tisza-tó, szegedi holtág, Maros, Körös, Duna – Budapest/Baja, Balaton; `region`, `type` folyó/tó, koordináta,
+  rablóhalak), a választás `fogasnaplo.viz` (alapból Tisza – Szeged, Duna-szabálynál Duna – Budapest). `setWater` a szabályt (`state.region`),
+  az időjárás helyét (`setWxPlace`) és a vízhő-modellt (`WATER_STILL` állóvíznél) is átállítja. `rankSpecies(date)` a víz rablóit rangsorolja:
+  vízhő szerinti aktivitás (`FISH_TEMP` trapéz, `actOf`), napszak (`FISH_PART`; hideg vízben a nappal mindenkinek jó), óránként a `scoreToday`
+  (szél, légnyomás, felhő…) + fajonkénti módosítók (balin: fodros szél; süllő/csuka: borult ég nappal; harcsa: eső légnyomás, áradó víz;
+  gyorsan áradó víz −), saját fogások ±1 hónapon belül (+0,5/db, max. 1,5). A legjobb 2 óra (ma csak a hátralévő órákból), szint 1–5, 2 indok,
+  a top 3-nak a saját csalitárból 3 csali (`rankLures` az ablak napszakára). Tilalmi hal a végén, csali nélkül. Koppintás: `planFor` →
+  a csaliajánló arra a halra, napra, napszakra áll (ha a hal nincs a listán, felveszi). Időjárás nélkül is működik (jelzi).
+  A Közösségi profilban is választható (`profiles.home_water`, `0003_home_water.sql`, `K.waters()`); új telefonon a profil vize lesz az appé, ha itt még nem választottak.
+- **Szél a pontozásban** (`scoreToday`): 5–20 km/h +1, szélcsend +0,5, 21–28 −0,5, 29–38 −1,5, fölötte −2,5; 55 km/h fölötti lökés további −1.
 - **Csalitár és csaliajánló.** A csalik a naplóban: `data.lures = [{id, name, type, color?, size?, note?}]` (opcionális mező, régi mentésekben nincs;
   `lureBox()` olvas, `store.addLure/removeLure/restoreLure` ír). Típusok `LURE_TYPES`, színek `LURE_COLORS`. A mentés (JSON és ZIP) is viszi,
   a visszaállítás név vagy id szerint fésüli össze (`planImport` → `newL`). Beállítások → „Csalitáram” (`#lureBoxSec`, `renderLureBox`);
@@ -190,7 +201,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   A túlcsordulás-teszt 320 px-en is fut (a fejléc 340 px alatt összébb húzódik).
 - `community.test.js` (az `npm test` része): a közösségi kliens egy ál-Supabase ellen (belépés, profil, feed + lapozás, XSS, kedvelés, hozzászólás,
   jelentés, fogásmegosztás koordináta nélkül, csoport, ranglista, profil, export, fióktörlés, offline). `SHOTS=<mappa>` képernyőképet is ment.
-- `tests/db/run.sh`: a migrációk és 74 jogosultsági teszt valódi PostgreSQL-en (helyben `runuser -u postgres`, CI-ban `PSQL="sudo -u postgres psql"`).
+- `tests/db/run.sh`: a migrációk és 77 jogosultsági teszt valódi PostgreSQL-en (helyben `runuser -u postgres`, CI-ban `PSQL="sudo -u postgres psql"`).
 - `PW_CHROMIUM=/opt/pw-browsers/chromium`: egy előre telepített Chromiummal futnak a böngészős tesztek (ha a rögzített Playwright-böngésző nincs meg).
 - Új funkcióhoz tegyél tesztet a `browser.test.js`-be. A GitHub Actions (`.github/workflows/ci.yml`) minden pushnál lefuttatja, és a `build.sh`-val egy eldobható CI-kulccsal megépíti az APK-t.
 

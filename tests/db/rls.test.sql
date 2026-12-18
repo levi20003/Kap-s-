@@ -193,6 +193,12 @@ select test.ok(not exists (select 1 from public.communities where slug = 'masodi
 update public.profiles set avatar_path = '00000000-0000-0000-0000-00000000000c/avatar-1.jpg' where id = auth.uid();
 select test.ok((select avatar_path from public.profiles where id = auth.uid()) like '%/avatar-1.jpg', 'profilkép a saját mappából beállítható');
 select test.refused($$update public.profiles set avatar_path = '00000000-0000-0000-0000-00000000000a/p1.jpg' where id = auth.uid()$$, 'profilkép nem mutathat más mappájára');
+-- the own water (0003)
+update public.profiles set home_water = 'tisza-szeged' where id = auth.uid();
+select test.ok((select home_water from public.profiles where id = auth.uid()) = 'tisza-szeged', 'a saját vize beállítható');
+select test.refused($$update public.profiles set home_water = 'Tisza; drop table x' where id = auth.uid()$$, 'a víz csak azonosító lehet');
+update public.profiles set home_water = 'duna-baja' where id = '00000000-0000-0000-0000-00000000000b';
+select test.ok((select home_water from public.profiles where id = '00000000-0000-0000-0000-00000000000b') is distinct from 'duna-baja', 'más vizét nem írhatja át');
 
 -- ---------- storage: one folder per user ----------
 insert into storage.objects (bucket_id, name, owner) values ('post-images', '00000000-0000-0000-0000-00000000000c/k1.jpg', auth.uid());

@@ -134,7 +134,11 @@ function backend() {
   ok((await p.locator('#toast').innerText()).includes('3–20 karakter'), 'érvénytelen felhasználónév: üzenet');
   await box.locator('input[maxlength="20"]').fill('tiszai_jani'); await box.locator('button', { hasText: 'Profil létrehozása' }).click(); await p.waitForTimeout(400);
   ok((await p.locator('#toast').innerText()).includes('foglalt'), 'foglalt felhasználónév: üzenet');
+  ok((await box.locator('select').inputValue()) === 'tisza-szeged' && (await box.locator('select option').count()) >= 10, 'profil létrehozása: a víz választható, alapból az app vize');
+  await box.locator('select').selectOption('maros');
   await box.locator('input[maxlength="20"]').fill('szegedi_balinos'); await box.locator('button', { hasText: 'Profil létrehozása' }).click(); await p.waitForTimeout(900);
+  ok(be.db.profiles.find(x => x.username === 'szegedi_balinos').home_water === 'maros' && await p.evaluate(() => localStorage.getItem('fogasnaplo.viz')) === 'maros'
+    && await p.evaluate(() => localStorage.getItem('fogasnaplo.region')) === 'orszagos', 'profil létrehozása: a választott víz a profilba és az app Mire menj? kártyájába is');
 
   // feed: 20 at a time, cursor, text never as HTML
   ok(await box.locator('.c-post').count() === 20 && (await box.locator('.c-feedtabs').innerText()).replace(/\s+/g, ' ').includes('Neked Követettek Népszerű Legújabb'), 'feed: 4 fül, az első 20 bejegyzés');

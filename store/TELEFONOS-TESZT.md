@@ -174,7 +174,15 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 - [ ] A telefon másik alkalmazásba váltás és visszaváltás után a nyitott szerkesztő (és a beírt szöveg) megmarad.
 - [ ] Nincs vízszintes elcsúszás kis (360 px) és nagy (412 px) képernyőn.
 
+## 10f. Mire menj? és vizek
+
+- [ ] Kezdőlap → **Mire menj?**: a Tisza – Szeged rablói rangsorban, mindegyiknél a legjobb 2 óra, a top 3-nál a saját csalijaid közül 3.
+- [ ] Víz átállítása (pl. Duna – Baja) → az Időjárás helye Baja lesz, a Halfajok „Víz” választója Duna; visszaállítás Tisza – Szegedre.
+- [ ] Nagy szeles napon (30+ km/h) a horgászidő és a halak szintje is láthatóan gyengébb, az indoklásban ott a szél.
+- [ ] Egy halra „Részletek a csaliajánlóban” → a „Mivel horgássz?” arra a halra, napra és napszakra áll.
+
 ## 11. Közösség (ha a Supabase be van állítva)
+- [ ] Profil → Közösségi fiók → **Vized, vízszakaszod** → mentés után a Kezdőlap „Mire menj?” is arra áll; a profilodon látszik.
 
 - [ ] Profil → Közösségi fiók → **Profilkép**: galériából kép → a kör alakú avatarban megjelenik, a feedben a bejegyzéseid mellett is.
 - [ ] Közösség → Csoportok → **Új csoport** → létrejön, tagja vagy; „Csoport törlése” megerősítés után eltűnik.

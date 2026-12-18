@@ -173,6 +173,20 @@
   .lthumb img { @apply h-full w-full object-contain; }
   .lthumb svg { @apply h-5 w-5; }
   .plan-img { @apply h-11 w-14; }
+  /* "Mire menj?": the water's predators ranked for the chosen day */
+  #mire { @apply flex flex-col gap-3; }
+  .best-water select { @apply w-full; }
+  .best-list { @apply rounded-2xl border p-4 shadow-sm border-emerald-900/30 bg-zinc-900/70 light:border-zinc-200 light:bg-white; }
+  .best-head { @apply flex flex-wrap items-center justify-between gap-2; }
+  .best-head b { font-family: var(--f-display); @apply text-lg font-semibold; }
+  .best-lv { @apply inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-300 light:text-zinc-700; }
+  .best-lv i { @apply inline-block h-2.5 w-2.5 rounded-full bg-zinc-500; }
+  .best-lv.l3 i { @apply bg-olive-400 light:bg-olive-600; }
+  .best-lv.l4 i, .best-lv.l5 i { background: var(--accent); }
+  .best-lv.l4, .best-lv.l5 { color: var(--accent-txt); }
+  .best-lures { @apply flex flex-wrap items-center gap-1.5; }
+  .best-item .linkbtn { @apply self-start; }
+  .best-item.closed { @apply opacity-70; }
   .lphoto-menu { @apply flex w-full flex-wrap gap-2; }
   .lphoto-menu .btn-ghost { @apply flex-1; }
   .lureform { @apply mt-2 grid grid-cols-2 gap-2; }

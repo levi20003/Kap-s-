@@ -667,6 +667,11 @@ button{transition:transform .15s}
       <div id="forYou"></div>
     </section>
 
+    <section id="mireSec">
+      <div class="sechead"><h2><span class="ic acc" data-ic="fish"></span>Mire menj?</h2></div>
+      <div id="mire"></div>
+    </section>
+
     <section id="planSec">
       <div class="sechead"><h2><span class="ic" data-ic="target"></span>Mivel horgássz?</h2></div>
       <div id="plan"></div>
@@ -1259,6 +1264,7 @@ button{transition:transform .15s}
   function renderHome(st){
     const y=state.year;renderGreet();renderMomentum();renderBkNudge();
     $("todaySec").hidden=y!==NOW_Y;if(y===NOW_Y)renderToday();
+    $("mireSec").hidden=y!==NOW_Y;if(y===NOW_Y)renderMire();
     $("planSec").hidden=y!==NOW_Y;if(y===NOW_Y)renderPlan();
     renderForYou();
     $("regionSel").value=state.region;
@@ -1838,7 +1844,9 @@ button{transition:transform .15s}
     el:(...a)=>el(...a),mkIc:(...a)=>mkIc(...a),toast:(...a)=>toast(...a),buzz:k=>buzz(k),go:t=>go(t),reducedMotion:()=>reducedMotion(),
     catches:()=>state.catches.slice(),species:()=>state.species.slice(),spName:id=>spName(id),fmtDate:d=>fmtDate(d),fmtTime:d=>fmtTime(d),
     mediaData:c=>mediaData(c),loadImg:u=>loadImg(u),shareDataUrl:(u,t,n)=>shareDataUrl(u,t,n),closeViewer:()=>closeViewer(),
-    lockScroll:on=>{document.body.style.overflow=on?"hidden":""},android:()=>ANDROID};
+    lockScroll:on=>{document.body.style.overflow=on?"hidden":""},android:()=>ANDROID,
+    // the waters of "Mire menj?": the community profile shows and sets the same one (chosen: the user picked one on this phone)
+    waters:()=>({list:WATERS.map(w=>({id:w.id,name:w.name})),cur:curWater().id,chosen:(()=>{try{return!!localStorage.getItem(VIZ_KEY)}catch(e){return false}})(),set:id=>setWater(id)})};
   function withLeaflet(cb){
     if(window.L){cb();return}
     if(!withLeaflet.q){withLeaflet.q=[];const sc=document.createElement("script");sc.src="lib/leaflet.js";
@@ -2301,14 +2309,16 @@ button{transition:transform .15s}
     fogassüllő:{gumi:10,vib:8,twister:7,crank:7,minnow:6,lipless:6,spintail:5,korforgo:3,tamolygo:3,stick:1,popper:0},
     sügér:{korforgo:9,gumi:7,twister:7,minnow:6,spintail:6,vib:5,crank:5,lipless:5,tamolygo:5,popper:3,stick:2},
     csuka:{crank:8,minnow:8,tamolygo:8,gumi:8,korforgo:7,lipless:7,spintail:5,vib:5,stick:5,twister:5,popper:4},
-    harcsa:{gumi:8,crank:7,lipless:6,vib:6,spintail:4,twister:4,minnow:3,korforgo:3,tamolygo:3,popper:2,stick:1}};
+    harcsa:{gumi:8,crank:7,lipless:6,vib:6,spintail:4,twister:4,minnow:3,korforgo:3,tamolygo:3,popper:2,stick:1},
+    "domolykó":{korforgo:9,minnow:8,spintail:6,tamolygo:6,popper:5,stick:4,crank:4,vib:4,lipless:4,twister:4,gumi:3},
+    "kősüllő":{gumi:9,twister:8,vib:7,crank:5,minnow:5,lipless:5,spintail:5,korforgo:4,tamolygo:3,stick:1,popper:0}};
   const PART_FIT={popper:{hajnal:2,nappal:-2,alkony:3,ejjel:-1},stick:{hajnal:2,nappal:-1,alkony:3,ejjel:-1},minnow:{hajnal:1,nappal:0,alkony:2,ejjel:2},
     crank:{hajnal:0,nappal:1,alkony:0,ejjel:1},lipless:{hajnal:0,nappal:0,alkony:1,ejjel:2},vib:{hajnal:0,nappal:1,alkony:0,ejjel:1},
     gumi:{hajnal:0,nappal:1,alkony:1,ejjel:1},twister:{hajnal:0,nappal:1,alkony:0,ejjel:0},spintail:{hajnal:1,nappal:2,alkony:1,ejjel:-1},
     korforgo:{hajnal:0,nappal:1,alkony:0,ejjel:-2},tamolygo:{hajnal:1,nappal:1,alkony:0,ejjel:-2}};
   const PART_WHY={popper:"a felszíni rablások ideje",stick:"a felszíni rablások ideje",minnow:"gyenge fényben a lassan vezetett minnow a partél mentén hoz",
-    lipless:"a zörgése sötétben is odacsalja a halat",spintail:"nappal messzire dobva gyorsan vezethető",vib:"a fenék közelében, függőlegesen is jól dolgozik",
-    crank:"a mélyebb törésvonal mentén tartja a mélységet",gumi:"a fenéken ugráltatva a legbiztosabb",korforgo:"nappal, áramló vízben villog",tamolygo:"messzire dobható, nappal villog"};
+    lipless:"a zörgése sötétben is odacsalja a halat",spintail:"messzire dobva, gyorsan vezethető",vib:"a fenék közelében, függőlegesen is jól dolgozik",
+    crank:"a mélyebb törésvonal mentén tartja a mélységet",gumi:"a fenéken ugráltatva a legbiztosabb",korforgo:"áramló vízben villog",tamolygo:"messzire dobható, a fényben villog"};
   const COLD_FIT={vib:2,gumi:2,crank:1,lipless:1,spintail:1,twister:1,korforgo:-1,minnow:0,tamolygo:0,popper:-4,stick:-3};
   const WARM_FIT={popper:2,stick:2,spintail:1,minnow:1,korforgo:1};
   // the shape of a soft bait (lure.form, optional; gumi and twister only): it matters per fish
@@ -2320,16 +2330,17 @@ button{transition:transform .15s}
     karcsu:"a karcsú gumi lassan vezetve is finoman dolgozik, a válogatós halat is becsapja",shad:"a lapátfarok rezgése messziről odacsalja a halat"};
   /* the water temperature of the day, estimated: the Tisza's monthly means (Szeged, °C, rounded), moved by how much warmer or
      colder the air of the last days is than usual (water follows the air slowly: 40%). Cold and warm water come from this, not from the month. */
+  const WATER_STILL=[3,4,8,13,18,23,25,24,19,13,8,4]; // lakes and backwaters warm up and cool down faster than the river
   const WATER_CLIM=[2,3,7,12,17,21,23,23,19,13,8,4],AIR_CLIM=[-0.5,1.5,6.5,12,17,20.5,22.5,22,17,11.5,6,1];
   function climAt(arr,d){const m=d.getMonth(),dim=new Date(d.getFullYear(),m+1,0).getDate(),f=(d.getDate()-0.5)/dim-0.5,w=Math.abs(f);
     return arr[m]*(1-w)+arr[(m+(f<0?11:1))%12]*w}
   function waterTempEst(date){
-    let t=climAt(WATER_CLIM,date),wx=false;const T=today.data,D=T&&T.d;
+    const still=curWater().type!=="folyo";let t=climAt(still?WATER_STILL:WATER_CLIM,date),wx=false;const T=today.data,D=T&&T.d;
     if(D&&D.temperature_2m_max&&D.temperature_2m_min){const k=D.time.indexOf(ymd(date));
       if(k>=0){let an=0,n=0;for(let i=Math.max(0,k-4);i<=k;i++){const a=D.temperature_2m_max[i],b=D.temperature_2m_min[i];
           if(a!=null&&b!=null){an+=(a+b)/2-climAt(AIR_CLIM,parseLocal(D.time[i]+"T12:00"));n++}}
-        if(n){t+=0.4*an/n;wx=true}}}
-    return{t:Math.max(0.5,Math.min(30,Math.round(t*2)/2)),wx};
+        if(n){t+=(still?0.5:0.4)*an/n;wx=true}}}
+    return{t:Math.max(0.5,Math.min(30,Math.round(t*2)/2)),wx,still};
   }
   const coldOf=wt=>Math.max(0,Math.min(1.5,(12-wt)/4)),warmOf=wt=>Math.max(0,Math.min(1.5,(wt-17)/4));
   // a fish the box has nothing really good for: what to get
@@ -2432,6 +2443,121 @@ button{transition:transform .15s}
     if(type==="tamolygo")return"Messzire dobva, változó tempóval, néha egy pillanatra leejtve.";
     return"Jigfejjel a fenéken ugráltatva; a süllyedésnél figyeld a zsinórt, ott jön a kapás.";
   }
+  /* ---------- waters and "Mire menj?": which predator to go for on my water on the chosen day, when, and with which of my own lures ----------
+     A water sets the rules (region), the weather place and the water-temperature model (river or still water). fogasnaplo.viz = the water's id;
+     without it Tisza – Szeged (Duna – Budapest when the rules were set to the Duna). fish: canonical keys of the water's predators, the commonest first. */
+  const WATERS=[
+    {id:"tisza-szeged",name:"Tisza – Szeged",place:"Szeged",region:"tisza",type:"folyo",lat:46.253,lng:20.148,fish:["balin","fogassüllő","harcsa","csuka","sügér","domolykó","kősüllő"]},
+    {id:"tisza-csongrad",name:"Tisza – Csongrád",place:"Csongrád",region:"tisza",type:"folyo",lat:46.711,lng:20.143,fish:["balin","fogassüllő","harcsa","csuka","sügér","domolykó"]},
+    {id:"tisza-szolnok",name:"Tisza – Szolnok",place:"Szolnok",region:"tisza",type:"folyo",lat:47.175,lng:20.193,fish:["balin","fogassüllő","harcsa","csuka","sügér","domolykó"]},
+    {id:"tisza-to",name:"Tisza-tó",place:"Poroszló",region:"tisza",type:"to",lat:47.646,lng:20.664,fish:["csuka","fogassüllő","harcsa","balin","sügér"]},
+    {id:"holtag-szeged",name:"Holtág – Szeged környéke",place:"Szeged",region:"orszagos",type:"to",lat:46.253,lng:20.148,fish:["csuka","sügér","fogassüllő","harcsa"]},
+    {id:"maros",name:"Maros – Makó",place:"Makó",region:"orszagos",type:"folyo",lat:46.218,lng:20.476,fish:["balin","domolykó","fogassüllő","harcsa","csuka","sügér"]},
+    {id:"koros",name:"Körös – Gyomaendrőd",place:"Gyomaendrőd",region:"orszagos",type:"folyo",lat:46.937,lng:20.827,fish:["fogassüllő","csuka","harcsa","balin","sügér"]},
+    {id:"duna-bp",name:"Duna – Budapest",place:"Budapest",region:"duna",type:"folyo",lat:47.497,lng:19.04,fish:["balin","fogassüllő","harcsa","csuka","sügér","domolykó","kősüllő"]},
+    {id:"duna-baja",name:"Duna – Baja",place:"Baja",region:"duna",type:"folyo",lat:46.18,lng:18.954,fish:["balin","fogassüllő","harcsa","csuka","sügér","kősüllő"]},
+    {id:"balaton",name:"Balaton",place:"Balatonföldvár",region:"orszagos",type:"to",lat:46.852,lng:17.882,fish:["fogassüllő","balin","csuka","harcsa","sügér"]}];
+  const FISH_NAME={balin:"Balin","fogassüllő":"Süllő",csuka:"Csuka",harcsa:"Harcsa","sügér":"Sügér","domolykó":"Domolykó","kősüllő":"Kősüllő"};
+  const VIZ_KEY="fogasnaplo.viz";
+  function curWater(){let id=null;try{id=localStorage.getItem(VIZ_KEY)}catch(e){}
+    return WATERS.find(w=>w.id===id)||WATERS.find(w=>w.id===(state.region==="duna"?"duna-bp":"tisza-szeged"))}
+  // choosing a water: its rules, its weather place, then the whole Kezdőlap again
+  function setWater(id){
+    const w=WATERS.find(x=>x.id===id);if(!w)return;
+    try{localStorage.setItem(VIZ_KEY,id);localStorage.setItem("fogasnaplo.region",w.region)}catch(e){}
+    state.region=w.region;setWxPlace({name:w.place,lat:w.lat,lng:w.lng});wxPick=null;
+    render();pushReminders();loadToday(false);
+  }
+  /* how active a fish is at a water temperature: 0 below t0, full between t1 and t2, 0 above t3 (never quite 0: someone always catches one) */
+  const FISH_TEMP={balin:[6,12,22,28],"fogassüllő":[-1,4,20,27],csuka:[0,4,16,24],harcsa:[12,18,28,33],"sügér":[4,10,22,28],"domolykó":[5,10,22,27],"kősüllő":[5,10,22,27]};
+  // when in the day it hunts (0–1)
+  const FISH_PART={balin:{hajnal:1,nappal:.6,alkony:1,ejjel:.1},"fogassüllő":{hajnal:.9,nappal:.4,alkony:1,ejjel:.8},csuka:{hajnal:.9,nappal:.8,alkony:.8,ejjel:.1},
+    harcsa:{hajnal:.6,nappal:.3,alkony:.9,ejjel:1},"sügér":{hajnal:.8,nappal:.9,alkony:.8,ejjel:.1},"domolykó":{hajnal:.9,nappal:.8,alkony:.9,ejjel:.1},
+    "kősüllő":{hajnal:.8,nappal:.5,alkony:1,ejjel:.6}};
+  const PART_HUNT={hajnal:"hajnalban rabol a legjobban",nappal:"nappal is aktív",alkony:"alkonyatkor rabol a legjobban",ejjel:"éjszaka jár zsákmány után"};
+  const actOf=(k,t)=>{const r=FISH_TEMP[k];if(!r)return .7;const v=t<=r[0]||t>=r[3]?0:t<r[1]?(t-r[0])/(r[1]-r[0]):t<=r[2]?1:(r[3]-t)/(r[3]-r[2]);return .15+.85*v};
+  function rankSpecies(date){
+    const W=curWater(),wt=waterTempEst(date),T=today.data,H=T&&T.h,day=ymd(date),now=new Date(),isToday=day===ymd(now),co={lat:W.lat,lng:W.lng};
+    // the hours of the day, 4–23: the weather score of each (the same for every fish), the part of the day
+    const hours=[];
+    for(let h=4;h<=23;h++){const t=new Date(date);t.setHours(h,30,0,0);const x={h,part:partAt(t,co),sc:null,ws:null,cc:null,dp:null,neg:null,past:isToday&&h<now.getHours()};
+      if(H){const k=H.time.indexOf(day+"T"+pad(h)+":00");if(k>=3){const s=scoreToday(H,k,parseLocal(H.time[k]));x.sc=s.sc;x.dp=s.dp;x.ws=H.wind_speed_10m[k];x.cc=H.cloud_cover[k];
+        const n=s.reasons.find(r=>r[0]==="neg");if(n)x.neg=n[1]}}
+      hours.push(x)}
+    const hasWx=hours.some(x=>x.sc!=null),wtr=waterOn(date),mo=date.getMonth(),cold=wt.t<8;
+    const list=W.fish.map(key=>{
+      const name=FISH_NAME[key]||key,sp=state.species.find(s=>canon(s.name)===key)||null,rule=ruleStatus(ruleFor(name),date);
+      const act=actOf(key,wt.t),PW=FISH_PART[key]||{hajnal:.8,nappal:.6,alkony:.9,ejjel:.4};
+      const pwOf=p=>cold&&p==="nappal"?Math.max(PW[p],.8):PW[p]; // in cold water the warmest hours are the best for every fish
+      const hv=hours.map(x=>{let v=(x.sc!=null?x.sc:.5)+2.5*(pwOf(x.part)-.6);
+        if(x.ws!=null){if(key==="balin"&&x.ws>=8&&x.ws<=25)v+=.5;if((key==="csuka"||key==="sügér"||key==="domolykó")&&x.ws>25)v-=.5}
+        if(x.cc!=null&&x.cc>=60&&x.part==="nappal"&&(key==="fogassüllő"||key==="kősüllő"||key==="csuka"))v+=.5;
+        if(x.dp!=null&&x.dp<=-0.5&&key==="harcsa")v+=.5;
+        return v});
+      // the best two hours in a row; today only from now on (when the day is over, the whole day)
+      let best=null;const pick=all=>{for(let j=0;j+1<hours.length;j++){if(!all&&hours[j].past)continue;const v=(hv[j]+hv[j+1])/2;if(!best||v>best.v)best={v,j}}};
+      pick(false);const late=!best;if(late)pick(true);
+      const A=hours[best.j],B=hours[best.j+1],why=[];let pts=best.v+4*(act-.6);
+      const r=FISH_TEMP[key],wtx="kb. "+deg(wt.t)+"-os vízben";
+      if(act>=.9)why.push([4,wtx+" a legaktívabb"]);
+      else if(act<=.45)why.push([4,r&&wt.t<r[1]?wtx+" még lomha, ritkán rabol":wtx+" már túl meleg neki, csak a hűvösebb órákban mozog"]);
+      if(pwOf(A.part)>=.9)why.push([2,PART_HUNT[A.part]]);
+      const wsMax=Math.max(A.ws||0,B.ws||0);
+      if(wsMax>28)why.push([5,"erős szél ("+Math.round(wsMax)+" km/h): nehéz dobni és érezni a csalit"]);
+      else if(key==="balin"&&A.ws!=null&&A.ws>=8&&A.ws<=25)why.push([2,"a fodros, szeles víz a balinnak kedvez"]);
+      if(A.cc!=null&&A.cc>=60&&A.part==="nappal"&&(key==="fogassüllő"||key==="kősüllő"||key==="csuka"))why.push([2,"borult égnél nappal is kijön"]);
+      if(key==="harcsa"&&A.dp!=null&&A.dp<=-0.5)why.push([2,"front előtt, csökkenő légnyomásnál a harcsa aktívabb"]);
+      if(wtr){if(key==="harcsa"&&wtr.k==="up"){pts+=.5;why.push([3,"az áradó víz a harcsát mozgásba hozza"])}
+        else if(wtr.k==="fastup"){pts-=.5;why.push([3,"a gyorsan áradó, zavaros víz neki sem jó"])}}
+      if(!why.some(w=>w[0]>=5)&&A.neg&&A.sc!=null&&A.sc<0)why.push([3,A.neg.replace(/\.$/,"").replace(/^./,c=>c.toLowerCase())]);
+      const ownN=sp?state.catches.filter(c=>{if(c.sp!==sp.id)return false;const dm=Math.abs(new Date(c.at).getMonth()-mo);return Math.min(dm,12-dm)<=1}).length:0;
+      if(ownN){pts+=Math.min(1.5,.5*ownN);why.push([3,"a naplód szerint ilyenkor már "+ownN+" "+name.toLowerCase()+" jött"])}
+      let lures=[];
+      if(lureBox().length&&!(rule&&rule.kind==="closed"))try{lures=rankLures(sp||{id:null,name},date,[A.part],planWx(date,[A.part])).top}catch(e){}
+      return{key,name,sp,rule,closed:!!(rule&&rule.kind==="closed"),pts,lv:Math.max(1,Math.min(5,Math.round(pts+1))),from:A.h,to:A.h+2,part:A.part,late,
+        why:why.sort((a,b)=>b[0]-a[0]).slice(0,2).map(x=>x[1]),lures};
+    });
+    list.sort((a,b)=>(a.closed-b.closed)||b.pts-a.pts);
+    return{water:W,wt,hasWx,list};
+  }
+  let mireDay=0;
+  function planFor(x){
+    let sp=x.sp;
+    if(!sp){store.addSpecies(x.name);sp=state.species.find(s=>canon(s.name)===x.key)||data.species.find(s=>canon(s.name)===x.key);if(!sp)return}
+    const P=planPrefs();P.sp=[sp.id];P.day=mireDay;P.parts=[x.part];setPlan(P);
+    setTimeout(()=>{const s=$("planSec");if(s)s.scrollIntoView({behavior:"smooth",block:"start"})},60);
+  }
+  function renderMire(){
+    const box=$("mire");if(!box)return;box.replaceChildren();
+    const W=curWater(),base=new Date();base.setHours(12,0,0,0);const date=new Date(base);date.setDate(date.getDate()+mireDay);
+    const card=el("div","plan-card");
+    const wr=el("div","plan-row best-water"),lab=el("label","flabel","Víz, vízszakasz"),sel=el("select");sel.id="waterSel";lab.htmlFor="waterSel";
+    WATERS.forEach(w=>{const o=el("option",null,w.name);o.value=w.id;if(w.id===W.id)o.selected=true;sel.append(o)});
+    sel.onchange=()=>setWater(sel.value);wr.append(lab,sel);card.append(wr);
+    const dr=el("div","plan-row"),dc=el("div","chips quick-pills");dr.append(el("div","flabel","Mikor"),dc);
+    for(let i=0;i<7;i++){const d=new Date(base);d.setDate(d.getDate()+i);const b=el("button","pill"+(mireDay===i?" on":""),i===0?"Ma":i===1?"Holnap":WDAY_S[d.getDay()].replace(".","")+" "+d.getDate()+".");
+      b.type="button";b.setAttribute("aria-pressed",mireDay===i?"true":"false");b.onclick=()=>{mireDay=i;renderMire()};dc.append(b)}
+    card.append(dr);box.append(card);
+    const R=rankSpecies(date),hint=el("p","hint plan-water");
+    hint.append(el("b",null,"Becsült vízhő: kb. "+deg(R.wt.t)),R.hasWx?" · a szél, a légnyomás, a felhő és a víz óránként beszámít.":" · Időjárás nélkül: csak a vízhő, a napszak és a naplód alapján; internetkapcsolatnál pontosabb.");
+    box.append(hint);
+    const ol=el("ol","plan-list best-list");let open=0;
+    R.list.forEach((x,i)=>{
+      const li=el("li","plan-item best-item"+(x.closed?" closed":""));li.append(el("span","rk"+(i===0&&!x.closed?" top":""),String(i+1)));
+      const t=el("div","pi"),h=el("div","best-head");h.append(el("b",null,x.name));
+      if(x.closed){h.append(el("span","spec","tilalom"));t.append(h,el("div","plan-tip",x.rule.text+": erre most nem ajánlok."));li.append(t);ol.append(li);return}
+      const lv=el("span","best-lv l"+x.lv);lv.append(el("i"),LEVELS[x.lv]);h.append(lv);t.append(h);
+      const sp=el("div","specs");sp.append(el("span","spec",(x.late?"ma már elmúlt: ":"")+x.from+"–"+x.to+" óra"),el("span","spec",PART_WORD[x.part]));t.append(sp);
+      if(x.why.length){const w=x.why.join("; ");t.append(el("div","plan-why",w.charAt(0).toUpperCase()+w.slice(1)+"."))}
+      if(x.rule&&x.rule.kind==="soon")t.append(el("div","plan-tip",x.rule.text+"."));
+      if(open<3&&x.lures.length){const lw=el("div","best-lures");lw.append(el("span","flabel","Saját csalid:"));
+        x.lures.forEach((y,k)=>lw.append(el("span","spec"+(k===0?" on":""),(k+1)+". "+y.l.name)));t.append(lw)}
+      if(open<3){const b=el("button","linkbtn",x.sp?"Részletek a csaliajánlóban →":"Felveszem a halaim közé, és tervezek →");b.type="button";b.onclick=()=>planFor(x);t.append(b)}
+      open++;li.append(t);ol.append(li);
+    });
+    box.append(ol);
+    if(!lureBox().length)box.append(el("p","hint","Vedd fel a csalijaidat a Csalitárba (Profil), és mindegyik halhoz a sajátjaid közül ajánlok."));
+  }
   function renderPlan(){
     const box=$("plan");if(!box)return;box.replaceChildren();
     if(!state.species.length){box.append(el("div","hint","Vegyél fel halfajt, és itt összeállítom, mivel érdemes horgászni."));return}
@@ -2446,7 +2572,7 @@ button{transition:transform .15s}
     const W=waterTempEst(date),wl=el("p","hint plan-water");
     wl.append(el("b",null,"Becsült vízhő: kb. "+deg(W.t)),
       " – "+(coldOf(W.t)>=0.5?"hideg víz: lassú, fenékközeli vezetés, kisebb falat.":warmOf(W.t)>=0.5?"meleg víz: aktív hal, felszíni és gyors csalik is mennek.":"átmeneti víz: közepes tempó, a hal a parti sávban is kereshető.")+
-      " ("+(W.wx?"a Tisza havi átlagából és az elmúlt napok léghőmérsékletéből":"a Tisza havi átlagából; az időjárás betöltése után pontosabb")+")");
+      " ("+(W.still?"az állóvizek":"a folyó")+(W.wx?" havi átlagából és az elmúlt napok léghőmérsékletéből":" havi átlagából; az időjárás betöltése után pontosabb")+")");
     box.append(wl);
     if(!lureBox().length){const e=el("div","empty-card");e.append(el("b",null,"Még üres a csalitárad."),el("p","hint","Vedd fel a csalijaidat a Beállításokban (vagy töltsd be egy mentésből), és itt összeállítom halanként a legjobb hármat."));
       const b=el("button","btn-main","Csalitár megnyitása");b.type="button";b.onclick=()=>{go("more");setTimeout(()=>{const x=$("lureBoxSec");if(x)x.scrollIntoView()},50)};e.append(b);box.append(e);return}
@@ -2966,6 +3092,7 @@ button{transition:transform .15s}
       try{localStorage.setItem("fogasnaplo.today",JSON.stringify(today.data))}catch(e){}
     }catch(e){today.err=today.data?"Nincs internet, a legutóbbi adatot látod.":"Nincs internet. Ha lesz kapcsolat, magától betöltöm."}
     today.loading=false;renderToday();loadWater(force);
+    if(state.tab==="home"&&state.year===NOW_Y){renderMire();renderPlan()}
   }
   function scoreToday(H,i,now,waterFn){
     const reasons=[];let sc=0;
@@ -2977,10 +3104,14 @@ button{transition:transform .15s}
     else if(dp>2){sc-=.5;reasons.push(["neg","Gyorsan emelkedő légnyomás ("+fmt(dp)+" hPa / 3 óra). Front után a hal sokszor passzív."])}
     else{reasons.push(["neg","Gyorsan eső légnyomás ("+fmt(dp)+" hPa / 3 óra), front közeledik."])}
     const ws=H.wind_speed_10m[i];
+    // wind: a ripple helps, strong wind spoils spinning (casting, feeling the lure, a bow in the line); gusts on top
     if(ws>=5&&ws<=20){sc+=1;reasons.push(["","Mérsékelt szél ("+Math.round(ws)+" km/h), fodros víz."])}
     else if(ws<5){sc+=.5;reasons.push(["","Szélcsend ("+Math.round(ws)+" km/h)."])}
-    else if(ws>30){sc-=1;reasons.push(["neg","Erős szél ("+Math.round(ws)+" km/h), nehezebb pergetni."])}
-    else reasons.push(["","Élénk szél ("+Math.round(ws)+" km/h)."]);
+    else if(ws<=28){sc-=.5;reasons.push(["neg","Élénk szél ("+Math.round(ws)+" km/h): nehezebb érezni a csalit."])}
+    else if(ws<=38){sc-=1.5;reasons.push(["neg","Erős szél ("+Math.round(ws)+" km/h): nehéz dobni és vezetni, a zsinór ívet kap."])}
+    else{sc-=2.5;reasons.push(["neg","Viharos szél ("+Math.round(ws)+" km/h): pergetni szinte lehetetlen, a parton is veszélyes."])}
+    const wg=H.wind_gusts_10m?H.wind_gusts_10m[i]:null;
+    if(wg!=null&&wg>=55){sc-=1;reasons.push(["neg","Erős széllökések ("+Math.round(wg)+" km/h)."])}
     const cc=H.cloud_cover[i];if(cc>=50){sc+=.5;reasons.push(["","Felhős ég ("+cc+"%), tompább fény."])}
     const t=H.temperature_2m[i];if(t<2||t>30){sc-=.5;reasons.push(["neg",(t<2?"Hideg":"Kánikula")+" ("+Math.round(t)+" °C)."])}
     if(H.weather_code[i]>=95){sc-=1;reasons.push(["neg","Zivatar: nyílt vízen, pergetőbottal veszélyes."])}
@@ -3112,7 +3243,7 @@ button{transition:transform .15s}
     b.append(el("p",null,"Az értékelés pontokból áll össze, az adott óra előrejelzéséből:"));
     const ul=el("ul","reasons");[
       "Légnyomás az elmúlt 3 órában: lassan csökken +2, stabil +1,5, enyhén nő +0,5, gyorsan nő −0,5, gyorsan esik 0.",
-      "Szél: 5–20 km/h +1 (fodros víz), szélcsend +0,5, 30 km/h fölött −1.",
+      "Szél: 5–20 km/h +1 (fodros víz), szélcsend +0,5, 21–28 km/h −0,5, 29–38 km/h −1,5, 38 fölött −2,5; 55 km/h fölötti lökés további −1.",
       "Felhős ég (50% fölött) +0,5: tompább fényben bátrabb a hal.",
       "Hideg (2 °C alatt) vagy kánikula (30 °C fölött) −0,5, zivatar −1.",
       "Újhold vagy telihold közelében +0,5.",
