@@ -203,6 +203,50 @@ select test.ok((select home_water from public.profiles where id = '00000000-0000
 -- ---------- storage: one folder per user ----------
 insert into storage.objects (bucket_id, name, owner) values ('post-images', '00000000-0000-0000-0000-00000000000c/k1.jpg', auth.uid());
 select test.refused($$insert into storage.objects (bucket_id, name, owner) values ('post-images', '00000000-0000-0000-0000-00000000000a/hamis.jpg', auth.uid())$$, 'képet csak a saját mappájába tölthet');
+select test.refused($$insert into public.posts (kind, body, images) values ('talk', 'lopott kép', array['00000000-0000-0000-0000-00000000000a/p1.jpg'])$$, 'bejegyzés csak a saját mappájából mutathat képet (0004)');
+reset role;
+
+-- ---------- storage: who may read a picture (0004) ----------
+-- pub: public profile · pri: private · blk: blocks the viewer · vw: the viewer
+select set_config('request.jwt.claims', '', false);
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a1', 'pub@example.com'), ('00000000-0000-0000-0000-0000000000a2', 'pri@example.com'),
+  ('00000000-0000-0000-0000-0000000000a3', 'blk@example.com'), ('00000000-0000-0000-0000-0000000000a4', 'vw@example.com');
+insert into public.profiles (id, username, is_private, avatar_path) values
+  ('00000000-0000-0000-0000-0000000000a1', 'kep_pub', false, '00000000-0000-0000-0000-0000000000a1/av.jpg'),
+  ('00000000-0000-0000-0000-0000000000a2', 'kep_pri', true, '00000000-0000-0000-0000-0000000000a2/av.jpg'),
+  ('00000000-0000-0000-0000-0000000000a3', 'kep_blk', false, '00000000-0000-0000-0000-0000000000a3/av.jpg'),
+  ('00000000-0000-0000-0000-0000000000a4', 'kep_vw', false, null);
+insert into public.posts (author_id, kind, body, images, hidden) values
+  ('00000000-0000-0000-0000-0000000000a1', 'talk', 'nyilvános', array['00000000-0000-0000-0000-0000000000a1/x1.jpg'], false),
+  ('00000000-0000-0000-0000-0000000000a1', 'talk', 'elrejtett', array['00000000-0000-0000-0000-0000000000a1/x2.jpg'], true),
+  ('00000000-0000-0000-0000-0000000000a2', 'talk', 'privát', array['00000000-0000-0000-0000-0000000000a2/y1.jpg'], false),
+  ('00000000-0000-0000-0000-0000000000a3', 'talk', 'letiltó', array['00000000-0000-0000-0000-0000000000a3/z1.jpg'], false);
+insert into public.blocks (blocker_id, blocked_id) values ('00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-0000000000a4');
+insert into storage.objects (bucket_id, name) select 'post-images', n from unnest(array[
+  '00000000-0000-0000-0000-0000000000a1/x1.jpg', '00000000-0000-0000-0000-0000000000a1/x2.jpg', '00000000-0000-0000-0000-0000000000a1/av.jpg',
+  '00000000-0000-0000-0000-0000000000a1/arva.jpg', '00000000-0000-0000-0000-0000000000a2/y1.jpg', '00000000-0000-0000-0000-0000000000a2/av.jpg',
+  '00000000-0000-0000-0000-0000000000a3/z1.jpg', '00000000-0000-0000-0000-0000000000a3/av.jpg', '00000000-0000-0000-0000-0000000000a4/sajat.jpg']) n;
+create function test.sees(f text) returns boolean language sql as $$ select exists (select 1 from storage.objects where bucket_id = 'post-images' and name like '%' || f) $$;
+grant execute on function test.sees(text) to authenticated;
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}', false); set role authenticated;
+select test.ok(test.sees('a1/x1.jpg') and test.sees('a1/av.jpg'), 'kép: nyilvános bejegyzés képe és profilkép látható');
+select test.ok(test.sees('a4/sajat.jpg'), 'kép: a saját mappa (még bejegyzés nélkül is) látható');
+select test.ok(not test.sees('a1/x2.jpg'), 'kép: elrejtett (moderált) bejegyzés képe nem látható');
+select test.ok(not test.sees('a2/y1.jpg'), 'kép: privát fiók bejegyzésének képe követés nélkül nem látható');
+select test.ok(not test.sees('a3/z1.jpg') and not test.sees('a3/av.jpg'), 'kép: aki letiltott, annak képei és profilképe nem láthatók');
+select test.ok(not test.sees('a1/arva.jpg'), 'kép: semmihez nem tartozó (törölt bejegyzésből maradt) fájl nem látható');
+select test.ok((select count(*) from storage.objects where bucket_id = 'post-images' and name like '%-0000000000a_/%') = 4, 'kép: a tároló listázása csak a látható fájlokat adja');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000ee","role":"authenticated"}', false); set role authenticated;
+select test.ok(test.sees('a1/x2.jpg'), 'kép: moderátor látja az elrejtett bejegyzés képét');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', false); set role authenticated;
+delete from public.posts where body = 'nyilvános' and author_id = auth.uid();
+select test.ok(test.sees('a1/x1.jpg') and test.sees('a1/arva.jpg'), 'kép: a tulajdonos a saját fájljait (törlés után is) látja');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}', false); set role authenticated;
+select test.ok(not test.sees('a1/x1.jpg'), 'kép: törölt bejegyzés képe másnak már nem látható');
 reset role;
 
 -- ---------- export and account deletion ----------

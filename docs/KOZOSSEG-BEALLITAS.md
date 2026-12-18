@@ -7,8 +7,10 @@ Semmi nem fizetős ezekben a lépésekben; a Supabase ingyenes csomagja indulás
 1. supabase.com → Sign up → **New project**.
    - Név: `kapas`. Régió: **Central EU (Frankfurt)**, az EU-s adatkezelés miatt.
    - Erős adatbázis-jelszó: jelszókezelőbe, ne a repóba.
-2. **SQL Editor** → New query → másold be a `supabase/migrations/0001_community.sql` teljes tartalmát → Run.
-   Ez létrehozza a táblákat, a jogosultsági szabályokat (RLS), a 10 alap-közösséget és a képtárolót.
+2. **SQL Editor** → New query → futtasd sorban, egyenként a `supabase/migrations/` fájljait (teljes tartalom → Run):
+   `0001_community.sql`, `0002_groups_avatars.sql`, `0003_home_water.sql`, `0004_image_visibility.sql`.
+   Ez létrehozza a táblákat, a jogosultsági szabályokat (RLS), a 10 alap-közösséget és a képtárolót; a 0004 nélkül
+   minden bejelentkezett felhasználó minden képet olvashatna, ezért **egyik se maradjon ki**. Később új migrációt csak a még nem futtatottakból kell.
 3. Ellenőrzés: **Table Editor** → minden tábla mellett „RLS enabled”.
 
 ## 2. Bejelentkezés e-mail-kóddal

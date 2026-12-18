@@ -187,6 +187,10 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   tiltott szó és névütközés ellen, a létrehozó moderátor, hivatalos nem törölhető); a táblába közvetlenül csak a staff ír. Kliens: „Új csoport” (`newGroupSheet`),
   saját csoportnál „Csoport törlése” (`confirmSheet`). **Profilkép**: 400 px-es négyzet (`toJpeg(src, true)`) a `post-images/<uid>/avatar-….jpg`-be,
   a régi fájl törlődik; a `profiles_avatar_own` CHECK csak a saját mappát engedi; `avatar()` aláírt url-lel rajzolja.
+- **Képek láthatósága** (`0004_image_visibility.sql`): a `post-images` tárolóból (listázás, aláírt url) csak az olvasható, ami a néző saját mappájában van,
+  egy általa látható bejegyzés `images` listájában (`can_see_post`, staff), vagy egy általa látható profil `avatar_path`-ja (`can_see_image`).
+  Elrejtett, privát, letiltó szerzőtől származó, törölt bejegyzéshez vagy törölt fiókhoz tartozó kép így másnak nem olvasható.
+  Bejegyzés csak a szerző saját mappájából mutathat képet (`posts_images_own` CHECK, `images_own`).
 - **Telefonos értesítés** (Android, választható: Profil → Közösségi fiók → „Értesítés a telefonra”, `fogasnaplo.kozpush`): `CommunityPoll.java` kb. 3 óránként
   (csak ha az app nincs előtérben, `MainActivity.live == null`) megújítja a munkamenetet és lekéri az olvasatlan, `lastId`-nél újabb értesítéseket, egy helyi
   értesítést tesz ki (csatorna `kozosseg`); koppintásra `__fnCommunityNotes` → a Közösség értesítései. A frissítő token egyszer használható, ezért mindkét irányba
@@ -206,7 +210,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   A túlcsordulás-teszt 320 px-en is fut (a fejléc 340 px alatt összébb húzódik).
 - `community.test.js` (az `npm test` része): a közösségi kliens egy ál-Supabase ellen (belépés, profil, feed + lapozás, XSS, kedvelés, hozzászólás,
   jelentés, fogásmegosztás koordináta nélkül, csoport, ranglista, profil, export, fióktörlés, offline). `SHOTS=<mappa>` képernyőképet is ment.
-- `tests/db/run.sh`: a migrációk és 77 jogosultsági teszt valódi PostgreSQL-en (helyben `runuser -u postgres`, CI-ban `PSQL="sudo -u postgres psql"`).
+- `tests/db/run.sh`: a migrációk és 88 jogosultsági teszt valódi PostgreSQL-en (helyben `runuser -u postgres`, CI-ban `PSQL="sudo -u postgres psql"`).
 - `PW_CHROMIUM=/opt/pw-browsers/chromium`: egy előre telepített Chromiummal futnak a böngészős tesztek (ha a rögzített Playwright-böngésző nincs meg).
 - Új funkcióhoz tegyél tesztet a `browser.test.js`-be. A GitHub Actions (`.github/workflows/ci.yml`) minden pushnál lefuttatja, és a `build.sh`-val egy eldobható CI-kulccsal megépíti az APK-t.
 

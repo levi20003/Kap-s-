@@ -23,9 +23,9 @@ Jelölés: ✅ kész · 🟡 részben kész · ❌ nem kész · ⛔ blokkoló (n
 | Terület | Állapot | Megjegyzés |
 |---|---|---|
 | Backend-döntés (Supabase) és architektúra | ✅ | `docs/KOZOSSEG-ARCHITEKTURA.md` |
-| Adatbázis-séma, RLS, rate limit, tiltott szavak, értesítés-triggerek, moderáció, export, fióktörlés | ✅ | 77 teszt valódi PostgreSQL 16-on (Supabase-szerepkörökkel); saját csoportok (`0002`), saját víz a profilban (`0003`) |
+| Adatbázis-séma, RLS, rate limit, tiltott szavak, értesítés-triggerek, moderáció, export, fióktörlés | ✅ | 88 teszt valódi PostgreSQL 16-on (Supabase-szerepkörökkel); saját csoportok (`0002`), saját víz a profilban (`0003`), képek csak láthatóság szerint olvashatók (`0004`) |
 | Kliens: belépés, profil, feed (4 fül, lapozás), bejegyzés, fogásmegosztás, kedvelés, hozzászólás, mentés, követés, jelentés, letiltás, csoportok, ranglista, értesítések, moderálás | ✅ | `community.test.js`, ál-Supabase ellen |
-| Élő Supabase-projekt | ❌ | a tulajdonos hozza létre (`docs/KOZOSSEG-BEALLITAS.md`); addig a fül „hamarosan indul” |
+| Élő Supabase-projekt | ❌ | a tulajdonos hozza létre és futtatja a 0001–0004 migrációt (`docs/KOZOSSEG-BEALLITAS.md`); addig a fül „hamarosan indul” |
 | E-mail-kódos belépés élesben (SMTP, levélsablon `{{ .Token }}`) | ❌ | tulajdonosi beállítás |
 | Valódi végponttól végpontig próba (Auth + Storage + RLS egyszerre) | ❌ | csak élő projekten lehetséges |
 | Telefonos értesítés közösségi eseményekről | 🟡 | választható, natív ellenőrzés kb. 3 óránként, amikor az app zárva van (`CommunityPoll.java`); valódi push (FCM) nincs, telefonon még nem kipróbálva |
@@ -66,7 +66,7 @@ Jelölés: ✅ kész · 🟡 részben kész · ❌ nem kész · ⛔ blokkoló (n
 | `tests/browser.test.js` (napló, mentés, navigáció, widget, értesítés-ütemezés, csaliajánló, Mire menj?, a nap legjobbja, közös napválasztás, vízválasztás, szél, 320–412 px) | 343 ellenőrzés, mind rendben |
 | `tests/login.test.js` (Google-fiók felülete, 5 szélesség × 2 téma) | 1115 ellenőrzés, 0 hiba |
 | `tests/community.test.js` (közösségi kliens, ál-Supabase, csoportok, profilkép, telefonos értesítés hídja, saját víz) | 55 ellenőrzés, mind rendben |
-| `tests/db/run.sh` (séma + RLS, PostgreSQL 16) | 77 ellenőrzés, mind rendben |
+| `tests/db/run.sh` (séma + RLS, PostgreSQL 16) | 88 ellenőrzés, mind rendben |
 | `build.sh` | sikeres APK |
 
 **Nem futott** (és nem tekintem sikeresnek): valódi telefon / emulátor; élő Supabase (Auth, Storage); az AAB a mostani változásokkal (a CI a push után építi meg).

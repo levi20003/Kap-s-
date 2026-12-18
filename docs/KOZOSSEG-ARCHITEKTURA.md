@@ -62,7 +62,7 @@ Telefon (WebView)                                   Supabase (EU-régió)
 - **Kitiltott felhasználó** (`banned_until` a jövőben) nem írhat semmit, a tartalma rejtve.
 - **Moderáció**: moderátor/admin elrejthet bejegyzést és hozzászólást, lezárhat jelentést, kitilthat, ellenőrzöttnek jelölhet rekordot
   (`moderate_*` függvények, szerep-ellenőrzéssel). Csoport-moderátor a saját csoportjában rejthet.
-- **Fióktörlés**: `delete_my_account()` – a profil és minden tartalom törlődik (kaszkád); a képeket a kliens előtte törli a Storage-ból.
+- **Fióktörlés**: `delete_my_account()` – a profil és minden tartalom törlődik (kaszkád); a képeket a kliens előtte törli a Storage-ból. Ha ez elmarad, a megmaradt fájlt a 0004 óta senki más nem olvashatja (semmi nem hivatkozik rá).
 - **Adatexport**: `export_my_data()` – a saját profil, bejegyzések, hozzászólások, kedvelések, követések JSON-ban.
 - **Session**: Supabase JWT (1 óra) + frissítő token, a WebView app-privát tárolójában; kijelentkezéskor a szerveren is visszavonva.
 
