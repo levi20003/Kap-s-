@@ -662,6 +662,10 @@ button{transition:transform .15s}
       <div id="today"></div>
     </section>
 
+    <section id="dayTopSec">
+      <div id="dayTop"></div>
+    </section>
+
     <section id="forYouSec" hidden>
       <div class="sechead"><h2><span class="ic acc" data-ic="sparkles"></span>Ma neked</h2></div>
       <div id="forYou"></div>
@@ -1264,6 +1268,7 @@ button{transition:transform .15s}
   function renderHome(st){
     const y=state.year;renderGreet();renderMomentum();renderBkNudge();
     $("todaySec").hidden=y!==NOW_Y;if(y===NOW_Y)renderToday();
+    renderDayTop();
     $("mireSec").hidden=y!==NOW_Y;if(y===NOW_Y)renderMire();
     $("planSec").hidden=y!==NOW_Y;if(y===NOW_Y)renderPlan();
     renderForYou();
@@ -1490,26 +1495,27 @@ button{transition:transform .15s}
     try{
       const url="https://api.open-meteo.com/v1/forecast?latitude="+top.map(s=>s.lat.toFixed(3)).join(",")+"&longitude="+top.map(s=>s.lng.toFixed(3)).join(",")+
         "&hourly=temperature_2m,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,weather_code,precipitation"+
-        "&daily=sunrise,sunset&past_days=1&forecast_days=2&timezone=auto&wind_speed_unit=kmh";
+        "&daily=sunrise,sunset&past_days=1&forecast_days=7&timezone=auto&wind_speed_unit=kmh";
       const r=await fetchT(url);if(!r.ok)throw new Error("http");let j=await r.json();if(!Array.isArray(j))j=[j];
       const spots=top.map((s,k)=>({name:s.name,lat:s.lat,lng:s.lng,h:j[k]&&j[k].hourly,d:j[k]&&j[k].daily,water:null})).filter(x=>x.h&&x.h.time&&x.d);
-      for(const sp of spots){try{const d=await floodNear(sp.lat,sp.lng,"past_days=4&forecast_days=2");sp.water={time:d.time,q:d.river_discharge}}catch(e){}}
+      for(const sp of spots){try{const d=await floodNear(sp.lat,sp.lng,"past_days=4&forecast_days=7");sp.water={time:d.time,q:d.river_discharge}}catch(e){}}
       spotWx={sig,fetched:Date.now(),day:ymd(new Date()),spots};try{localStorage.setItem(SPOT_WX_KEY,JSON.stringify(spotWx))}catch(e){}
-      if(state.tab==="home")renderForYou();if(state.tab==="map")renderSpots();
+      if(state.tab==="home"){renderForYou();renderDayTop()}if(state.tab==="map")renderSpots();
     }catch(e){}finally{spotBusy=false}
   }
   // a spot's own river on a day (same rules as the weather card's waterOn)
   const spotWaterFn=w=>date=>{if(!w||!w.time)return null;const k=w.time.indexOf(ymd(date));if(k<3)return null;const q=w.q[k];if(q==null||q<WATER_MIN)return null;
     const t=waterTrend(q,w.q[k-3]);return t?{q,...t}:null};
-  // today at a spot: the day's level and the best two hours (5-21 h) by the hourly score
-  function spotToday(name){
+  // a day at a spot: the day's level and the best two hours (5-21 h) by the hourly score; today only from now on
+  function spotDay(name,date){
     const sw=spotWx&&spotWx.spots.find(x=>x.name===name);if(!sw)return null;
-    const H=sw.h,now=new Date(),wf=spotWaterFn(sw.water),lv=dayLevel(H,now,wf);if(!lv)return null;
-    let best=null;for(let h=Math.max(5,now.getHours());h<=20;h++){const k=H.time.indexOf(ymd(now)+"T"+pad(h)+":00"),k2=k+1;if(k<3||k2>=H.time.length)continue;
+    const H=sw.h,now=new Date(),isToday=ymd(date)===ymd(now),wf=spotWaterFn(sw.water),lv=dayLevel(H,date,wf);if(!lv)return null;
+    let best=null;for(let h=isToday?Math.max(5,now.getHours()):5;h<=20;h++){const k=H.time.indexOf(ymd(date)+"T"+pad(h)+":00"),k2=k+1;if(k<3||k2>=H.time.length)continue;
       const sc=scoreToday(H,k,parseLocal(H.time[k]),wf).sc+scoreToday(H,k2,parseLocal(H.time[k2]),wf).sc;if(!best||sc>best.sc)best={sc,h}}
-    const dk=sw.d.time.indexOf(ymd(now)),set=dk>=0&&sw.d.sunset?parseLocal(sw.d.sunset[dk]):null;
-    return{lv,label:LEVELS[lv],best:best?{from:best.h,to:best.h+2}:null,set,water:wf(now)};
+    const dk=sw.d.time.indexOf(ymd(date)),set=dk>=0&&sw.d.sunset?parseLocal(sw.d.sunset[dk]):null;
+    return{lv,label:LEVELS[lv],best:best?{from:best.h,to:best.h+2}:null,set,water:wf(date)};
   }
+  const spotToday=name=>spotDay(name,new Date());
   // what worked at a spot: best lure, part of the day, success rate of its trips
   function spotStats(s){
     const top=(arr,key)=>{const m=new Map();arr.forEach(x=>{const k=key(x);if(k)m.set(k,(m.get(k)||0)+1)});let b=null;m.forEach((n,k)=>{if(!b||n>b[1])b=[k,n]});return b};
@@ -2355,7 +2361,7 @@ button{transition:transform .15s}
     let p=null;try{p=JSON.parse(localStorage.getItem(PLAN_KEY)||"null")}catch(e){}
     p=p||{};const ids=new Set(state.species.map(s=>s.id));
     if(!Array.isArray(p.sp))p.sp=state.species.map(s=>({s,n:state.catches.filter(c=>c.sp===s.id).length})).sort((a,b)=>b.n-a.n).slice(0,2).map(x=>x.s.id);
-    p.sp=p.sp.filter(id=>ids.has(id));if(!(p.day>=0&&p.day<=6))p.day=0;
+    p.sp=p.sp.filter(id=>ids.has(id));p.day=wxDay; // the day is the Kezdőlap's shared day (pickDay)
     if(!Array.isArray(p.parts)||!p.parts.length)p.parts=[partNow()];
     return p;
   }
@@ -2514,29 +2520,65 @@ button{transition:transform .15s}
       if(ownN){pts+=Math.min(1.5,.5*ownN);why.push([3,"a naplód szerint ilyenkor már "+ownN+" "+name.toLowerCase()+" jött"])}
       let lures=[];
       if(lureBox().length&&!(rule&&rule.kind==="closed"))try{lures=rankLures(sp||{id:null,name},date,[A.part],planWx(date,[A.part])).top}catch(e){}
-      return{key,name,sp,rule,closed:!!(rule&&rule.kind==="closed"),pts,lv:Math.max(1,Math.min(5,Math.round(pts+1))),from:A.h,to:A.h+2,part:A.part,late,
+      // the weather of those two hours caps it: a lively fish does not make a stormy hour good
+      let lv=Math.max(1,Math.min(5,Math.round(pts+1)));if(A.sc!=null&&B.sc!=null)lv=Math.min(lv,Math.max(1,Math.min(5,Math.round((A.sc+B.sc)/2+1)))+1);
+      return{key,name,sp,rule,closed:!!(rule&&rule.kind==="closed"),pts,lv,from:A.h,to:A.h+2,part:A.part,late,
         why:why.sort((a,b)=>b[0]-a[0]).slice(0,2).map(x=>x[1]),lures};
     });
     list.sort((a,b)=>(a.closed-b.closed)||b.pts-a.pts);
     return{water:W,wt,hasWx,list};
   }
-  let mireDay=0;
+  /* "A nap legjobbja" (Kezdőlap, under the weather): for the chosen day the best place (my own spots with their own forecast,
+     else the chosen water), the best fish there with its two hours, and my top 3 lures for it, with their photos */
+  function renderDayTop(){
+    const box=$("dayTop"),sec=$("dayTopSec");if(!box||!sec)return;box.replaceChildren();
+    sec.hidden=state.year!==NOW_Y;if(sec.hidden)return;
+    const base=new Date();base.setHours(12,0,0,0);const date=new Date(base);date.setDate(date.getDate()+wxDay);
+    const R=rankSpecies(date),fish=R.list.find(x=>!x.closed);
+    const spot=spotsOf().slice(0,4).map(s=>({s,td:spotDay(s.name,date)})).filter(x=>x.td).sort((a,b)=>b.td.lv-a.td.lv||b.s.catches.length-a.s.catches.length)[0];
+    const card=el("div","daytop"),dayTxt=wxDay===0?"Ma":wxDay===1?"Holnap":WDAY[date.getDay()].replace(/^./,c=>c.toUpperCase())+", "+fmtDM(date);
+    card.append(el("div","dt-kick",dayTxt+" a legjobb"));
+    const pl=el("div","dt-place");pl.append(mkIc("pin"),el("h3",null,spot?spot.s.name:R.water.name));
+    const lv=spot?spot.td.lv:fish?fish.lv:0;if(lv){const b=el("span","best-lv l"+lv);b.append(el("i"),LEVELS[lv]);pl.append(b)}
+    card.append(pl);
+    const facts=el("div","specs");
+    if(spot&&spot.td.best)facts.append(el("span","spec",spot.td.best.from+"–"+spot.td.best.to+" óra"));
+    if(spot)facts.append(el("span","spec",spot.s.catches.length+" fogásod itt"));
+    if(fish){facts.append(el("span","spec on","Hal: "+fish.name));if(!spot)facts.append(el("span","spec",(fish.late?"ma már elmúlt: ":"")+fish.from+"–"+fish.to+" óra, "+PART_WORD[fish.part]))}
+    card.append(facts);
+    if(!fish){card.append(el("p","hint","Ezen a napon minden rablóhal tilalom alatt van ezen a vízen."));box.append(card);return}
+    if(spot)card.append(el("p","hint",fish.name+"ra "+fish.from+"–"+fish.to+" óra között ("+PART_WORD[fish.part]+") a legjobb."));
+    if(fish.lures.length){
+      const g=el("div","dt-lures");
+      fish.lures.forEach((y,k)=>{const t=el("button","dt-lure"+(k===0?" top":""));t.type="button";t.setAttribute("aria-label",(k+1)+". "+y.l.name);
+        t.append(lureImg(y.l,"lthumb dt-img"),el("span","dt-rk",String(k+1)),el("b",null,y.l.name),el("small",null,typeName(y.l.type)));
+        t.onclick=()=>planFor(fish);g.append(t)});
+      card.append(g);
+      if(!fish.lures.some(y=>lureThumb(y.l)))card.append(el("p","hint","Tipp: a Csalitárban a csali képére koppintva fotót adhatsz hozzá, és itt az is látszik."));
+    }else card.append(el("p","hint","Vedd fel a csalijaidat a Csalitárba (Profil), és itt a legjobb hármat képpel mutatom."));
+    box.append(card);
+  }
+  /* one chosen day for the whole Kezdőlap: the weather strip, "A nap legjobbja", "Mire menj?" and "Mivel horgássz?" all follow it */
+  function pickDay(i){
+    wxDay=Math.max(0,Math.min(6,i));buzz("tap");
+    renderToday();renderDayTop();renderMire();renderPlan();
+  }
   function planFor(x){
     let sp=x.sp;
     if(!sp){store.addSpecies(x.name);sp=state.species.find(s=>canon(s.name)===x.key)||data.species.find(s=>canon(s.name)===x.key);if(!sp)return}
-    const P=planPrefs();P.sp=[sp.id];P.day=mireDay;P.parts=[x.part];setPlan(P);
+    const P=planPrefs();P.sp=[sp.id];P.day=wxDay;P.parts=[x.part];setPlan(P);
     setTimeout(()=>{const s=$("planSec");if(s)s.scrollIntoView({behavior:"smooth",block:"start"})},60);
   }
   function renderMire(){
     const box=$("mire");if(!box)return;box.replaceChildren();
-    const W=curWater(),base=new Date();base.setHours(12,0,0,0);const date=new Date(base);date.setDate(date.getDate()+mireDay);
+    const W=curWater(),base=new Date();base.setHours(12,0,0,0);const date=new Date(base);date.setDate(date.getDate()+wxDay);
     const card=el("div","plan-card");
     const wr=el("div","plan-row best-water"),lab=el("label","flabel","Víz, vízszakasz"),sel=el("select");sel.id="waterSel";lab.htmlFor="waterSel";
     WATERS.forEach(w=>{const o=el("option",null,w.name);o.value=w.id;if(w.id===W.id)o.selected=true;sel.append(o)});
     sel.onchange=()=>setWater(sel.value);wr.append(lab,sel);card.append(wr);
     const dr=el("div","plan-row"),dc=el("div","chips quick-pills");dr.append(el("div","flabel","Mikor"),dc);
-    for(let i=0;i<7;i++){const d=new Date(base);d.setDate(d.getDate()+i);const b=el("button","pill"+(mireDay===i?" on":""),i===0?"Ma":i===1?"Holnap":WDAY_S[d.getDay()].replace(".","")+" "+d.getDate()+".");
-      b.type="button";b.setAttribute("aria-pressed",mireDay===i?"true":"false");b.onclick=()=>{mireDay=i;renderMire()};dc.append(b)}
+    for(let i=0;i<7;i++){const d=new Date(base);d.setDate(d.getDate()+i);const b=el("button","pill"+(wxDay===i?" on":""),i===0?"Ma":i===1?"Holnap":WDAY_S[d.getDay()].replace(".","")+" "+d.getDate()+".");
+      b.type="button";b.setAttribute("aria-pressed",wxDay===i?"true":"false");b.onclick=()=>pickDay(i);dc.append(b)}
     card.append(dr);box.append(card);
     const R=rankSpecies(date),hint=el("p","hint plan-water");
     hint.append(el("b",null,"Becsült vízhő: kb. "+deg(R.wt.t)),R.hasWx?" · a szél, a légnyomás, a felhő és a víz óránként beszámít.":" · Időjárás nélkül: csak a vízhő, a napszak és a naplód alapján; internetkapcsolatnál pontosabb.");
@@ -2566,7 +2608,7 @@ button{transition:transform .15s}
     const row=(label,items)=>{const g=el("div","plan-row");g.append(el("div","flabel",label));const c=el("div","chips quick-pills");items.forEach(x=>c.append(x));g.append(c);card.append(g)};
     const pill=(txt,on,fn)=>{const b=el("button","pill"+(on?" on":""),txt);b.type="button";b.setAttribute("aria-pressed",on?"true":"false");b.onclick=fn;return b};
     row("Hal",state.species.map(s=>pill(s.name,P.sp.includes(s.id),()=>{P.sp=P.sp.includes(s.id)?P.sp.filter(x=>x!==s.id):P.sp.concat(s.id);setPlan(P)})));
-    row("Mikor",Array.from({length:7},(_,i)=>{const d=new Date(base);d.setDate(d.getDate()+i);return pill(i===0?"Ma":i===1?"Holnap":WDAY_S[d.getDay()].replace(".","")+" "+d.getDate()+".",P.day===i,()=>{P.day=i;setPlan(P)})}));
+    row("Mikor",Array.from({length:7},(_,i)=>{const d=new Date(base);d.setDate(d.getDate()+i);return pill(i===0?"Ma":i===1?"Holnap":WDAY_S[d.getDay()].replace(".","")+" "+d.getDate()+".",P.day===i,()=>pickDay(i))}));
     row("Napszak",PARTS.map(([k,l])=>pill(l,P.parts.includes(k),()=>{const has=P.parts.includes(k);if(has&&P.parts.length===1)return;P.parts=has?P.parts.filter(x=>x!==k):P.parts.concat(k);setPlan(P)})));
     box.append(card);
     const W=waterTempEst(date),wl=el("p","hint plan-water");
@@ -3092,7 +3134,7 @@ button{transition:transform .15s}
       try{localStorage.setItem("fogasnaplo.today",JSON.stringify(today.data))}catch(e){}
     }catch(e){today.err=today.data?"Nincs internet, a legutóbbi adatot látod.":"Nincs internet. Ha lesz kapcsolat, magától betöltöm."}
     today.loading=false;renderToday();loadWater(force);
-    if(state.tab==="home"&&state.year===NOW_Y){renderMire();renderPlan()}
+    if(state.tab==="home"&&state.year===NOW_Y){renderDayTop();renderMire();renderPlan()}
   }
   function scoreToday(H,i,now,waterFn){
     const reasons=[];let sc=0;
@@ -3194,7 +3236,7 @@ button{transition:transform .15s}
       const ic=el("span","d-ic");ic.innerHTML=icoSvg(wxIconName(D.weather_code[k]));row.append(ic);
       row.append(el("span","d-temp",Math.round(D.temperature_2m_max[k])+"°"));
       row.append(el("i","d-dot lv"+lv));
-      row.onclick=()=>{wxDay=idx;renderToday()};
+      row.onclick=()=>pickDay(idx);
       box.append(row);
     }
     return box;
@@ -3292,18 +3334,21 @@ button{transition:transform .15s}
     // the headline is the same daylight average the "Ma" row shows, so the two never disagree
     const lv=dayLevel(H,now)||sc.level;
     if(wxLv!==lv){wxLv=lv;renderGreet()}
-    const card=el("div","today s"+lv);
-    const top=el("div","today-top");
-    const sco=el("div","score");sco.append(el("div","kick","Horgászidő ma"));sco.append(el("div","lbl",LEVELS[lv]));const dots=el("div","dots");for(let k=1;k<=5;k++)dots.append(el("i",k<=lv?"on":""));sco.append(dots);
-    sco.append(el("div","sub",(WMO[H.weather_code[i]]||"")+" · "+Math.round(H.cloud_cover[i])+"% felhő"));top.append(sco);
-    const wi=el("span","wxic"+(lv>=4?" hot":""));wi.innerHTML=icoSvg(wxIconName(H.weather_code[i]));
-    const nt=el("div","now-t"),tr0=el("div","nt-row");tr0.append(wi,el("b",null,Math.round(H.temperature_2m[i])+"°"));nt.append(tr0);
-    const gust=H.wind_gusts_10m?Math.round(H.wind_gusts_10m[i]):null;
-    nt.append(el("span",null,dirName(H.wind_direction_10m[i])+" "+Math.round(H.wind_speed_10m[i])+" km/h"+(gust&&gust>=Math.round(H.wind_speed_10m[i])+10?", lökés "+gust:"")));top.append(nt);
-    card.append(top);
-    // the chosen day: its sunrise/sunset, rain and wind, then its hours
+    // the chosen day (the same everywhere on the Kezdőlap: pickDay): the headline shows it too
     const dayDates=D.time.map(parseLocal).filter(d=>ymd(d)>=ymd(now)),di=Math.min(wxDay,dayDates.length-1),selDate=dayDates[di]||now;
-    const dk=D.time.findIndex(t=>t.slice(0,10)===ymd(selDate));
+    const dk=D.time.findIndex(t=>t.slice(0,10)===ymd(selDate)),other=di>0&&dk>=0,hlv=other?dayLevel(H,selDate)||lv:lv;
+    const card=el("div","today s"+hlv);
+    const top=el("div","today-top");
+    const sco=el("div","score");sco.append(el("div","kick","Horgászidő "+(other?(di===1?"holnap":"· "+WDAY[selDate.getDay()]+", "+selDate.getDate()+"."):"ma")));sco.append(el("div","lbl",LEVELS[hlv]));
+    const dots=el("div","dots");for(let k=1;k<=5;k++)dots.append(el("i",k<=hlv?"on":""));sco.append(dots);
+    const code=other?D.weather_code[dk]:H.weather_code[i];
+    sco.append(el("div","sub",(WMO[code]||"")+(other?" · napi előrejelzés":" · "+Math.round(H.cloud_cover[i])+"% felhő")));top.append(sco);
+    const wi=el("span","wxic"+(hlv>=4?" hot":""));wi.innerHTML=icoSvg(wxIconName(code));
+    const nt=el("div","now-t"),tr0=el("div","nt-row");tr0.append(wi,el("b",null,Math.round(other?D.temperature_2m_max[dk]:H.temperature_2m[i])+"°"));nt.append(tr0);
+    if(other)nt.append(el("span",null,"Szél max "+Math.round(D.wind_speed_10m_max[dk])+" km/h"+(D.wind_gusts_10m_max?", lökés "+Math.round(D.wind_gusts_10m_max[dk]):"")));
+    else{const gust=H.wind_gusts_10m?Math.round(H.wind_gusts_10m[i]):null;
+      nt.append(el("span",null,dirName(H.wind_direction_10m[i])+" "+Math.round(H.wind_speed_10m[i])+" km/h"+(gust&&gust>=Math.round(H.wind_speed_10m[i])+10?", lökés "+gust:"")))}
+    top.append(nt);card.append(top);
     const st=sunTimes(selDate,loc.lat,loc.lng);
     const rise=dk>=0&&D.sunrise?parseLocal(D.sunrise[dk]):st&&st.rise,set=dk>=0&&D.sunset?parseLocal(D.sunset[dk]):st&&st.set;
     card.append(daysEl(D,H,now,7));

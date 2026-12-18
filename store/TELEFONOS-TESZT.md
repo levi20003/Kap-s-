@@ -179,6 +179,8 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 - [ ] Kezdőlap → **Mire menj?**: a Tisza – Szeged rablói rangsorban, mindegyiknél a legjobb 2 óra, a top 3-nál a saját csalijaid közül 3.
 - [ ] Víz átállítása (pl. Duna – Baja) → az Időjárás helye Baja lesz, a Halfajok „Víz” választója Duna; visszaállítás Tisza – Szegedre.
 - [ ] Nagy szeles napon (30+ km/h) a horgászidő és a halak szintje is láthatóan gyengébb, az indoklásban ott a szél.
+- [ ] A „Mire menj?”-ben a „Holnap”-ra koppintva felül az Időjárás is holnapra vált („Horgászidő holnap”), és a „Mivel horgássz?” is.
+- [ ] „A nap legjobbja” panel: hely, hal, 3 csali a fotójával (a Csalitárban fotózott csalinál a kép látszik).
 - [ ] Egy halra „Részletek a csaliajánlóban” → a „Mivel horgássz?” arra a halra, napra és napszakra áll.
 
 ## 11. Közösség (ha a Supabase be van állítva)

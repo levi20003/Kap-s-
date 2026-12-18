@@ -1033,6 +1033,31 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
     const calm = await q.locator('#mire .best-item', { hasText: 'Balin' }).innerText();
     const calmLv = await q.locator('#today .score .lbl').innerText();
     await ctx.close();
+    // one day for the whole Kezdőlap; "A nap legjobbja": my best spot that day and my top 3 lures with their photos
+    const PH = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const wx = wxOf(summer, 12), spotLog = { species: [{ id: 's1', name: 'Balin' }], lures: lures.map((l, k) => k < 2 ? { ...l, photo: { src: PH, thumb: PH } } : l),
+      catches: [1, 2].map(k => ({ id: 'p' + k, sp: 's1', at: new Date(Y, 5, k, 19).toISOString(), y: Y, lure: 'Spintail 14g', place: { name: 'Tisza-part', lat: 46.26, lng: 20.15 } })) };
+    ctx = await b.newContext({ viewport: { width: 360, height: 800 } }); q = await ctx.newPage(); q.on('pageerror', e => errs.push(e.message));
+    await q.clock.setFixedTime(summer);
+    await q.addInitScript(([log, wx]) => { if (sessionStorage.getItem('s')) return; sessionStorage.setItem('s', 1);
+      localStorage.setItem('fogasnaplo.v1', JSON.stringify(log)); localStorage.setItem('fogasnaplo.today', JSON.stringify(wx));
+      localStorage.setItem('fogasnaplo.spotswx', JSON.stringify({ sig: 'x', fetched: Date.now(), day: '', spots: [{ name: 'Tisza-part', lat: 46.26, lng: 20.15, h: wx.h, d: wx.d, water: null }] })); }, [spotLog, wx]);
+    await q.route('https://**/*', r => r.abort());
+    await q.goto(PAGE); await q.waitForTimeout(300);
+    ok((await q.locator('#dayTop .dt-kick').innerText()).toLowerCase().startsWith('ma a legjobb') && (await q.locator('#dayTop h3').innerText()) === 'Tisza-part'
+      && (await q.locator('#dayTop').innerText()).includes('Hal: Balin'), 'a nap legjobbja: a legjobb saját hely és hal');
+    ok(await q.locator('#dayTop .dt-lure').count() === 3 && await q.locator('#dayTop .dt-lure img').count() >= 1
+      && (await q.locator('#dayTop .dt-lure').first().getAttribute('aria-label')) === (await q.locator('#mire .best-item').first().locator('.best-lures .spec').first().innerText()), 'a nap legjobbja: top 3 saját csali képpel, ugyanaz, mint a Mire menj?-ben');
+    await q.locator('#mire .pill', { hasText: /^Holnap$/ }).click(); await q.waitForTimeout(150);
+    ok((await q.locator('#today .score .kick').innerText()) === 'Horgászidő holnap' && (await q.locator('#today .day.on').getAttribute('aria-label')).startsWith('Holnap')
+      && await q.locator('#planSec .pill.on', { hasText: /^Holnap$/ }).count() === 1 && (await q.locator('#dayTop .dt-kick').innerText()).toLowerCase().startsWith('holnap'),
+      'napváltás: a Mire menj?-ben választott napra felül az időjárás, a nap legjobbja és a csaliajánló is átáll');
+    await q.locator('#today .day').nth(0).click(); await q.waitForTimeout(150);
+    ok((await q.locator('#today .score .kick').innerText()) === 'Horgászidő ma' && (await q.locator('#mire .pill.on').innerText()) === 'Ma', 'napváltás: az időjárás napsávja is mindent átállít');
+    await q.locator('#dayTop .dt-lure').first().click(); await q.waitForTimeout(150);
+    ok((await q.locator('#planSec .plan-head h3').first().innerText()) === 'Balin', 'a nap legjobbja: csalira koppintva a csaliajánló arra a halra áll');
+    ok(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'a nap legjobbja: 360 px-en nincs vízszintes túlcsordulás');
+    await ctx.close();
     [ctx, q] = await open(summer, { species: [{ id: 's1', name: 'Balin' }], catches: [], lures }, wxOf(summer, 42));
     const storm = await q.locator('#mire .best-item', { hasText: 'Balin' }).innerText(), stormLv = await q.locator('#today .score .lbl').innerText();
     const L = ['Gyenge', 'Közepes', 'Jó', 'Nagyon jó', 'Kiváló'], lv = t => L.findIndex(x => t.includes('\n' + x + '\n') || t.split('\n').includes(x));

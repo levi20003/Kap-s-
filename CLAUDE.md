@@ -75,6 +75,11 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   a top 3-nak a saját csalitárból 3 csali (`rankLures` az ablak napszakára). Tilalmi hal a végén, csali nélkül. Koppintás: `planFor` →
   a csaliajánló arra a halra, napra, napszakra áll (ha a hal nincs a listán, felveszi). Időjárás nélkül is működik (jelzi).
   A Közösségi profilban is választható (`profiles.home_water`, `0003_home_water.sql`, `K.waters()`); új telefonon a profil vize lesz az appé, ha itt még nem választottak.
+- **Egy nap az egész Kezdőlapon** (`pickDay(i)` → `wxDay`): az időjárás napsávja, a „Mire menj?” és a „Mivel horgássz?” napválasztója ugyanazt állítja,
+  és mind újrarajzol; a „Horgászidő” fejléc is a választott napot mutatja (más napnál a napi előrejelzésből). A `planPrefs().day` mindig `wxDay`.
+- **A nap legjobbja** (Kezdőlap `#dayTopSec`, `renderDayTop`, az időjárás alatt): a választott napra a legjobb saját hely (`spotsOf` + `spotDay`, a helyek
+  előrejelzése 7 napos), ennek híján a választott víz; a legjobb nyitott hal (`rankSpecies`) és a top 3 saját csali fotóval (`lureImg`); koppintás → `planFor`.
+  A hal szintje legfeljebb eggyel lehet jobb a legjobb 2 óra időjárásánál (viharban a jó vízhő sem teszi jóvá).
 - **Szél a pontozásban** (`scoreToday`): 5–20 km/h +1, szélcsend +0,5, 21–28 −0,5, 29–38 −1,5, fölötte −2,5; 55 km/h fölötti lökés további −1.
 - **Csalitár és csaliajánló.** A csalik a naplóban: `data.lures = [{id, name, type, color?, size?, note?}]` (opcionális mező, régi mentésekben nincs;
   `lureBox()` olvas, `store.addLure/removeLure/restoreLure` ír). Típusok `LURE_TYPES`, színek `LURE_COLORS`. A mentés (JSON és ZIP) is viszi,

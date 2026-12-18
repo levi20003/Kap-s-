@@ -187,6 +187,27 @@
   .best-lures { @apply flex flex-wrap items-center gap-1.5; }
   .best-item .linkbtn { @apply self-start; }
   .best-item.closed { @apply opacity-70; }
+  /* "A nap legjobbja": the chosen day's best place and my top 3 lures with photos */
+  .daytop {
+    @apply flex flex-col gap-2.5 rounded-2xl border p-4 shadow-sm;
+    @apply border-emerald-900/30 bg-zinc-900/70 light:border-zinc-200 light:bg-white;
+  }
+  .dt-kick { @apply text-xs font-bold uppercase tracking-wider text-olive-400 light:text-olive-700; }
+  .dt-place { @apply flex flex-wrap items-center gap-2; }
+  .dt-place svg { @apply h-5 w-5 flex-none; color: var(--accent-txt); }
+  .dt-place h3 { font-family: var(--f-display); @apply m-0 mr-auto text-2xl font-semibold leading-tight; }
+  .dt-lures { @apply grid grid-cols-3 gap-2; }
+  .dt-lure {
+    @apply relative flex min-w-0 flex-col items-center gap-1 rounded-xl border p-2 text-center;
+    @apply border-emerald-900/30 bg-transparent light:border-zinc-200;
+    color: inherit; font: inherit;
+  }
+  .dt-lure.top { border-color: var(--accent); }
+  .dt-lure b { @apply w-full truncate text-sm font-semibold leading-snug; }
+  .dt-lure small { @apply w-full truncate text-xs text-zinc-400 light:text-zinc-500; }
+  .dt-img { @apply h-16 w-full; }
+  .dt-rk { @apply absolute left-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full text-xs font-bold bg-zinc-700/70 text-zinc-100 light:bg-zinc-100 light:text-zinc-700; }
+  .dt-lure.top .dt-rk { background: var(--accent); color: var(--bg); }
   .lphoto-menu { @apply flex w-full flex-wrap gap-2; }
   .lphoto-menu .btn-ghost { @apply flex-1; }
   .lureform { @apply mt-2 grid grid-cols-2 gap-2; }
