@@ -1072,7 +1072,7 @@ button{transition:transform .15s}
     addLure(l){if(!Array.isArray(data.lures))data.lures=[];data.lures.push({id:rid(),...l});save()},
     updateLure(id,patch,renameIn){if(!Array.isArray(data.lures))return;const old=data.lures.find(l=>l.id===id);if(!old)return;
       if(renameIn&&patch.name&&norm(patch.name)!==norm(old.name)){const from=norm(old.name);data.catches=data.catches.map(c=>c.lure&&norm(c.lure)===from?{...c,lure:patch.name}:c)}
-      data.lures=data.lures.map(l=>{if(l.id!==id)return l;const n={...l,...patch};["color","size"].forEach(k=>{if(n[k]==null||n[k]==="")delete n[k]});if(!Array.isArray(n.fish)||!n.fish.length)delete n.fish;return n});save()},
+      data.lures=data.lures.map(l=>{if(l.id!==id)return l;const n={...l,...patch};["color","size","form"].forEach(k=>{if(n[k]==null||n[k]==="")delete n[k]});if(!Array.isArray(n.fish)||!n.fish.length)delete n.fish;return n});save()},
     removeLure(id){const i=lureBox().findIndex(l=>l.id===id);if(i<0)return null;const [l]=data.lures.splice(i,1);save();return{l,i}},
     restoreLure(x){if(!Array.isArray(data.lures))data.lures=[];if(!data.lures.some(l=>l.id===x.l.id)){data.lures.splice(Math.min(x.i,data.lures.length),0,x.l);save()}},
     startTrip(t){if(!Array.isArray(data.trips))data.trips=[];const n={id:rid(),...t};data.trips.push(n);save();return n.id},
@@ -2309,6 +2309,27 @@ button{transition:transform .15s}
     crank:"a mélyebb törésvonal mentén tartja a mélységet",gumi:"a fenéken ugráltatva a legbiztosabb",korforgo:"nappal, áramló vízben villog",tamolygo:"messzire dobható, nappal villog"};
   const COLD_FIT={vib:2,gumi:2,crank:1,lipless:1,spintail:1,twister:1,korforgo:-1,minnow:0,tamolygo:0,popper:-4,stick:-3};
   const WARM_FIT={popper:2,stick:2,spintail:1,minnow:1,korforgo:1};
+  // the shape of a soft bait (lure.form, optional; gumi and twister only): it matters per fish
+  const LURE_FORMS=[["shad","Lapátfarkú (shad)"],["karcsu","Karcsú (pintail, finesse)"],["geb","Gébforma (vaskos, fenékjáró)"]],FORM_TYPES=["gumi","twister"];
+  const formName=k=>(LURE_FORMS.find(t=>t[0]===k)||[k,k])[1];
+  const FORM_FIT={fogassüllő:{karcsu:1.5,geb:1,shad:0.5},sügér:{karcsu:1,geb:0.5,shad:0.5},csuka:{shad:1.5,karcsu:0,geb:0},
+    harcsa:{geb:1.5,shad:1,karcsu:-0.5},balin:{karcsu:1,shad:0.5,geb:-1}};
+  const FORM_WHY={geb:"a gébformájú gumi a fenéken a gébet utánozza, a Tisza ragadozóinak fő táplálékát",
+    karcsu:"a karcsú gumi lassan vezetve is finoman dolgozik, a válogatós halat is becsapja",shad:"a lapátfarok rezgése messziről odacsalja a halat"};
+  /* the water temperature of the day, estimated: the Tisza's monthly means (Szeged, °C, rounded), moved by how much warmer or
+     colder the air of the last days is than usual (water follows the air slowly: 40%). Cold and warm water come from this, not from the month. */
+  const WATER_CLIM=[2,3,7,12,17,21,23,23,19,13,8,4],AIR_CLIM=[-0.5,1.5,6.5,12,17,20.5,22.5,22,17,11.5,6,1];
+  function climAt(arr,d){const m=d.getMonth(),dim=new Date(d.getFullYear(),m+1,0).getDate(),f=(d.getDate()-0.5)/dim-0.5,w=Math.abs(f);
+    return arr[m]*(1-w)+arr[(m+(f<0?11:1))%12]*w}
+  function waterTempEst(date){
+    let t=climAt(WATER_CLIM,date),wx=false;const T=today.data,D=T&&T.d;
+    if(D&&D.temperature_2m_max&&D.temperature_2m_min){const k=D.time.indexOf(ymd(date));
+      if(k>=0){let an=0,n=0;for(let i=Math.max(0,k-4);i<=k;i++){const a=D.temperature_2m_max[i],b=D.temperature_2m_min[i];
+          if(a!=null&&b!=null){an+=(a+b)/2-climAt(AIR_CLIM,parseLocal(D.time[i]+"T12:00"));n++}}
+        if(n){t+=0.4*an/n;wx=true}}}
+    return{t:Math.max(0.5,Math.min(30,Math.round(t*2)/2)),wx};
+  }
+  const coldOf=wt=>Math.max(0,Math.min(1.5,(12-wt)/4)),warmOf=wt=>Math.max(0,Math.min(1.5,(wt-17)/4));
   // a fish the box has nothing really good for: what to get
   const MISSING={balin:["stick","Stickbait vagy kis felszíni csali (7–9 cm): alkonyatkor a felszíni rablásokhoz."],
     fogassüllő:["gumi","Gumihal 8–10 cm, 10–14 g-os jigfejjel: süllőre, főleg sötétedés után és hideg vízben, ez a legbiztosabb, és a dobozodból hiányzik."],
@@ -2326,8 +2347,9 @@ button{transition:transform .15s}
     return p;
   }
   function setPlan(p){try{localStorage.setItem(PLAN_KEY,JSON.stringify(p))}catch(e){}renderPlan()}
-  function partNow(){
-    const now=new Date(),co=homeLoc()||wxPlace(),st=sunTimes(now,co.lat,co.lng);if(!st)return"nappal";
+  const partNow=()=>partAt(new Date());
+  function partAt(now,co){
+    co=co||homeLoc()||wxPlace();const st=sunTimes(now,co.lat,co.lng);if(!st)return"nappal";
     const t=now.getTime(),H=60*6e4;
     if(Math.abs(t-st.rise.getTime())<=H)return"hajnal";if(Math.abs(t-st.set.getTime())<=H)return"alkony";
     return t>st.rise.getTime()&&t<st.set.getTime()?"nappal":"ejjel";
@@ -2341,22 +2363,27 @@ button{transition:transform .15s}
     return{cloud:cc.length?cc.reduce((a,b)=>a+b,0)/cc.length:null,wind:D.wind_speed_10m_max?D.wind_speed_10m_max[dk]:null,rain:D.precipitation_sum?D.precipitation_sum[dk]||0:0,temp:D.temperature_2m_max?D.temperature_2m_max[dk]:null};
   }
   const sameLure=(a,b)=>norm(a)===norm(b);
+  const PART_WORD={hajnal:"hajnalban",nappal:"nappal",alkony:"alkonyatkor",ejjel:"éjszaka"},deg=t=>String(t).replace(".",",")+" °C";
   // the fish a lure is marked for, as canonical keys (lure.fish holds the species names; optional, older logs have none)
   const lureFish=l=>Array.isArray(l.fish)?l.fish.map(n=>canon(n)):[];
   function rankLures(sp,date,parts,wx){
-    const key=canon(sp.name),fit=LURE_FIT[key],m=date.getMonth(),cold=m>=10||m<=2,warm=m>=5&&m<=8;
+    const key=canon(sp.name),fit=LURE_FIT[key],W=waterTempEst(date),ck=coldOf(W.t),wk=warmOf(W.t),cold=ck>=0.5,warm=wk>=0.5;
     const avgFit=t=>{const v=Object.values(LURE_FIT).map(f=>f[t]||0);return v.reduce((a,b)=>a+b,0)/v.length};
     const low=parts.some(p=>p!=="nappal"),dark=parts.includes("ejjel"),day=parts.includes("nappal");
     const cloudy=wx&&wx.cloud!=null&&wx.cloud>=60,sunny=wx&&wx.cloud!=null&&wx.cloud<40&&day,murky=wx&&((wx.rain||0)>=2||(wx.wind||0)>=25);
-    const mine=state.catches.filter(c=>c.sp===sp.id&&c.lure);
+    // own catches of this fish: also whether they came at this time of the year (month ±1) and in the chosen part of the day
+    const mo=date.getMonth(),mine=state.catches.filter(c=>c.sp===sp.id&&c.lure).map(c=>{const d=new Date(c.at),dm=Math.abs(d.getMonth()-mo);
+      return{lure:c.lure,season:Math.min(dm,12-dm)<=1,part:parts.includes(partAt(d,coordsOf(c)))}});
     const scored=lureBox().map(l=>{
       const why=[];let sc=fit?(fit[l.type]!=null?fit[l.type]:3):avgFit(l.type);
       if(sc>=8)why.push([3,sp.name+" egyik legjobb csalitípusa"]);
       const pf=parts.reduce((a,p)=>a+((PART_FIT[l.type]||{})[p]||0),0)/parts.length;sc+=pf;
       if(pf>=1.5)why.push([pf,(parts.length===1?PARTS.find(x=>x[0]===parts[0])[1]:"Ilyenkor")+" "+PART_WHY[l.type]]);
-      const se=cold?(COLD_FIT[l.type]||0):warm?(WARM_FIT[l.type]||0):0;sc+=se;
-      if(cold&&se>=1)why.push([se,"hideg vízben, lassan, a fenék közelében vezetve dolgozik"]);
-      if(warm&&se>=2)why.push([se,"meleg vízben a felszínen rabló halra"]);
+      const se=ck*(COLD_FIT[l.type]||0)+wk*(WARM_FIT[l.type]||0);sc+=se;
+      if(cold&&se>=1)why.push([se,"hideg vízben (kb. "+deg(W.t)+") lassan, a fenék közelében vezetve dolgozik"]);
+      if(warm&&se>=1.5)why.push([se,"meleg vízben (kb. "+deg(W.t)+") a felszínen rabló halra"]);
+      if(l.form&&FORM_TYPES.includes(l.type)){const ff=((FORM_FIT[key]||{})[l.form]||0)+(cold&&l.form!=="shad"?0.5:0)+(murky&&l.form==="shad"?0.5:0);
+        sc+=ff;if(ff>=1)why.push([ff+2,FORM_WHY[l.form]])}
       let cs=0,cw=null;const c=l.color;
       if(c){
         if(dark&&c==="sotet"){cs+=1.5;cw="sötétben a sötét csali sziluettje látszik a legjobban"}
@@ -2370,22 +2397,25 @@ button{transition:transform .15s}
       sc+=cs;if(cw&&cs>=1)why.push([cs,cw]);
       if(l.size){if(key==="sügér"){if(l.size<=6)sc+=1;else if(l.size>=10)sc-=1.5}if((key==="csuka"||key==="harcsa")&&l.size>=10)sc+=1;if(key==="balin"&&l.size>=12)sc-=0.5}
       if(lureFish(l).includes(key)){sc+=2.5;why.unshift([4,"a Csalitárban ehhez a halhoz jelölted"])}
-      const own=mine.filter(x=>sameLure(x.lure,l.name)).length,gen=mine.filter(x=>GENERIC_LURE[norm(x.lure)]===l.type).length;
-      if(own){sc+=Math.min(6,3*own);why.unshift([5,"a naplód szerint ezzel már "+own+" "+sp.name.toLowerCase()+" jött"])}
+      const base=sc,ownL=mine.filter(x=>sameLure(x.lure,l.name)),own=ownL.length,gen=mine.filter(x=>GENERIC_LURE[norm(x.lure)]===l.type).length;
+      if(own){const sea=ownL.filter(x=>x.season).length,pt=ownL.filter(x=>x.part).length;sc+=Math.min(6,3*own)+Math.min(2,sea)+Math.min(2,pt);
+        const ex=[sea?sea+" ebben az időszakban":"",pt?pt+" "+(parts.length===1?PART_WORD[parts[0]]:"ilyen napszakban"):""].filter(Boolean);
+        why.unshift([5,"a naplód szerint ezzel már "+own+" "+sp.name.toLowerCase()+" jött"+(ex.length?" ("+ex.join(", ")+")":"")])}
       else if(gen){sc+=Math.min(2,gen);why.push([2,"ilyen típusú csalival már "+gen+" "+sp.name.toLowerCase()+" jött"])}
-      return{l,sc,why:why.sort((a,b)=>b[0]-a[0]).slice(0,2).map(x=>x[1])};
+      return{l,sc,base,why:why.sort((a,b)=>b[0]-a[0]).slice(0,2).map(x=>x[1])};
     }).sort((a,b)=>b.sc-a.sc);
     // three different kinds of lure where the box allows it
     const top=[];
     while(top.length<3&&scored.length){let bi=0,bs=-1e9;scored.forEach((x,i)=>{const v=x.sc-(top.some(t=>t.l.type===x.l.type)?3:0);if(v>bs){bs=v;bi=i}});top.push(scored.splice(bi,1)[0])}
     let miss=null;const mm=MISSING[key];
     if(mm&&!lureBox().some(l=>l.type===mm[0]||(mm[0]==="gumi"&&l.type==="twister")||(mm[0]==="twister"&&l.type==="gumi"))){
-      const want=(fit?fit[mm[0]]:5)+parts.reduce((a,p)=>a+((PART_FIT[mm[0]]||{})[p]||0),0)/parts.length+(cold?(COLD_FIT[mm[0]]||0):warm?(WARM_FIT[mm[0]]||0):0);
-      if(!top.length||want>top[0].sc-1)miss=mm[1];
+      const want=(fit?fit[mm[0]]:5)+parts.reduce((a,p)=>a+((PART_FIT[mm[0]]||{})[p]||0),0)/parts.length+ck*(COLD_FIT[mm[0]]||0)+wk*(WARM_FIT[mm[0]]||0);
+      // against the box's best on its own merits: luck with one lure should not hide a lure type that is missing
+      if(!top.length||want>Math.max(...top.map(t=>t.base))-1)miss=mm[1];
     }
     if(dark&&(key==="fogassüllő"||key==="harcsa")&&!lureBox().some(l=>l.color==="sotet"))
       miss=(miss?miss+" ":"")+"Éjszakára egy sötét (fekete, sötétkék) csali is kellene: sötétben a sziluettje látszik a legjobban, ilyen most nincs a dobozodban.";
-    return{top,miss,cold,warm,dark};
+    return{top,miss,cold,warm,dark,water:W};
   }
   function lureTip(type,key,parts,cold){
     const dark=parts.includes("ejjel");
@@ -2411,6 +2441,11 @@ button{transition:transform .15s}
     row("Mikor",Array.from({length:7},(_,i)=>{const d=new Date(base);d.setDate(d.getDate()+i);return pill(i===0?"Ma":i===1?"Holnap":WDAY_S[d.getDay()].replace(".","")+" "+d.getDate()+".",P.day===i,()=>{P.day=i;setPlan(P)})}));
     row("Napszak",PARTS.map(([k,l])=>pill(l,P.parts.includes(k),()=>{const has=P.parts.includes(k);if(has&&P.parts.length===1)return;P.parts=has?P.parts.filter(x=>x!==k):P.parts.concat(k);setPlan(P)})));
     box.append(card);
+    const W=waterTempEst(date),wl=el("p","hint plan-water");
+    wl.append(el("b",null,"Becsült vízhő: kb. "+deg(W.t)),
+      " – "+(coldOf(W.t)>=0.5?"hideg víz: lassú, fenékközeli vezetés, kisebb falat.":warmOf(W.t)>=0.5?"meleg víz: aktív hal, felszíni és gyors csalik is mennek.":"átmeneti víz: közepes tempó, a hal a parti sávban is kereshető.")+
+      " ("+(W.wx?"a Tisza havi átlagából és az elmúlt napok léghőmérsékletéből":"a Tisza havi átlagából; az időjárás betöltése után pontosabb")+")");
+    box.append(wl);
     if(!lureBox().length){const e=el("div","empty-card");e.append(el("b",null,"Még üres a csalitárad."),el("p","hint","Vedd fel a csalijaidat a Beállításokban (vagy töltsd be egy mentésből), és itt összeállítom halanként a legjobb hármat."));
       const b=el("button","btn-main","Csalitár megnyitása");b.type="button";b.onclick=()=>{go("more");setTimeout(()=>{const x=$("lureBoxSec");if(x)x.scrollIntoView()},50)};e.append(b);box.append(e);return}
     const sps=state.species.filter(s=>P.sp.includes(s.id));
@@ -2425,7 +2460,7 @@ button{transition:transform .15s}
       if(canon(sp.name)==="balin"&&P.parts.length===1&&P.parts[0]==="ejjel")res.append(el("p","hint","Éjszaka a balin ritkán rabol: a sötétedés előtti utolsó órát érdemes kihasználni."));
       const ol=el("ol","plan-list");
       R.top.forEach((x,i)=>{const li=el("li","plan-item");li.append(el("span","rk"+(i===0?" top":""),String(i+1)));if(lureThumb(x.l))li.append(lureImg(x.l,"lthumb plan-img"));const t=el("div","pi");
-        t.append(el("b",null,x.l.name));const pills=el("div","specs");pills.append(el("span","spec",typeName(x.l.type)));if(x.l.color)pills.append(el("span","spec",colorName(x.l.color)));if(x.l.size)pills.append(el("span","spec",String(x.l.size).replace(".",",")+" cm"));t.append(pills);
+        t.append(el("b",null,x.l.name));const pills=el("div","specs");pills.append(el("span","spec",typeName(x.l.type)));if(x.l.color)pills.append(el("span","spec",colorName(x.l.color)));if(x.l.size)pills.append(el("span","spec",String(x.l.size).replace(".",",")+" cm"));if(x.l.form&&FORM_TYPES.includes(x.l.type))pills.append(el("span","spec",formName(x.l.form).replace(/ \(.*/,"")));t.append(pills);
         if(x.why.length){const w=x.why.join("; ");t.append(el("div","plan-why",w.charAt(0).toUpperCase()+w.slice(1)+"."))}t.append(el("div","plan-tip",lureTip(x.l.type,canon(sp.name),P.parts,R.cold)));li.append(t);ol.append(li)});
       res.append(ol);
       if(R.miss){const m=el("div","plan-miss");m.append(el("b",null,"Ami hiányzik: "),R.miss);res.append(m)}
@@ -2449,7 +2484,10 @@ button{transition:transform .15s}
     const co=el("select");co.setAttribute("aria-label","Csali színe");const o0=el("option",null,"Szín (nem kötelező)");o0.value="";co.append(o0);
     LURE_COLORS.forEach(([k,n])=>{const o=el("option",null,n);o.value=k;co.append(o)});co.value=l.color||"";
     const sz=el("input");sz.type="number";sz.inputMode="decimal";sz.min="1";sz.max="40";sz.step="0.5";sz.placeholder="cm";sz.setAttribute("aria-label","Méret (cm)");if(l.size)sz.value=l.size;
-    nm.id="lureEditName";f.append(nm,ty,co,sz);
+    const fo=el("select");fo.setAttribute("aria-label","Gumi formája");const f0=el("option",null,"Forma (nem kötelező)");f0.value="";fo.append(f0);
+    LURE_FORMS.forEach(([k,n])=>{const o=el("option",null,n);o.value=k;fo.append(o)});fo.value=l.form||"";fo.className="lure-form";
+    const showForm=()=>{fo.hidden=!FORM_TYPES.includes(ty.value)};ty.addEventListener("change",showForm);showForm();
+    nm.id="lureEditName";f.append(nm,ty,co,sz,fo);
     // which fish it is for (optional): the advisor puts it first for them
     const fish=new Set(lureFish(l)),fl=el("div","lure-fish");fl.append(el("span","flabel","Mire jó? (az ajánló ezekre a halakra előre veszi)"));
     const fc=el("div","chips");state.species.forEach(sp=>{const on=fish.has(canon(sp.name)),b=el("button","pill"+(on?" on":""),sp.name);b.type="button";b.setAttribute("aria-pressed",String(on));
@@ -2465,7 +2503,7 @@ button{transition:transform .15s}
       if(lureBox().some(x=>x.id!==l.id&&norm(x.name)===norm(name))){toast("Ilyen nevű csali már van.");return}
       const z=parseFloat(String(sz.value).replace(",","."));
       const fishNames=state.species.filter(sp=>fish.has(canon(sp.name))).map(sp=>sp.name).concat((l.fish||[]).filter(n=>!state.species.some(sp=>canon(sp.name)===canon(n))));
-      store.updateLure(l.id,{name,type:ty.value,color:co.value||null,size:z>0?Math.round(z*10)/10:null,fish:fishNames},!!(carry&&carry.checked));
+      store.updateLure(l.id,{name,type:ty.value,color:co.value||null,size:z>0?Math.round(z*10)/10:null,form:FORM_TYPES.includes(ty.value)&&fo.value||null,fish:fishNames},!!(carry&&carry.checked));
       lureEditOpen=null;buzz("confirm");toast("Csali mentve")};
     return f;
   }
@@ -2479,6 +2517,7 @@ button{transition:transform .15s}
       const t=el("button","mytxt lure-edit-btn");t.type="button";t.setAttribute("aria-label",l.name+" szerkesztése");t.append(el("b",null,l.name));
       const ps=el("div","specs");ps.append(el("span","spec",typeName(l.type)));
       if(l.color)ps.append(el("span","spec",colorName(l.color)));if(l.size)ps.append(el("span","spec",String(l.size).replace(".",",")+" cm"));
+      if(l.form&&FORM_TYPES.includes(l.type))ps.append(el("span","spec",formName(l.form).replace(/ \(.*/,"")));
       if(l.fish&&l.fish.length)ps.append(el("span","spec lure-for",l.fish.join(", ")));t.append(ps);
       t.onclick=()=>{lureEditOpen=lureEditOpen===l.id?null:l.id;lurePhotoOpen=null;renderLureBox()};
       const d=el("button","del","Törlés");d.type="button";d.setAttribute("aria-label",l.name+" törlése");
@@ -3520,11 +3559,17 @@ button{transition:transform .15s}
     d.catches.forEach(c=>{if(!c||!c.id||have.has(c.id)||!spMap.has(c.sp)||!c.at||isNaN(new Date(c.at)))return;
       have.add(c.id);newC.push({...c,sp:spMap.get(c.sp),y:c.y||new Date(c.at).getFullYear()})});
     // lures: by id or by name; the lure box is optional in older backups
-    const lIds=new Set(lureBox().map(l=>l.id)),lNames=new Set(lureBox().map(l=>norm(l.name))),newL=[];
-    (Array.isArray(d.lures)?d.lures:[]).forEach(l=>{if(!l||!l.name||lIds.has(l.id)||lNames.has(norm(l.name)))return;
+    const lIds=new Set(lureBox().map(l=>l.id)),lNames=new Set(lureBox().map(l=>norm(l.name))),newL=[],enrichL=[];
+    const fishOf=l=>Array.isArray(l.fish)?l.fish.filter(x=>typeof x==="string"&&x.trim()).map(x=>x.trim().slice(0,30)).slice(0,8):[];
+    (Array.isArray(d.lures)?d.lures:[]).forEach(l=>{if(!l||!l.name)return;
+      // a lure the box already has: only fill in what it lacks ("Mire jó?", the form), nothing is overwritten
+      if(lIds.has(l.id)||lNames.has(norm(l.name))){const ex=lureBox().find(x=>x.id===l.id)||lureBox().find(x=>norm(x.name)===norm(l.name));if(!ex)return;
+        const add={},fl=fishOf(l);if(fl.length&&!(ex.fish&&ex.fish.length))add.fish=fl;
+        if(!ex.form&&FORM_TYPES.includes(ex.type)&&LURE_FORMS.some(f=>f[0]===l.form))add.form=l.form;
+        if(Object.keys(add).length&&!enrichL.some(e=>e.id===ex.id))enrichL.push({id:ex.id,...add});return}
       const nl={id:String(l.id||rid()),name:String(l.name).slice(0,50),type:LURE_TYPES.some(t=>t[0]===l.type)?l.type:"minnow"};
       if(LURE_COLORS.some(c=>c[0]===l.color))nl.color=l.color;if(+l.size>0)nl.size=Math.round(+l.size*10)/10;if(l.note)nl.note=String(l.note).slice(0,120);
-      if(Array.isArray(l.fish)){const fl=l.fish.filter(x=>typeof x==="string"&&x.trim()).map(x=>x.trim().slice(0,30)).slice(0,8);if(fl.length)nl.fish=fl}
+      {const fl=fishOf(l);if(fl.length)nl.fish=fl}if(FORM_TYPES.includes(nl.type)&&LURE_FORMS.some(f=>f[0]===l.form))nl.form=l.form;
       if(l.photo&&(typeof l.photo.thumb==="string"||typeof l.photo.src==="string")){const ph={};
         if(typeof l.photo.thumb==="string"&&/^(data:image\/|file:)/.test(l.photo.thumb))ph.thumb=l.photo.thumb;
         if(typeof l.photo.src==="string"&&l.photo.src.startsWith("file:"))ph.src=l.photo.src;if(ph.thumb||ph.src)nl.photo=ph}
@@ -3536,13 +3581,14 @@ button{transition:transform .15s}
       if(t.place&&t.place.lat!=null)nt.place={name:String(t.place.name||"").slice(0,60),lat:+t.place.lat,lng:+t.place.lng};
       if(Array.isArray(t.sp))nt.sp=t.sp.map(x=>spMap.get(x)).filter(Boolean);if(t.wx&&typeof t.wx==="object")nt.wx=t.wx;if(t.note)nt.note=String(t.note).slice(0,300);
       tIds.add(nt.id);newT.push(nt)});
-    return{newSp,newC,newL,newT};
+    return{newSp,newC,newL,newT,enrichL};
   }
   function applyImport(plan){
     const keepTh=m=>{const th=m&&m.thumb;if(th&&th.startsWith("data:")&&ANDROID&&ANDROID.saveThumb){try{const u=ANDROID.saveThumb(th);if(u)return{...m,thumb:u}}catch(e){}}return m};
     plan.newC.forEach(c=>{if(c.photo)c.photo=keepTh(c.photo);if(Array.isArray(c.media))c.media=c.media.map(keepTh)});
     data.species.push(...plan.newSp);data.catches.push(...plan.newC);
     if(plan.newL&&plan.newL.length){plan.newL.forEach(l=>{if(l.photo)l.photo=keepTh(l.photo)});data.lures=lureBox().concat(plan.newL)}
+    if(plan.enrichL&&plan.enrichL.length)data.lures=lureBox().map(l=>{const e=plan.enrichL.find(x=>x.id===l.id);if(!e)return l;const{id,...add}=e;return{...l,...add}});
     if(plan.newT&&plan.newT.length)data.trips=tripList().concat(plan.newT);save();
   }
   $("importFile").onchange=async e=>{
@@ -3558,9 +3604,9 @@ button{transition:transform .15s}
   function askImport(d){
     const ask=$("importAsk");ask.hidden=true;ask.replaceChildren();
     const plan=planImport(d);
-    if(!plan.newC.length&&!plan.newSp.length&&!plan.newL.length&&!plan.newT.length){$("backupMsg").textContent=(fromDrive?"A Drive-on":"Ebben a fájlban")+" nincs új fogás vagy csali, a naplód már mindent tartalmaz.";
+    if(!plan.newC.length&&!plan.newSp.length&&!plan.newL.length&&!plan.newT.length&&!plan.enrichL.length){$("backupMsg").textContent=(fromDrive?"A Drive-on":"Ebben a fájlban")+" nincs új fogás vagy csali, a naplód már mindent tartalmaz.";
       if(fromDrive){save();afterDriveMerge()}return}
-    const what=[plan.newC.length?plan.newC.length+" új fogás":"",plan.newSp.length?plan.newSp.length+" új halfaj":"",plan.newL.length?plan.newL.length+" új csali":"",plan.newT.length?plan.newT.length+" horgászat":""].filter(Boolean).join(", ");
+    const what=[plan.newC.length?plan.newC.length+" új fogás":"",plan.newSp.length?plan.newSp.length+" új halfaj":"",plan.newL.length?plan.newL.length+" új csali":"",plan.newT.length?plan.newT.length+" horgászat":"",plan.enrichL.length?plan.enrichL.length+" csali kiegészítése (Mire jó?, forma)":""].filter(Boolean).join(", ");
     ask.append(el("span",null,`A fájlból ${what} kerül a naplóba. A meglévő fogásaid nem változnak.`));
     const yes=el("button","btn-main","Betöltés");yes.type="button";
     yes.onclick=()=>{ask.hidden=true;applyImport(plan);$("backupMsg").textContent="Visszatöltve: "+what+".";toast("Visszatöltve");if(fromDrive)afterDriveMerge()};

@@ -917,6 +917,63 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
     ok(g9 && JSON.stringify(g9.fish) === '["Csuka","Süllő"]', 'mire jó: a visszaállított csali megtartja a jelölést (a hibás elemek nélkül)');
     await ctx.close();
   }
+  // Csaliajánló 2.0: estimated water temperature, the shape of a soft bait, learning from own catches by season and part of the day, enriching import
+  {
+    const Y = new Date().getFullYear();
+    const open = async (when, log, plan) => {
+      const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const q = await ctx.newPage(); q.on('pageerror', e => errs.push(e.message));
+      await q.clock.setFixedTime(when);
+      await q.addInitScript(([log, plan]) => { if (sessionStorage.getItem('s')) return; sessionStorage.setItem('s', 1);
+        localStorage.setItem('fogasnaplo.v1', JSON.stringify(log)); localStorage.setItem('fogasnaplo.terv', JSON.stringify(plan)); }, [log, plan]);
+      await q.route('https://**/*', r => r.abort());
+      await q.goto(PAGE); await q.waitForTimeout(250); return [ctx, q];
+    };
+    const topOf = async q => { const t = (await q.locator('#planSec').innerText()).split('\n').map(x => x.trim()).filter(Boolean); const i = t.indexOf('1'); return [t[i + 1], t.join(' ')] };
+    const sp = [{ id: 's1', name: 'Süllő' }, { id: 's2', name: 'Harcsa' }];
+    const gumis = [{ id: 'k1', name: 'Gumi karcsú', type: 'gumi', color: 'natur', size: 10, form: 'karcsu' }, { id: 'k2', name: 'Gumi géb', type: 'gumi', color: 'natur', size: 10, form: 'geb' }];
+    // winter: cold water from the Tisza's monthly mean (no forecast loaded)
+    let [ctx, q] = await open(new Date(Y, 0, 15, 12), { species: sp, catches: [], lures: gumis }, { sp: ['s2'], day: 0, parts: ['nappal'] });
+    let w = await q.locator('#planSec .plan-water').innerText();
+    ok(/Becsült vízhő: kb\. 2(,5)? °C/.test(w) && w.includes('hideg víz') && w.includes('havi átlagából'), 'csaliajánló: januárban becsült vízhő kb. 2 °C, „hideg víz” (' + w.slice(0, 40) + ')');
+    let [top, txt] = await topOf(q);
+    ok(top === 'Gumi géb' && txt.includes('gébformájú'), 'csaliajánló: harcsára a gébformájú gumi az első, indoklással');
+    await q.evaluate(() => localStorage.setItem('fogasnaplo.terv', JSON.stringify({ sp: ['s1'], day: 0, parts: ['nappal'] })));
+    await q.reload(); await q.waitForTimeout(250); [top] = await topOf(q);
+    ok(top === 'Gumi karcsú', 'csaliajánló: süllőre (hideg vízben) a karcsú gumi az első');
+    ok((await q.locator('#planSec .plan-item').first().innerText()).includes('Karcsú'), 'csaliajánló: a forma a csali címkéi között');
+    // the form in the lure editor: only for soft baits, saved and shown in the box
+    await q.locator('.tabbar button[data-tab="more"]').click(); await q.waitForTimeout(100);
+    await q.locator('#lureBoxList .lure-edit-btn', { hasText: 'Gumi géb' }).click(); await q.waitForTimeout(100);
+    const fo = q.locator('#lureBoxList .lure-edit select.lure-form');
+    ok(await fo.isVisible() && (await fo.inputValue()) === 'geb', 'csali szerkesztése: gumihoz forma választható (géb)');
+    await q.locator('#lureBoxList .lure-edit select').first().selectOption('spintail'); ok(await fo.isHidden(), 'csali szerkesztése: nem gumi csalinál a forma rejtve');
+    await q.locator('#lureBoxList .lure-edit select').first().selectOption('gumi'); await fo.selectOption('shad');
+    await q.locator('#lureBoxList .lure-edit .btn-main').click(); await q.waitForTimeout(150);
+    let d = await q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.v1')));
+    ok(d.lures.find(l => l.id === 'k2').form === 'shad' && (await q.locator('#lureBoxList .myrow', { hasText: 'Gumi géb' }).innerText()).includes('Lapátfarkú'), 'csali szerkesztése: a forma mentve és a Csalitár sorában látszik');
+    // enriching import: the same lure gets the missing "Mire jó?" marks, nothing is overwritten
+    const f = path.join(TMP, 'lures-enrich.json');
+    fs.writeFileSync(f, JSON.stringify({ app: 'fogasnaplo', version: 2, species: [], catches: [], lures: [{ id: 'k1', name: 'Gumi karcsú', type: 'gumi', form: 'geb', fish: ['Süllő'] }] }));
+    await q.locator('#importFile').setInputFiles(f); await q.waitForTimeout(300);
+    ok((await q.locator('#importAsk').innerText()).includes('1 csali kiegészítése'), 'visszaállítás: a meglévő csali kiegészítését is jelzi');
+    await q.locator('#importAsk button', { hasText: 'Betöltés' }).click(); await q.waitForTimeout(300);
+    d = await q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.v1')));
+    const k1 = d.lures.find(l => l.id === 'k1');
+    ok(d.lures.length === 2 && JSON.stringify(k1.fish) === '["Süllő"]' && k1.form === 'karcsu', 'visszaállítás: a hiányzó jelölés bekerül, a meglévő forma nem íródik felül');
+    await ctx.close();
+    // summer: warm water
+    [ctx, q] = await open(new Date(Y, 6, 15, 12), { species: sp, catches: [], lures: gumis }, { sp: ['s1'], day: 0, parts: ['nappal'] });
+    w = await q.locator('#planSec .plan-water').innerText();
+    ok(/kb\. 23 °C/.test(w) && w.includes('meleg víz'), 'csaliajánló: júliusban becsült vízhő kb. 23 °C, „meleg víz”');
+    await ctx.close();
+    // own catches: the same lure at this time of the year and part of the day counts more, and the reason says so
+    const at = new Date(Y, 0, 14, 12).toISOString(), old = new Date(Y - 1, 6, 10, 23).toISOString();
+    [ctx, q] = await open(new Date(Y, 0, 15, 12), { species: sp, lures: gumis, catches: [
+      { id: 'c1', sp: 's1', at, y: Y, lure: 'Gumi géb' }, { id: 'c2', sp: 's1', at: old, y: Y - 1, lure: 'Gumi géb' }] }, { sp: ['s1'], day: 0, parts: ['nappal'] });
+    [top, txt] = await topOf(q);
+    ok(top === 'Gumi géb' && txt.includes('ezzel már 2 süllő jött (1 ebben az időszakban, 1 nappal)'), 'csaliajánló: saját fogás évszak és napszak szerint (' + txt.slice(txt.indexOf('naplód'), txt.indexOf('naplód') + 70) + ')');
+    await ctx.close();
+  }
   // first start: species + water, Google backup, reminders; skippable; never for an existing log
   {
     let ctx = await b.newContext({ welcome: true, viewport: { width: 360, height: 760 } }); let q = await ctx.newPage(); q.on('pageerror', e => errs.push(e.message));

@@ -74,11 +74,18 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   **„Mire jó?”** (`lure.fish` = halfajnevek listája, opcionális; a csali szerkesztőjében chipek, a Csalitár sorában narancs címke): az ajánló
   az így jelölt csalit +2,5-tel előre veszi annál a halnál („a Csalitárban ehhez a halhoz jelölted”, `lureFish` → `canon`). Az import megtartja (max. 8 név).
   Ez azért kell, mert az ajánló a csalit különben csak a típusa (pl. mind „Gumihal / jig”), színe és mérete szerint ítéli meg.
+  **Forma** (`lure.form`: `shad` / `karcsu` / `geb`, csak `gumi` és `twister` típusnál, `LURE_FORMS`, `FORM_TYPES`): halanként `FORM_FIT`
+  (pl. harcsa: géb +1,5; süllő: karcsú +1,5), hideg vízben a nem-shad +0,5, zavarosban a shad +0,5, indoklás `FORM_WHY`. A szerkesztőben választó.
+  **Becsült vízhő** (`waterTempEst`): a Tisza havi átlaga (`WATER_CLIM`, hónap közepére interpolálva) + 0,4 × az elmúlt (legfeljebb 5) nap
+  léghőmérsékletének eltérése a szokásostól (`AIR_CLIM`). Ebből jön a hideg/meleg (`coldOf` 12 °C alatt, `warmOf` 17 °C felett, folytonos súly),
+  nem a hónapból; a „Mivel horgássz?” alatt `.plan-water` sor mutatja.
+  Saját fogás: az azonos csalival fogott hal +3 (max. 6), ebből ami ±1 hónapon belül +1 (max. 2), ami a választott napszakban (`partAt`) +1 (max. 2).
+  Visszaállításkor a már meglévő csali (id vagy név szerint) csak a hiányzó „Mire jó?”-t és formát kapja meg (`enrichL`), semmi nem íródik felül.
   Csalifotó: `lure.photo = {src, thumb}` fájlként (a Csalitár sorában a képre koppintva fotó/galéria, `photoFor` irányítja a `__fnPhoto`-t a csalihoz);
   a takarítás (`sweepFiles`) megtartja, a JSON-mentés beágyazza, visszaállításkor `saveThumb` fájlba teszi, a ZIP-visszaállítás áthelyezi.
   Kezdőlap → „Mivel horgássz?” (`#planSec`, `renderPlan`, az időjárás alatt): hal, nap (7 nap), napszak (hajnal/nappal/alkony/éjszaka) választható,
   a választás a `fogasnaplo.terv` kulcsban. `rankLures` halanként top 3-at ad a csalitárból: típus–hal illeszkedés (`LURE_FIT`), napszak (`PART_FIT`),
-  évszak (`COLD_FIT` nov–márc., `WARM_FIT` jún–szept.), a nap előrejelzéséből fény és víz (`planWx` → szín), méret, és a saját fogások
+  évszak (`COLD_FIT` / `WARM_FIT` a becsült vízhő szerint), a nap előrejelzéséből fény és víz (`planWx` → szín), méret, és a saját fogások
   (pontosan azzal a csalival +3/fogás, max +6; azonos típussal kevesebb). Azonos típusból csak ha nincs más (−3). Okok és vezetési tipp (`lureTip`),
   hiányzó csalitípus javaslata (`MISSING`, éjszakára sötét szín), tilalmi időben lévő halra nem ajánl. Éjszakánál figyelmeztet a helyi szabályra.
 - **Gyors rögzítés** (`#fab`, lebegő gomb a fülsáv felett): a `#quickWrap` lapon csali (`QUICK_LURES`, egy érintés kiválaszt/visszavon) és hal
