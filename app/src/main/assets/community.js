@@ -73,7 +73,13 @@
     if (s < 7 * 86400) return Math.floor(s / 86400) + " napja"; return K.fmtDate(iso);
   }
   function btn(cls, label, fn, icon) { const b = el("button", cls); b.type = "button"; if (icon) b.append(K.mkIc(icon)); if (label != null) b.append(label); b.onclick = fn; return b }
-  function avatar(p, big) { const a = el("span", "c-av" + (big ? " big" : ""), ((p && (p.display_name || p.username)) || "?").charAt(0).toLocaleUpperCase("hu")); a.setAttribute("aria-hidden", "true"); return a }
+  // the profile picture (a signed url of the owner's own folder) or the first letter of the name
+  function avatar(p, big) {
+    const a = el("span", "c-av" + (big ? " big" : ""), ((p && (p.display_name || p.username)) || "?").charAt(0).toLocaleUpperCase("hu")); a.setAttribute("aria-hidden", "true");
+    const u = p && p.avatar_path && signed[p.avatar_path];
+    if (u) { const im = document.createElement("img"); im.alt = ""; im.loading = "lazy"; im.src = u; im.onerror = () => im.remove(); a.append(im); a.classList.add("pic") }
+    return a;
+  }
   const nameOf = p => (p && (p.display_name || p.username)) || "Ismeretlen";
   function busy(b, on) { if (b) { b.disabled = on; b.classList.toggle("busy", on) } }
   async function act(b, fn, ok) { busy(b, true); try { await fn(); if (ok) K.toast(ok) } catch (e) { K.toast(e.message || "Hiba történt.") } finally { busy(b, false) } }
@@ -83,14 +89,18 @@
       (r || []).forEach(x => { if (x && x.signedURL && x.path) signed[x.path] = cfg().url + "/storage/v1" + x.signedURL }) } catch (e) {}
   }
   // a picture, made smaller (max 1600 px, JPEG, under 2 MB) before it leaves the phone
-  async function toJpeg(src) {
-    const img = await K.loadImg(src), k = Math.min(1, 1600 / Math.max(img.width, img.height)), cv = document.createElement("canvas");
-    cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+  async function toJpeg(src, square) {
+    const img = await K.loadImg(src), cv = document.createElement("canvas");
+    if (square) { // a profile picture: the middle square, 400 px
+      const s = Math.min(img.width, img.height); cv.width = cv.height = Math.min(400, s);
+      cv.getContext("2d").drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, cv.width, cv.height);
+    } else { const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+      cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height) }
     for (const q of [0.82, 0.7, 0.55]) { const b = await new Promise(r => cv.toBlob(r, "image/jpeg", q)); if (b && b.size <= 2 * 1024 * 1024) return b }
     throw new Error("A kép túl nagy.");
   }
-  async function upload(blob) {
-    const path = ses.uid + "/" + (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)) + ".jpg";
+  async function upload(blob, name) {
+    const path = ses.uid + "/" + (name || (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2))) + ".jpg";
     await http("/storage/v1/object/post-images/" + path, { method: "POST", body: blob, headers: { "Content-Type": "image/jpeg", "x-upsert": "false" } });
     return path;
   }
@@ -119,7 +129,7 @@
     ui.loading = true; ui.err = null; drawList();
     try {
       const rows = await rest(feedQuery()) || [];
-      await signUrls(rows.flatMap(r => r.images || []));
+      await signUrls(rows.flatMap(r => (r.images || []).concat(r.avatar_path || [])));
       ui.list = ui.list.concat(rows); ui.offset += rows.length;
       if (rows.length) { const l = rows[rows.length - 1]; ui.cursor = { t: l.created_at, id: l.id } }
       if (rows.length < PAGE) ui.done = true;
@@ -187,6 +197,10 @@
     const x = btn("xbtn", "×", closeSheet); x.setAttribute("aria-label", "Bezárás");
     sh.append(x, el("h3", null, title)); wrap.append(sh); wrap.addEventListener("click", e => { if (e.target === wrap) closeSheet() });
     document.body.append(wrap); K.lockScroll(true); ui.sheet = wrap; build(sh); return sh;
+  }
+  function confirmSheet(title, text, label, fn, ok) {
+    sheet(title, sh => { sh.append(el("p", null, text)); const row = el("div", "btnrow");
+      row.append(btn("no", label, e => act(e.currentTarget, async () => { await fn(); closeSheet() }, ok)), btn("btn-ghost", "Mégse", closeSheet)); sh.append(row) });
   }
   function closeSheet() { if (ui.sheet) { ui.sheet.remove(); ui.sheet = null; K.lockScroll(false) } }
   function field(label, input, hint) { const w = el("label", "c-field"); w.append(el("span", "flabel", label), input); if (hint) w.append(el("small", "hint", hint)); return w }
@@ -341,6 +355,7 @@
     render(); loadMore();
   }
   function drawProfile(box) {
+    if (ui.profile && ui.profile.avatar_path && !signed[ui.profile.avatar_path]) { signUrls([ui.profile.avatar_path]).then(() => { if (signed[ui.profile.avatar_path]) render() }); }
     const P = ui.profile, card = el("section", "c-prof");
     box.append(btn("btn-ghost c-back", "← Vissza", () => go("feed")));
     if (P.loading) { card.append(el("p", "hint", "Betöltés…")); box.append(card); return }
@@ -367,7 +382,19 @@
     if (!meLoaded) { box.append(el("p", "hint", "Betöltés…")); try { await loadMe() } catch (e) {} renderMe(box); return }
     if (!me) { box.append(el("p", "hint", "Bejelentkeztél (" + ses.email + "), de még nincs profilod."), btn("btn-main", "Profil létrehozása", () => K.go("community")), btn("no", "Kijelentkezés", async () => { await signOut(); renderMe(box) })); return }
     const p = el("div", "panel c-mepanel");
+    if (me.avatar_path && !signed[me.avatar_path]) { await signUrls([me.avatar_path]) }
     const top = el("div", "c-proftop"); top.append(avatar(me, true)); const nm = el("div"); nm.append(el("h2", null, nameOf(me)), el("span", "hint", "@" + me.username + " · " + ses.email)); top.append(nm); p.append(top);
+    // profile picture: cut to a square, 400 px, into the own folder; the old one is deleted
+    const pic = el("input"); pic.type = "file"; pic.accept = "image/jpeg,image/png,image/webp"; pic.className = "vh";
+    const setAvatar = async path => { const old = me.avatar_path; await rest("profiles?id=eq." + ses.uid, { method: "PATCH", json: { avatar_path: path } }); me.avatar_path = path;
+      if (old && old !== path) try { await http("/storage/v1/object/post-images", { method: "DELETE", json: { prefixes: [old] } }) } catch (e) {} };
+    const picBtn = btn("btn-ghost", me.avatar_path ? "Profilkép cseréje" : "Profilkép", () => pic.click(), "image");
+    pic.onchange = () => { const f = pic.files[0]; pic.value = ""; if (!f) return;
+      act(picBtn, async () => { const u = URL.createObjectURL(f); let b; try { b = await toJpeg(u, true) } finally { URL.revokeObjectURL(u) }
+        await setAvatar(await upload(b, "avatar-" + Date.now().toString(36))); await signUrls([me.avatar_path]); renderMe(box) }, "Profilkép mentve") };
+    const prow = el("div", "btnrow"); prow.append(picBtn, pic);
+    if (me.avatar_path) prow.append(btn("btn-ghost", "Profilkép törlése", e => act(e.currentTarget, async () => { await setAvatar(null); renderMe(box) }, "Profilkép törölve")));
+    p.append(prow);
     const dn = textInput(me.display_name, 40, "Megjelenő név"), bio = textInput(me.bio, 300, "Pár szó magadról", true), fm = textInput(me.fav_method, 40, "pl. pergetés");
     const favs = new Set(me.fav_species || []), chips = el("div", "chips");
     K.species().forEach(s => { const b = btn("pill" + (favs.has(s.name) ? " on" : ""), s.name, () => { if (favs.has(s.name)) favs.delete(s.name); else if (favs.size < 5) favs.add(s.name); b.classList.toggle("on", favs.has(s.name)) }); chips.append(b) });
@@ -430,12 +457,26 @@
     ui.groups.forEach(g => { const c = el("div", "c-group"), member = ui.myGroups.includes(g.id);
       const t = btn("c-gtitle", null, () => { ui.view = "group"; ui.group = g; resetFeed(); render(); loadMore() }); t.append(el("b", null, g.name), el("span", null, g.member_count + " tag" + (g.is_official ? " · hivatalos" : "")));
       c.append(t); if (g.description) c.append(el("p", "hint", g.description));
-      c.append(btn(member ? "btn-ghost" : "btn-main", member ? "Kilépés" : "Csatlakozás", e => act(e.currentTarget, async () => {
+      const own = !g.is_official && g.created_by === ses.uid, row = el("div", "btnrow");
+      if (own) row.append(btn("no", "Csoport törlése", () => confirmSheet("Csoport törlése: " + g.name, "A csoport megszűnik; a benne írt bejegyzések megmaradnak, csoport nélkül.", "Törlés", async () => {
+        await rpc("delete_community", { cid: g.id }); ui.groups = ui.groups.filter(x => x.id !== g.id); ui.myGroups = ui.myGroups.filter(x => x !== g.id); render() }, "A csoport törölve.")));
+      c.append(row);
+      row.prepend(btn(member ? "btn-ghost" : "btn-main", member ? "Kilépés" : "Csatlakozás", e => act(e.currentTarget, async () => {
         if (member) { await rest("community_members?community_id=eq." + g.id + "&user_id=eq." + ses.uid, { method: "DELETE" }); ui.myGroups = ui.myGroups.filter(x => x !== g.id); g.member_count-- }
         else { await rest("community_members", { method: "POST", json: { community_id: g.id } }); ui.myGroups.push(g.id); g.member_count++ }
         render() }, member ? "Kiléptél" : "Csatlakoztál")));
       l.append(c) });
-    box.append(l, el("p", "hint", "Saját közösséget egyelőre a moderátorok hoznak létre; javaslatot a Visszajelzés gombbal küldhetsz."));
+    const mine = ui.groups.filter(g => !g.is_official && g.created_by === ses.uid).length;
+    box.prepend(btn("btn-main c-newgroup", "Új csoport", () => mine >= 3 ? K.toast("Legfeljebb 3 saját csoportod lehet.") : newGroupSheet(), "users"));
+    box.append(l, el("p", "hint", "Saját csoportot bárki indíthat (legfeljebb hármat); te leszel a moderátora. A hivatalos csoportokat a Kapás moderátorai kezelik."));
+  }
+  function newGroupSheet() {
+    sheet("Új csoport", sh => {
+      const nm = textInput("", 60, "pl. Szegedi éjszakai süllőzők"), ds = textInput("", 500, "Miről szól? (nem kötelező)", true);
+      sh.append(field("Neve", nm, "3–60 karakter"), field("Leírás", ds), el("p", "hint", "A csoport nyilvános: bárki láthatja és csatlakozhat. Pontos horgászhelyet itt se adj meg."));
+      sh.append(btn("btn-main", "Létrehozás", e => { const n = nm.value.trim(); if (n.length < 3) { K.toast("A név legalább 3 karakter legyen."); return }
+        act(e.currentTarget, async () => { const id = await rpc("create_community", { p_name: n, p_description: ds.value.trim() || null }); ui.myGroups.push(id); await loadGroups(); closeSheet(); render() }, "Csoport létrehozva") }));
+    });
   }
   const RANK_SP = ["Balin", "Süllő", "Csuka", "Ponty", "Harcsa", "Sügér", "Domolykó", "Kősüllő"];
   async function drawRanks(box) {

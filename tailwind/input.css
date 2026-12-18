@@ -316,6 +316,10 @@
   .c-name span, .c-who > span:not(.c-av) { @apply truncate text-xs; color: var(--muted); }
   .c-av { @apply flex h-10 w-10 flex-none items-center justify-center rounded-full text-base font-bold; background: linear-gradient(150deg, var(--hero-a), var(--hero-c)); color: var(--hero-side); font-family: var(--f-display); }
   .c-av.big { @apply h-16 w-16 text-2xl; }
+  .c-av { @apply relative overflow-hidden; }
+  .c-av.pic { color: transparent; }
+  .c-av img { @apply absolute inset-0 h-full w-full object-cover; }
+  .c-newgroup { @apply mb-3; }
   .c-kind { @apply flex-none rounded-full px-2.5 py-1 text-xs font-bold; background: var(--tint-2); color: var(--muted); }
   .c-kind.k-catch { background: var(--glow-accent); color: var(--accent-txt); }
   .c-kind.k-question { color: var(--hue-sky); }

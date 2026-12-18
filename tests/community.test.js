@@ -16,7 +16,7 @@ const JPEG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP////////////////////
 // ---------- the stand-in backend ----------
 function backend() {
   const db = { users: [], profiles: [], posts: [], likes: [], comments: [], reports: [], members: [], uploads: [], calls: [], sessions: 0 };
-  const groups = [{ id: 1, slug: 'tisza', name: 'Tisza horgászai', description: 'Fogások a Tiszáról.', is_official: true, member_count: 12 }];
+  let groups = [{ id: 1, slug: 'tisza', name: 'Tisza horgászai', description: 'Fogások a Tiszáról.', is_official: true, member_count: 12 }];
   const others = [{ id: 'u-other', username: 'tiszai_jani', display_name: 'Jani', is_private: false }];
   db.profiles.push(...others);
   for (let i = 0; i < 25; i++) db.posts.push({ id: 100 + i, author_id: 'u-other', kind: i === 24 ? 'catch' : 'tip', community_id: null,
@@ -71,6 +71,9 @@ function backend() {
     if (t === 'reports' && m === 'POST') { db.reports.push(json()); return reply(201) }
     if (t.startsWith('notifications') || t.startsWith('follows') || t.startsWith('blocks')) {
       if (h.range) return reply(200, [], { 'content-range': '0-0/0' }); return reply(200, []) }
+    if (t === 'rpc/create_community') { const j = json(); if (groups.some(g => g.name.toLowerCase() === j.p_name.toLowerCase())) return reply(400, { message: 'Ilyen nevű csoport már van.' });
+      const g = { id: 50 + groups.length, slug: 'g' + groups.length, name: j.p_name, description: j.p_description, is_official: false, member_count: 1, created_by: uid() }; groups.push(g); db.members.push(g.id); return reply(200, g.id) }
+    if (t === 'rpc/delete_community') { const id = json().cid; groups = groups.filter(g => g.id !== id); return reply(204) }
     if (t === 'rpc/export_my_data') return reply(200, { profile: db.profiles.find(x => x.id === uid()), posts: db.posts.filter(x => x.author_id === uid()) });
     if (t === 'rpc/delete_my_account') { db.profiles = db.profiles.filter(x => x.id !== uid()); db.users = []; return reply(204) }
     return reply(404, { message: 'nincs ilyen végpont a tesztben: ' + m + ' ' + t });
@@ -194,6 +197,17 @@ function backend() {
   await box.locator('.c-views button', { hasText: 'Csoportok' }).click(); await p.waitForTimeout(300);
   await box.locator('.c-group button', { hasText: 'Csatlakozás' }).click(); await p.waitForTimeout(300);
   ok(be.db.members.includes(1) && (await box.innerText()).includes('Kilépés'), 'csoporthoz csatlakozás'); await shot(p, '5-csoportok');
+  ok(!(await box.locator('.c-group', { hasText: 'Tisza horgászai' }).innerText()).includes('Csoport törlése'), 'hivatalos csoportnál nincs törlés gomb');
+  await box.locator('button.c-newgroup').click(); await p.waitForTimeout(150);
+  await p.locator('#cSheetWrap input').fill('Maros-torkolati pergetők'); await p.locator('#cSheetWrap textarea').fill('Tavaszi balinozás a torkolatnál.');
+  await p.locator('#cSheetWrap button', { hasText: 'Létrehozás' }).click(); await p.waitForTimeout(400);
+  const cg = be.db.calls.filter(c => c.path === '/rest/v1/rpc/create_community').pop();
+  const myG = box.locator('.c-group', { hasText: 'Maros-torkolati pergetők' });
+  ok(cg && JSON.parse(cg.body).p_name === 'Maros-torkolati pergetők' && await myG.count() === 1 && (await myG.innerText()).includes('Kilépés'), 'új csoport: létrejön, és tagja vagy');
+  await myG.locator('button', { hasText: 'Csoport törlése' }).click(); await p.waitForTimeout(150);
+  ok((await p.locator('#cSheetWrap').innerText()).includes('megmaradnak'), 'csoport törlése: megerősítést kér');
+  await p.locator('#cSheetWrap button', { hasText: /^Törlés$/ }).click(); await p.waitForTimeout(400);
+  ok(be.db.calls.some(c => c.path === '/rest/v1/rpc/delete_community') && await box.locator('.c-group', { hasText: 'Maros-torkolati pergetők' }).count() === 0, 'a saját csoport törölhető');
   await box.locator('.c-views button', { hasText: 'Ranglista' }).click(); await p.waitForTimeout(300);
   const lb = be.db.calls.filter(c => c.path === '/rest/v1/leaderboard').pop();
   ok(lb && lb.q.includes('species=eq.Balin') && lb.q.includes('caught_on=gte.') && (await box.innerText()).includes('ellenőrzött'), 'ranglista: faj és időszak szerint, csak ellenőrzött');
@@ -204,6 +218,15 @@ function backend() {
   ok(await meSec.isVisible() && (await meSec.innerText()).includes('@szegedi_balinos'), 'Profil: a közösségi fiók kártyája'); await shot(p, '6-profil');
   await meSec.locator('textarea').first().fill('Szegedi pergető, balin és süllő.'); await meSec.locator('button', { hasText: 'Mentés' }).first().click(); await p.waitForTimeout(300);
   ok(be.db.profiles.find(x => x.username === 'szegedi_balinos').bio === 'Szegedi pergető, balin és süllő.', 'profil szerkesztése mentve');
+  // profile picture: a square JPEG into the own folder, shown in the avatar
+  const png = require('path').join(require('os').tmpdir(), 'kapas-avatar.png');
+  require('fs').writeFileSync(png, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAYAAAB/qH1jAAAAEUlEQVR42mNk+M9QzwAEjDAGACCDAv8cI7IoAAAAAElFTkSuQmCC', 'base64'));
+  await meSec.locator('input[type=file]').setInputFiles(png); await p.waitForTimeout(800);
+  const av = be.db.uploads.filter(x => /avatar-/.test(x.path)).pop(), mine = be.db.profiles.find(x => x.username === 'szegedi_balinos');
+  ok(av && /^11111111-1111-1111-1111-111111111111\/avatar-[a-z0-9]+\.jpg$/.test(av.path) && av.type === 'image/jpeg' && mine.avatar_path === av.path, 'profilkép: JPEG a saját mappába, a profil rá mutat');
+  ok(await meSec.locator('.c-av img').count() === 1 && (await meSec.locator('.c-av img').getAttribute('src')).includes(av.path), 'profilkép: megjelenik');
+  await meSec.locator('button', { hasText: 'Profilkép törlése' }).click(); await p.waitForTimeout(400);
+  ok(mine.avatar_path === null && be.db.calls.some(c => c.path === '/storage/v1/object/post-images' && c.m === 'DELETE' && c.body.includes(av.path)), 'profilkép törlése: a fájl is törlődik');
   const dl = p.waitForEvent('download', { timeout: 3000 }).catch(() => null);
   await meSec.locator('button', { hasText: 'Adataim letöltése' }).click(); const d = await dl;
   ok(d && d.suggestedFilename() === 'kapas-kozosseg-adataim.json', 'adatexport: letölthető JSON');

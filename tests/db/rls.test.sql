@@ -164,7 +164,35 @@ insert into public.community_members (community_id) select id from public.commun
 insert into public.posts (kind, body, community_id) select 'talk', 'Hogy áll ma a víz Szegednél?', id from public.communities where slug = 'tisza';
 select test.ok((select member_count from public.communities where slug = 'tisza') = 1, 'csatlakozás: taglétszám nő');
 select test.refused($$insert into public.community_members (community_id, role) select id, 'moderator' from public.communities where slug = 'duna'$$, 'magát nem teheti meg csoport-moderátornak');
-select test.refused($$insert into public.communities (slug, name) values ('sajat', 'Saját csoport')$$, 'csoportot (egyelőre) csak moderátor hoz létre');
+select test.refused($$insert into public.communities (slug, name) values ('sajat', 'Saját csoport')$$, 'csoport közvetlenül nem írható a táblába (csak create_community)');
+-- user groups (0002)
+select test.ok(public.create_community('Tiszai éjszakai süllőzők', 'Gumihal, sötétben.') > 0, 'saját csoport létrehozható');
+select test.ok((select slug from public.communities where name = 'Tiszai éjszakai süllőzők') = 'tiszai-ejszakai-sullozok', 'a csoport azonosítója ékezet nélkül készül');
+select test.ok((select is_official = false and member_count = 1 and created_by = auth.uid() from public.communities where name = 'Tiszai éjszakai süllőzők'), 'saját csoport: nem hivatalos, a létrehozó az első tag');
+select test.ok((select role from public.community_members m join public.communities c on c.id = m.community_id where c.name = 'Tiszai éjszakai süllőzők' and m.user_id = auth.uid()) = 'moderator', 'a létrehozó a csoport moderátora');
+select test.refused($$select public.create_community('tiszai ÉJSZAKAI süllőzők')$$, 'azonos nevű csoport nem lehet kétszer', 'már van');
+select test.refused($$select public.create_community('Ez egy kurva jó csoport')$$, 'tiltott szó a csoport nevében elutasítva', 'nem megengedett');
+select test.refused($$select public.create_community('ab')$$, 'túl rövid csoportnév elutasítva', '3–60');
+select public.create_community('Második csoport'); select public.create_community('Harmadik csoport');
+select test.refused($$select public.create_community('Negyedik csoport')$$, 'legfeljebb 3 saját csoport', 'Legfeljebb 3');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000ff","role":"authenticated"}', false); set role authenticated;
+select test.refused($$select public.create_community('Kitiltott csoportja')$$, 'kitiltott felhasználó nem hozhat létre csoportot', 'ki van tiltva');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', false); set role authenticated;
+select test.refused($$select public.delete_community((select id from public.communities where slug = 'masodik-csoport'))$$, 'más csoportját nem törölheti', 'jogosultság');
+select test.refused($$select public.delete_community((select id from public.communities where slug = 'tisza'))$$, 'hivatalos csoport nem törölhető', 'jogosultság');
+reset role;
+set role anon;
+select test.refused($$select public.create_community('Névtelen csoport')$$, 'anon kulccsal nem hozható létre csoport');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', false); set role authenticated;
+select public.delete_community((select id from public.communities where slug = 'masodik-csoport'));
+select test.ok(not exists (select 1 from public.communities where slug = 'masodik-csoport'), 'a saját csoport törölhető');
+-- profile picture only from the own folder
+update public.profiles set avatar_path = '00000000-0000-0000-0000-00000000000c/avatar-1.jpg' where id = auth.uid();
+select test.ok((select avatar_path from public.profiles where id = auth.uid()) like '%/avatar-1.jpg', 'profilkép a saját mappából beállítható');
+select test.refused($$update public.profiles set avatar_path = '00000000-0000-0000-0000-00000000000a/p1.jpg' where id = auth.uid()$$, 'profilkép nem mutathat más mappájára');
 
 -- ---------- storage: one folder per user ----------
 insert into storage.objects (bucket_id, name, owner) values ('post-images', '00000000-0000-0000-0000-00000000000c/k1.jpg', auth.uid());
