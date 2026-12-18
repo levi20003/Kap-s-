@@ -672,6 +672,36 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
 .fav-waters{margin-top:-2px}
 .priv-list{margin:0 0 4px}
 #lookBox .autobk{margin-top:6px}
+/* advisor: why, how sure, feedback; angler profile */
+.plan-pers{margin-top:4px;font-size:.85rem;color:var(--water);font-weight:600}
+.why-more{margin-top:8px;border:1px solid var(--line);border-radius:12px;background:var(--bg-2);padding:0 12px}
+.why-more summary{min-height:40px;display:flex;align-items:center;font-size:.85rem;font-weight:600;color:var(--water);cursor:pointer}
+.why-more[open]{padding-bottom:10px}
+.why-more .flabel{margin-top:6px}
+.why-list{margin:2px 0 4px;padding-left:18px;font-size:.85rem;line-height:1.4;color:var(--fg)}
+.why-list li{margin:2px 0}
+.conf{margin:8px 0 0;font-size:.82rem;line-height:1.4;color:var(--muted)}
+.conf b{color:var(--fg)}
+.conf-alacsony b{color:var(--warn)}
+.spec.conf-pill{border-style:dashed}
+.fb{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px}
+.fb-q{font-size:.8rem;color:var(--muted);margin-right:2px}
+.fb-b{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--fg);font-size:.82rem}
+.fb-b .ic svg{width:16px;height:16px}
+.fb-b.on{border-color:var(--water);background:var(--water-soft);font-weight:600}
+.fb-b.neg.on{border-color:var(--danger)}
+.goals{display:flex;flex-direction:column;gap:8px}
+.goal{display:grid;grid-template-columns:1fr auto;gap:6px 8px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.goal-t{min-width:0;display:flex;flex-direction:column}
+.goal-t b{font-size:.92rem}
+.goal-t span{font-size:.8rem;color:var(--muted)}
+.goal-bar{grid-column:1/-1;height:8px;border-radius:99px;background:var(--line-soft);overflow:hidden}
+.goal-bar i{display:block;height:100%;background:var(--water);border-radius:99px}
+.goal.done .goal-bar i{background:var(--ok)}
+.goalform{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.goalform select,.goalform input{flex:1 1 130px;min-width:0;min-height:44px}
+.goalform .btn-main{flex:1 1 100%}
+#angProfBox .autobk{margin-top:10px}
 </style>
 <link rel="stylesheet" href="tw.css">
 </head>
@@ -870,7 +900,14 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
         <div class="btnrow"><button class="btn-ghost" id="homeEditBtn2" type="button">Kezdőlap testreszabása</button></div>
       </div>
     </section>
-    <h2 class="setgroup" id="grpFish">Horgászati preferenciák<span>halfajok, vizek, csalik</span></h2>
+    <h2 class="setgroup" id="grpFish">Horgászati preferenciák<span>profil, halfajok, vizek, csalik</span></h2>
+    <section id="angProfSec">
+      <div class="sechead"><h2><span class="ic" data-ic="target"></span>Horgászprofilom</h2></div>
+      <div class="panel">
+        <p class="hint">Ebből tudja az ajánló („Mire menj?”, „Mivel horgássz?”, „A nap legjobbja”), mit szeretsz. Csak sorrendet és indoklást ad hozzá: a nap értékelése továbbra is az időjárásból és a vízből jön.</p>
+        <div id="angProfBox"></div>
+      </div>
+    </section>
     <section id="speciesPrefSec">
       <div class="sechead"><h2><span class="ic" data-ic="fish"></span>Halfajaim</h2></div>
       <div class="panel">
@@ -1233,6 +1270,8 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
 
   /* ---------- icons ---------- */
   const ICONS={
+    thumbsup:'<path d="M7 10v12" /><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" />',
+    thumbsdown:'<path d="M17 14V2" /><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z" />',
     users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" />',
     user:'<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />',
     heart:'<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />',
@@ -1891,7 +1930,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const chips=$("chips");chips.replaceChildren();
     COMMON.filter(n=>!have.has(norm(n))).forEach(n=>{const b=el("button","chip","+ "+n);b.type="button";b.onclick=()=>addSpecies(n);chips.append(b)});
     $("meSec").hidden=!window.__kapas.cfg().url;if(!$("meSec").hidden)withCommunity(C=>C.renderMe($("meSec")));
-    renderNotify();renderWidgetBox();renderAutoBk();renderLureBox();renderLook();renderWaterPref();renderPrivacy();
+    renderNotify();renderWidgetBox();renderAutoBk();renderLureBox();renderLook();renderAngProfile();renderWaterPref();renderPrivacy();
     { const noN=$("notifySec").hidden&&$("widgetSec").hidden;$("grpNotify").hidden=noN;const nb=document.querySelector('#setNav [data-to="grpNotify"]');if(nb)nb.hidden=noN }
     $("verLine").textContent=appVersionText();
   }
@@ -2456,9 +2495,10 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   function planPrefs(){
     let p=null;try{p=JSON.parse(localStorage.getItem(PLAN_KEY)||"null")}catch(e){}
     p=p||{};const ids=new Set(state.species.map(s=>s.id));
-    if(!Array.isArray(p.sp))p.sp=state.species.map(s=>({s,n:state.catches.filter(c=>c.sp===s.id).length})).sort((a,b)=>b.n-a.n).slice(0,2).map(x=>x.s.id);
+    if(!Array.isArray(p.sp)){const fav=angProfile().favSp;
+      p.sp=state.species.map(s=>({s,n:state.catches.filter(c=>c.sp===s.id).length+(fav.includes(canon(s.name))?1e6:0)})).sort((a,b)=>b.n-a.n).slice(0,2).map(x=>x.s.id)}
     p.sp=p.sp.filter(id=>ids.has(id));p.day=wxDay; // the day is the Kezdőlap's shared day (pickDay)
-    if(!Array.isArray(p.parts)||!p.parts.length)p.parts=[partNow()];
+    if(!Array.isArray(p.parts)||!p.parts.length){const ap=angProfile().parts;p.parts=ap.length?ap.slice():[partNow()]}
     return p;
   }
   function setPlan(p){try{localStorage.setItem(PLAN_KEY,JSON.stringify(p))}catch(e){}renderPlan()}
@@ -2482,7 +2522,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   // the fish a lure is marked for, as canonical keys (lure.fish holds the species names; optional, older logs have none)
   const lureFish=l=>Array.isArray(l.fish)?l.fish.map(n=>canon(n)):[];
   function rankLures(sp,date,parts,wx){
-    const key=canon(sp.name),fit=LURE_FIT[key],W=waterTempEst(date),ck=coldOf(W.t),wk=warmOf(W.t),cold=ck>=0.5,warm=wk>=0.5;
+    const AP=angProfile(),key=canon(sp.name),fit=LURE_FIT[key],W=waterTempEst(date),ck=coldOf(W.t),wk=warmOf(W.t),cold=ck>=0.5,warm=wk>=0.5;
     const avgFit=t=>{const v=Object.values(LURE_FIT).map(f=>f[t]||0);return v.reduce((a,b)=>a+b,0)/v.length};
     const low=parts.some(p=>p!=="nappal"),dark=parts.includes("ejjel"),day=parts.includes("nappal");
     const cloudy=wx&&wx.cloud!=null&&wx.cloud>=60,sunny=wx&&wx.cloud!=null&&wx.cloud<40&&day,murky=wx&&((wx.rain||0)>=2||(wx.wind||0)>=25);
@@ -2517,7 +2557,17 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
         const ex=[sea?sea+" ebben az időszakban":"",pt?pt+" "+(parts.length===1?PART_WORD[parts[0]]:"ilyen napszakban"):""].filter(Boolean);
         why.unshift([5,"a naplód szerint ezzel már "+own+" "+sp.name.toLowerCase()+" jött"+(ex.length?" ("+ex.join(", ")+")":"")])}
       else if(gen){sc+=Math.min(2,gen);why.push([2,"ilyen típusú csalival már "+gen+" "+sp.name.toLowerCase()+" jött"])}
-      return{l,sc,base,why:why.sort((a,b)=>b[0]-a[0]).slice(0,2).map(x=>x[1])};
+      // the angler profile and the feedback: personal weight on top (fogasnaplo.profil, fogasnaplo.visszajelzes)
+      const pers=[];
+      if(AP.favLures.includes(l.id)){sc+=1;pers.push([3.5,"a kedvenc csalid"])}
+      const mt=methodOf(l.type);if(AP.methods.length&&mt&&AP.methods.includes(mt[0])){sc+=1;pers.push([2.5,"a kedvelt módszered ("+mt[1].replace(/ \(.*/,"").toLowerCase()+")"])}
+      if(AP.level==="kezdo"&&["korforgo","spintail","gumi"].includes(l.type)){sc+=.5;pers.push([1.5,"könnyen vezethető, kezdőként is biztos választás"])}
+      const fb=fbAdj("lure:"+l.id+":"+key,"lure");
+      if(fb.adj>0){sc+=fb.adj;pers.push([3,"korábban hasznosnak jelölted ehhez a halhoz ("+fb.up+"×)"])}
+      else if(fb.adj<0){sc+=fb.adj;pers.push([4.5,"korábban nem tartottad hasznosnak ("+fb.dn+"×): ritkábban ajánlom"])}
+      why.push(...pers);
+      const all=why.slice().sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
+      return{l,sc,base,why:all.slice(0,2),all,pers:pers.map(x=>x[1])};
     }).sort((a,b)=>b.sc-a.sc);
     // three different kinds of lure where the box allows it
     const top=[];
@@ -2530,7 +2580,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     }
     if(dark&&(key==="fogassüllő"||key==="harcsa")&&!lureBox().some(l=>l.color==="sotet"))
       miss=(miss?miss+" ":"")+"Éjszakára egy sötét (fekete, sötétkék) csali is kellene: sötétben a sziluettje látszik a legjobban, ilyen most nincs a dobozodban.";
-    return{top,miss,cold,warm,dark,water:W};
+    return{top,miss,cold,warm,dark,water:W,wx,own:state.catches.filter(c=>c.sp===sp.id).length,ownLure:mine.length};
   }
   function lureTip(type,key,parts,cold){
     const dark=parts.includes("ejjel");
@@ -2579,7 +2629,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   const PART_HUNT={hajnal:"hajnalban rabol a legjobban",nappal:"nappal is aktív",alkony:"alkonyatkor rabol a legjobban",ejjel:"éjszaka jár zsákmány után"};
   const actOf=(k,t)=>{const r=FISH_TEMP[k];if(!r)return .7;const v=t<=r[0]||t>=r[3]?0:t<r[1]?(t-r[0])/(r[1]-r[0]):t<=r[2]?1:(r[3]-t)/(r[3]-r[2]);return .15+.85*v};
   function rankSpecies(date){
-    const W=curWater(),wt=waterTempEst(date),T=today.data,H=T&&T.h,day=ymd(date),now=new Date(),isToday=day===ymd(now),co={lat:W.lat,lng:W.lng};
+    const AP=angProfile(),W=curWater(),wt=waterTempEst(date),T=today.data,H=T&&T.h,day=ymd(date),now=new Date(),isToday=day===ymd(now),co={lat:W.lat,lng:W.lng};
     // the hours of the day, 4–23: the weather score of each (the same for every fish), the part of the day
     const hours=[];
     for(let h=4;h<=23;h++){const t=new Date(date);t.setHours(h,30,0,0);const x={h,part:partAt(t,co),sc:null,ws:null,cc:null,dp:null,neg:null,past:isToday&&h<now.getHours()};
@@ -2597,7 +2647,9 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
         if(x.dp!=null&&x.dp<=-0.5&&key==="harcsa")v+=.5;
         return v});
       // the best two hours in a row; today only from now on (when the day is over, the whole day)
-      let best=null;const pick=all=>{for(let j=0;j+1<hours.length;j++){if(!all&&hours[j].past)continue;const v=(hv[j]+hv[j+1])/2;if(!best||v>best.v)best={v,j}}};
+      // a liked part of the day (profile) tips the choice of the two hours, but not their value
+      const pb=j=>AP.parts.length&&AP.parts.includes(hours[j].part)?.3:0;
+      let best=null;const pick=all=>{for(let j=0;j+1<hours.length;j++){if(!all&&hours[j].past)continue;const v=(hv[j]+hv[j+1])/2;if(!best||v+pb(j)>best.v+best.b)best={v,j,b:pb(j)}}};
       pick(false);const late=!best;if(late)pick(true);
       const A=hours[best.j],B=hours[best.j+1],why=[];let pts=best.v+4*(act-.6);
       const r=FISH_TEMP[key],wtx="kb. "+deg(wt.t)+"-os vízben";
@@ -2614,18 +2666,45 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       if(!why.some(w=>w[0]>=5)&&A.neg&&A.sc!=null&&A.sc<0)why.push([3,A.neg.replace(/\.$/,"").replace(/^./,c=>c.toLowerCase())]);
       const ownN=sp?state.catches.filter(c=>{if(c.sp!==sp.id)return false;const dm=Math.abs(new Date(c.at).getMonth()-mo);return Math.min(dm,12-dm)<=1}).length:0;
       if(ownN){pts+=Math.min(1.5,.5*ownN);why.push([3,"a naplód szerint ilyenkor már "+ownN+" "+name.toLowerCase()+" jött"])}
-      let lures=[];
-      if(lureBox().length&&!(rule&&rule.kind==="closed"&&rule.note==="tilalmi idő"))try{lures=rankLures(sp||{id:null,name},date,[A.part],planWx(date,[A.part])).top}catch(e){}
+      // personal weight (profile, goals, feedback): only the order, never the level of the day
+      let pers=0;const pw=[];
+      if(AP.favSp.includes(key)){pers+=.5;pw.push([2.5,"a kedvenc halad"])}
+      const gl=goalFor(key);if(gl){pers+=.4;pw.push([2.4,"célod: "+gl.txt])}
+      const fb=fbAdj("sp:"+key,"sp");
+      if(fb.adj>0){pers+=fb.adj;pw.push([2.6,"korábban hasznosnak jelölted ("+fb.up+"×)"])}else if(fb.adj<0){pers+=fb.adj;pw.push([3.5,"korábban nem tartottad hasznosnak ("+fb.dn+"×): hátrébb sorolom"])}
+      if(AP.parts.length&&AP.parts.includes(A.part))pw.push([1.5,"a kedvelt napszakodban ("+PART_WORD[A.part]+")"]);
+      let lures=[],lureRes=null;
+      if(lureBox().length&&!(rule&&rule.kind==="closed"&&rule.note==="tilalmi idő"))try{lureRes=rankLures(sp||{id:null,name},date,[A.part],planWx(date,[A.part]));lures=lureRes.top}catch(e){}
       // the weather of those two hours caps it: a lively fish does not make a stormy hour good
       let lv=Math.max(1,Math.min(5,Math.round(pts+1)));if(A.sc!=null&&B.sc!=null)lv=Math.min(lv,Math.max(1,Math.min(5,Math.round((A.sc+B.sc)/2+1)))+1);
       lv=Math.min(lv,act<.3?2:act<.5?3:5); // a sluggish fish stays modest whatever the weather
       // a closed season stops fishing for it; a ban on keeping it (e.g. Tisza catfish in winter) only means release
       const shut=!!(rule&&rule.kind==="closed"&&rule.note==="tilalmi idő"),keepBan=!!(rule&&rule.kind==="closed"&&!shut);
-      return{key,name,sp,rule,closed:shut,keepBan,pts,lv,from:A.h,to:A.h+2,part:A.part,late,
-        why:why.sort((a,b)=>b[0]-a[0]).slice(0,2).map(x=>x[1]),lures};
+      const allWhy=why.sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
+      return{key,name,sp,rule,closed:shut,keepBan,pts,pers,lv,from:A.h,to:A.h+2,part:A.part,late,
+        why:allWhy.slice(0,2),allWhy,persWhy:pw.sort((a,b)=>b[0]-a[0]).map(x=>x[1]),ownN,own:sp?state.catches.filter(c=>c.sp===sp.id).length:0,lures,lureRes};
     });
-    list.sort((a,b)=>(a.closed-b.closed)||b.pts-a.pts);
-    return{water:W,wt,hasWx,list};
+    list.sort((a,b)=>(a.closed-b.closed)||(b.pts+b.pers)-(a.pts+a.pers));
+    return{water:W,wt,hasWx,wtr,list};
+  }
+  // what a fish's advice was based on, and how sure it is: only data the app really has (no data = said so)
+  function speciesBasis(R,x){
+    const L=["Víz: "+R.water.name+" ("+(R.water.type==="folyo"?"folyó":"állóvíz")+")",
+      "Vízhő: kb. "+deg(R.wt.t)+" – "+(R.wt.wx?"a havi átlagból és az elmúlt napok léghőmérsékletéből becsülve, nem mért érték":"csak a havi átlagból becsülve (nincs friss időjárás), nem mért érték"),
+      R.hasWx?"Időjárás: óránkénti előrejelzés (Open-Meteo): szél, felhő, légnyomás, eső a "+x.from+"–"+x.to+" órára":"Időjárás: nincs betöltve, ezért az órák értékelése csak a napszakon és a vízhőn alapul"];
+    if(R.water.type==="folyo")L.push(R.wtr?"Vízhozam: "+WATER_TXT[R.wtr.k]+", kb. "+Math.round(R.wtr.q)+" m³/s (GloFAS-modell, 3 napos irány)":"Vízhozam: nincs adat erre a napra");
+    L.push("Napszak: "+PART_WORD[x.part]+" ("+x.from+"–"+x.to+" óra)");
+    L.push(x.own?"Saját fogásaid: "+x.own+" "+x.name.toLowerCase()+" a naplóban, ebből "+x.ownN+" ebben az időszakban (±1 hónap)":"Saját fogásaid: erre a halra még nincs, ezért általános tapasztalat alapján");
+    if(x.rule)L.push("Szabály: "+x.rule.text);
+    return{lines:L,conf:adviceConf({hasWx:R.hasWx,wtWx:R.wt.wx,river:R.water.type==="folyo"?!!R.wtr:undefined,own:x.own})};
+  }
+  function speciesWhy(R,x,open){
+    const B=speciesBasis(R,x),y=x.lures&&x.lures[0];
+    const box=whyBox([["Miért ez a hal?",x.allWhy.concat(x.persWhy)],
+      ["Miért ez a csali?",y?[y.l.name+": "+(y.all&&y.all.length?y.all.join("; "):"a típusa és a körülmények alapján a dobozodból ez illik legjobban")]:
+        [lureBox().length?"Erre most nincs ajánlható csalid.":"Még nincs csali a Csalitárban, ezért konkrét csalit nem ajánlok."]],
+      ["Mire alapoztam?",B.lines]],open);
+    box.append(confEl(B.conf));return box;
   }
   /* "A nap legjobbja" (Kezdőlap, under the weather): for the chosen day the best place (my own spots with their own forecast,
      else the chosen water), the best fish there with its two hours, and my top 3 lures for it, with their photos */
@@ -2643,7 +2722,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const facts=el("div","specs");
     if(spot&&spot.td.best)facts.append(el("span","spec",spot.td.best.from+"–"+spot.td.best.to+" óra"));
     if(spot)facts.append(el("span","spec",spot.s.catches.length+" fogásod itt"));
-    if(fish){facts.append(el("span","spec on","Hal: "+fish.name));if(!spot)facts.append(el("span","spec",(fish.late?"ma már elmúlt: ":"")+fish.from+"–"+fish.to+" óra, "+PART_WORD[fish.part]))}
+    if(fish){facts.append(el("span","spec on","Hal: "+fish.name));{const cf=speciesBasis(R,fish).conf;if(cf.lv!=="magas")facts.append(el("span","spec conf-pill conf-"+cf.lv,"bizonyosság: "+cf.lv))}if(!spot)facts.append(el("span","spec",(fish.late?"ma már elmúlt: ":"")+fish.from+"–"+fish.to+" óra, "+PART_WORD[fish.part]))}
     card.append(facts);
     if(!fish){card.append(el("p","hint","Ezen a napon minden rablóhal tilalom alatt van ezen a vízen."));box.append(card);return}
     if(spot)card.append(el("p","hint",fish.name+"ra "+fish.from+"–"+fish.to+" óra között ("+PART_WORD[fish.part]+") a legjobb."));
@@ -2656,6 +2735,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       card.append(g);
       if(!fish.lures.some(y=>lureThumb(y.l)))card.append(el("p","hint","Tipp: a Csalitárban a csali képére koppintva fotót adhatsz hozzá, és itt az is látszik."));
     }else card.append(el("p","hint","Vedd fel a csalijaidat a Csalitárba (Profil), és itt a legjobb hármat képpel mutatom."));
+    card.append(speciesWhy(R,fish,false));
     box.append(card);
   }
   /* one chosen day for the whole Kezdőlap: the weather strip, "A nap legjobbja", "Mire menj?" and "Mivel horgássz?" all follow it */
@@ -2692,13 +2772,16 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       const t=el("div","pi"),h=el("div","best-head");h.append(el("b",null,x.name));
       if(x.closed){h.append(el("span","spec","tilalom"));t.append(h,el("div","plan-tip",x.rule.text+": erre most nem ajánlok."));li.append(t);ol.append(li);return}
       const lv=el("span","best-lv l"+x.lv);lv.append(el("i"),LEVELS[x.lv]);h.append(lv);t.append(h);
-      const sp=el("div","specs");sp.append(el("span","spec",(x.late?"ma már elmúlt: ":"")+x.from+"–"+x.to+" óra"),el("span","spec",PART_WORD[x.part]));t.append(sp);
+      const sp=el("div","specs");sp.append(el("span","spec",(x.late?"ma már elmúlt: ":"")+x.from+"–"+x.to+" óra"),el("span","spec",PART_WORD[x.part]));
+      const cf=speciesBasis(R,x).conf;if(cf.lv!=="magas")sp.append(el("span","spec conf-pill conf-"+cf.lv,"bizonyosság: "+cf.lv));t.append(sp);
       if(x.why.length){const w=x.why.join("; ");t.append(el("div","plan-why",w.charAt(0).toUpperCase()+w.slice(1)+"."))}
       if(x.rule&&x.rule.kind==="soon")t.append(el("div","plan-tip",x.rule.text+"."));
       if(x.keepBan)t.append(el("div","plan-tip",x.rule.text+": megfoghatod, de vissza kell engedni."));
+      if(x.persWhy.length)t.append(el("div","plan-pers",x.persWhy.slice(0,2).join("; ").replace(/^./,c=>c.toUpperCase())+"."));
       if(open<3&&x.lures.length){const lw=el("div","best-lures");lw.append(el("span","flabel","Saját csalid:"));
         x.lures.forEach((y,k)=>lw.append(el("span","spec"+(k===0?" on":""),(k+1)+". "+y.l.name)));t.append(lw)}
-      if(open<3){const b=el("button","linkbtn",x.sp?"Részletek a csaliajánlóban →":"Felveszem a halaim közé, és tervezek →");b.type="button";b.onclick=()=>planFor(x);t.append(b)}
+      if(open<3){const b=el("button","linkbtn",x.sp?"Részletek a csaliajánlóban →":"Felveszem a halaim közé, és tervezek →");b.type="button";b.onclick=()=>planFor(x);t.append(b);
+        t.append(speciesWhy(R,x,open===0&&angProfile().level==="kezdo"),fbButtons("sp:"+x.key,x.name,refreshAdvice))}
       open++;li.append(t);ol.append(li);
     });
     box.append(ol);
@@ -2722,7 +2805,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     box.append(wl);
     if(!lureBox().length){const e=el("div","empty-card");e.append(el("b",null,"Még üres a csalitárad."),el("p","hint","Vedd fel a csalijaidat a Beállításokban (vagy töltsd be egy mentésből), és itt összeállítom halanként a legjobb hármat."));
       const b=el("button","btn-main","Csalitár megnyitása");b.type="button";b.onclick=()=>{go("more");setTimeout(()=>{const x=$("lureBoxSec");if(x)x.scrollIntoView()},50)};e.append(b);box.append(e);return}
-    const sps=state.species.filter(s=>P.sp.includes(s.id));
+    const sps=state.species.filter(s=>P.sp.includes(s.id)),AP=angProfile();
     if(!sps.length){box.append(el("div","hint","Jelölj ki egy vagy több halat."));return}
     const wx=planWx(date,P.parts),partTxt=PARTS.filter(x=>P.parts.includes(x[0])).map(x=>x[1].toLowerCase()).join(" és ");
     sps.forEach(sp=>{
@@ -2735,8 +2818,19 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       const ol=el("ol","plan-list");
       R.top.forEach((x,i)=>{const li=el("li","plan-item");li.append(el("span","rk"+(i===0?" top":""),String(i+1)));if(lureThumb(x.l))li.append(lureImg(x.l,"lthumb plan-img"));const t=el("div","pi");
         t.append(el("b",null,x.l.name));const pills=el("div","specs");pills.append(el("span","spec",typeName(x.l.type)));if(x.l.color)pills.append(el("span","spec",colorName(x.l.color)));if(x.l.size)pills.append(el("span","spec",String(x.l.size).replace(".",",")+" cm"));if(x.l.form&&FORM_TYPES.includes(x.l.type))pills.append(el("span","spec",formName(x.l.form).replace(/ \(.*/,"")));t.append(pills);
-        if(x.why.length){const w=x.why.join("; ");t.append(el("div","plan-why",w.charAt(0).toUpperCase()+w.slice(1)+"."))}t.append(el("div","plan-tip",lureTip(x.l.type,canon(sp.name),P.parts,R.cold)));li.append(t);ol.append(li)});
+        if(x.why.length){const w=x.why.join("; ");t.append(el("div","plan-why",w.charAt(0).toUpperCase()+w.slice(1)+"."))}t.append(el("div","plan-tip",lureTip(x.l.type,canon(sp.name),P.parts,R.cold)));
+        if(x.all.length>x.why.length||x.pers.length)t.append(whyBox([["Miért ez a csali?",x.all]],i===0&&AP.level==="kezdo"));
+        t.append(fbButtons("lure:"+x.l.id+":"+canon(sp.name),x.l.name+" ("+sp.name+")",refreshAdvice));li.append(t);ol.append(li)});
       res.append(ol);
+      { const bl=["Vízhő: kb. "+deg(R.water.t)+" – "+(R.water.wx?"a havi átlagból és az elmúlt napok léghőmérsékletéből becsülve":"csak a havi átlagból becsülve")+", nem mért érték",
+          wx&&wx.cloud!=null?"A nap előrejelzése: "+Math.round(wx.cloud)+"% felhő a választott napszakban"+(wx.wind!=null?", szél max. "+Math.round(wx.wind)+" km/h":"")+(wx.rain>=0.1?", "+mm(wx.rain)+" mm eső":"")+" (Open-Meteo)":
+            "A nap előrejelzése nincs betöltve: a fény, a szél és az eső szerinti színválasztás kimarad",
+          "Napszak: "+partTxt,
+          R.own?"Saját fogásaid: "+R.own+" "+sp.name.toLowerCase()+", ebből "+R.ownLure+" csalival rögzítve":"Saját fogásaid: erre a halra még nincs, a sorrend a csalitípus és a körülmények általános illeszkedéséből jön"];
+        const fbn=lureBox().reduce((a,l)=>{const f=fbAdj("lure:"+l.id+":"+canon(sp.name),"lure");return a+f.up+f.dn},0);
+        if(fbn)bl.push("Visszajelzéseid erre a halra: "+fbn+" jelölés beszámítva");
+        const d=whyBox([["Mire alapoztam?",bl]],false);d.querySelector("summary").textContent="Mire alapoztam? ("+sp.name+")";
+        d.append(confEl(adviceConf({hasWx:!!(wx&&wx.cloud!=null),wtWx:R.water.wx,own:R.own})));res.append(d) }
       if(R.miss){const m=el("div","plan-miss");m.append(el("b",null,"Ami hiányzik: "),R.miss);res.append(m)}
       box.append(res);
     });
@@ -3552,7 +3646,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     D.time.forEach((t,k)=>{
       const date=parseLocal(t),at=new Date(date);at.setHours(p.h,0,0,0);
       if(at.getTime()<=now||at.getTime()-now>3.2*864e5)return;
-      const lv=dayLevel(H,date);if(lv<4)return;
+      if(!profDayOk(date))return;const lv=dayLevel(H,date);if(lv<4)return;
       const set=D.sunset&&D.sunset[k]?parseLocal(D.sunset[k]):null,eh=set?set.getHours():18;
       const i=H.time.indexOf(ymd(date)+"T"+pad(eh)+":00");
       const why=i>=3?scoreToday(H,i,date).reasons.filter(r=>r[0]!=="neg").slice(0,2).map(r=>r[1].replace(/ \(.*?\)/g,"").replace(/\.$/,"")):[];
@@ -3703,6 +3797,9 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       WELCOME_SPECIES.forEach(n=>{const on=welcome.pick.has(n),b=el("button","pill"+(on?" on":""),n);b.type="button";b.setAttribute("aria-pressed",on?"true":"false");
         b.onclick=()=>{if(on)welcome.pick.delete(n);else welcome.pick.add(n);renderWelcome()};c.append(b)});
       g.append(c,el("p","hint","Később bármikor bővítheted: Beállítások → Halfajaim."));box.append(g);
+      const lvg=el("div","fgroup"),lvc=el("div","chips quick-pills"),curLv=angProfile().level;lvg.append(el("div","flabel","Mennyi tapasztalatod van?"));lvc.setAttribute("role","group");lvc.setAttribute("aria-label","Tapasztalat");
+      profLevels().forEach(([k,t])=>{const b=el("button","pill"+(curLv===k?" on":""),t);b.type="button";b.dataset.level=k;b.setAttribute("aria-pressed",curLv===k?"true":"false");b.onclick=()=>{setAngProfile({level:k});renderWelcome()};lvc.append(b)});
+      lvg.append(lvc,el("p","hint","Ehhez igazítom a magyarázatok részletességét. Később: Profil → Horgászprofilom."));box.append(lvg);
       const go2=btn("btn-main",welcome.pick.size?"Tovább":"Kihagyom",()=>{
         WELCOME_SPECIES.filter(n=>welcome.pick.has(n)).forEach(n=>{if(!data.species.some(s=>norm(s.name)===norm(n)))store.addSpecies(n)});welcomeNext()});
       const old=el("button","linkbtn w-restore","Volt már naplód? Visszaállítás");old.type="button";
@@ -3947,6 +4044,139 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       b.onclick=()=>{setFavWaters(on?fav.filter(x=>x!==w.id):fav.concat(w.id));renderWaterPref()};c.append(b)});
     box.append(c,el("p","hint","A kedvenceid között a „Mire menj?” tetején egy koppintással válthatsz."));
   }
+
+  /* ---------- angler profile: what the advisor should know about me (fogasnaplo.profil) ----------
+     Only adds personal weight on top of the advisor's own scoring (rankSpecies / rankLures): it never changes
+     the day's level (that is about the conditions), only the order and the reasons. Function declarations: the advisor runs earlier. */
+  function profMethods(){return[["felszini","Felszíni csalik (popper, stickbait)",["popper","stick"]],["wobbler","Wobblerezés",["minnow","crank","lipless"]],
+    ["jig","Gumizás, jigelés",["gumi","twister"]],["fem","Fémcsalik (spintail, VIB, támolygó)",["spintail","vib","tamolygo"]],["villanto","Körforgó",["korforgo"]]]}
+  function profLevels(){return[["kezdo","Kezdő","részletesebb magyarázat, könnyen vezethető csalik előnyben"],["halado","Haladó","szokásos részletesség, a magyarázat egy koppintásra"],["profi","Tapasztalt","tömörebb ajánlás, a részletek csak kérésre"]]}
+  function goalKinds(){return[["db","fogás idén","db",true],["meret","legalább ekkora hal","cm",true],["fajok","különböző faj idén","faj",false],
+    ["elenged","visszaengedett hal idén","db",false],["napok","horgásznap idén","nap",false]]}
+  function angProfile(){
+    let p=null;try{p=JSON.parse(localStorage.getItem("fogasnaplo.profil")||"null")}catch(e){}
+    if(!p||typeof p!=="object"||Array.isArray(p))p={};
+    const arr=(v,ok)=>Array.isArray(v)?v.filter((x,i,a)=>ok(x)&&a.indexOf(x)===i):[];
+    const M=profMethods().map(m=>m[0]),PT=["hajnal","nappal","alkony","ejjel"];
+    const goals=Array.isArray(p.goals)?p.goals.filter(g=>g&&goalKinds().some(k=>k[0]===g.kind)&&+g.n>0&&+g.n<100000).slice(0,5)
+      .map(g=>({id:String(g.id||g.kind+g.n),kind:g.kind,sp:typeof g.sp==="string"?g.sp:null,n:+g.n})):[];
+    return{level:["kezdo","halado","profi"].includes(p.level)?p.level:"halado",methods:arr(p.methods,x=>M.includes(x)),parts:arr(p.parts,x=>PT.includes(x)),
+      days:arr(p.days,x=>x==="hetkoznap"||x==="hetvege"),favSp:arr(p.favSp,x=>typeof x==="string"&&x.length<41),favLures:arr(p.favLures,x=>typeof x==="string"),goals};
+  }
+  function setAngProfile(patch){const p=Object.assign(angProfile(),patch);try{localStorage.setItem("fogasnaplo.profil",JSON.stringify(p))}catch(e){}}
+  function methodOf(type){return profMethods().find(m=>m[2].includes(type))||null}
+  // a day the person can go (profile: weekdays / weekend); no choice = any day
+  function profDayOk(date){const d=angProfile().days;if(!d.length||d.length===2)return true;const we=date.getDay()===0||date.getDay()===6;return d.includes(we?"hetvege":"hetkoznap")}
+  // a goal's progress, counted from the log only (this year)
+  function goalProgress(g){
+    const y=new Date().getFullYear(),cs=state.catches.filter(c=>new Date(c.at).getFullYear()===y&&state.species.some(s=>s.id===c.sp)),
+      spOk=c=>!g.sp||canon(spName(c.sp))===g.sp,nm=g.sp?(FISH_NAME[g.sp]||(state.species.find(s=>canon(s.name)===g.sp)||{}).name||g.sp):null;
+    let have=0,txt="";
+    if(g.kind==="db"){have=cs.filter(spOk).length;txt="idén "+g.n+" "+(nm?nm.toLowerCase():"fogás")}
+    else if(g.kind==="meret"){have=Math.max(0,...cs.filter(spOk).map(c=>+c.l||0));txt=(nm||"hal")+" legalább "+g.n+" cm"}
+    else if(g.kind==="fajok"){have=new Set(cs.map(c=>c.sp)).size;txt="idén "+g.n+" különböző faj"}
+    else if(g.kind==="elenged"){have=cs.filter(c=>c.kept===false).length;txt="idén "+g.n+" visszaengedett hal"}
+    else{have=new Set(cs.map(c=>ymd(new Date(c.at)))).size;txt="idén "+g.n+" horgásznap"}
+    return{have,n:g.n,done:have>=g.n,txt,unit:(goalKinds().find(k=>k[0]===g.kind)||[])[2]||""};
+  }
+  // an unfinished goal about this fish (or about any fish: then it does not single out a species)
+  function goalFor(key){const g=angProfile().goals.find(g=>g.sp===key&&!goalProgress(g).done);if(!g)return null;const p=goalProgress(g);return{txt:p.txt+" ("+(g.kind==="meret"?(p.have?"eddig "+p.have+" cm":"még nincs"):p.have+"/"+p.n)+")"}}
+
+  /* feedback on a recommendation: "useful" / "not useful", one vote per item and day (tapping again takes it back).
+     fogasnaplo.visszajelzes = {v:1, e:[{k, v:1|-1, d}]}; k = "sp:<fish>" or "lure:<lure id>:<fish>". Counted for 180 days. */
+  function fbList(){try{const j=JSON.parse(localStorage.getItem("fogasnaplo.visszajelzes")||"null");
+    return j&&Array.isArray(j.e)?j.e.filter(x=>x&&typeof x.k==="string"&&(x.v===1||x.v===-1)&&/^\d{4}-\d\d-\d\d$/.test(x.d)):[]}catch(e){return[]}}
+  function fbSave(e){try{if(e.length)localStorage.setItem("fogasnaplo.visszajelzes",JSON.stringify({v:1,e:e.slice(-300)}));else localStorage.removeItem("fogasnaplo.visszajelzes")}catch(x){}}
+  function fbToday(k){const d=ymd(new Date()),x=fbList().find(x=>x.k===k&&x.d===d);return x?x.v:0}
+  function fbVote(k,v){const d=ymd(new Date()),e=fbList(),i=e.findIndex(x=>x.k===k&&x.d===d);
+    if(i>=0&&e[i].v===v){e.splice(i,1);fbSave(e);return 0}if(i>=0)e[i].v=v;else e.push({k,v,d});fbSave(e);return v}
+  function fbAdj(k,kind){
+    const lim=ymd(new Date(Date.now()-180*864e5)),e=fbList().filter(x=>x.k===k&&x.d>=lim),up=e.filter(x=>x.v>0).length,dn=e.length-up;
+    const adj=kind==="sp"?Math.min(.8,.4*up)-Math.min(1.8,.6*dn):Math.min(1.5,.75*up)-Math.min(3,dn);
+    return{up,dn,adj:Math.round(adj*100)/100};
+  }
+  // the two buttons under a recommendation; after a vote the advisor recomputes at once
+  function fbButtons(k,what,redraw){
+    const w=el("div","fb");w.append(el("span","fb-q","Hasznos volt?"));const cur=fbToday(k);
+    [[1,"thumbsup","Hasznos","Igen"],[-1,"thumbsdown","Nem hasznos","Nem"]].forEach(([v,ic,lab,short])=>{
+      const b=el("button","fb-b"+(cur===v?" on":"")+(v<0?" neg":""));b.type="button";b.setAttribute("aria-pressed",cur===v?"true":"false");b.setAttribute("aria-label",lab+": "+what);
+      b.append(mkIc(ic),el("span",null,short));
+      b.onclick=()=>{const r=fbVote(k,v);buzz("tap");
+        if(r===1)toast("Köszönöm! Ezt előrébb veszem.");
+        else if(r===-1)toast("Rendben, ritkábban ajánlom.",{label:"Preferenciák",fn:()=>goSettings("angProfSec")});
+        else toast("Visszavontad a jelölést.");
+        redraw()};
+      w.append(b)});
+    return w;
+  }
+  // how sure the advice is, from what data it had: weather, water temperature, river, own catches
+  function adviceConf(o){
+    let s=0;const miss=[];
+    if(o.hasWx)s+=2;else miss.push("nincs betöltött időjárás-előrejelzés");
+    if(o.wtWx)s+=1;else miss.push("a vízhő csak a havi átlagból becsült");
+    if(o.river!==undefined){if(o.river)s+=.5;else miss.push("nincs vízhozam-adat")}
+    if(o.own>=5)s+=1.5;else if(o.own>=1){s+=.5;miss.push("kevés saját fogásod van erre ("+o.own+")")}else miss.push("erre még nincs saját fogásod: általános tapasztalat alapján");
+    const lv=s>=4?"magas":s>=2?"közepes":"alacsony";return{lv,miss};
+  }
+  function confEl(c){const p=el("p","conf conf-"+c.lv);p.append(el("b",null,"Bizonyosság: "+c.lv),c.miss.length?" – "+c.miss.join("; ")+".":" – előrejelzés, vízhő és elég saját fogás is van.");return p}
+  // a "Why?" fold-out: groups of short lines
+  function whyBox(groups,open){
+    const d=document.createElement("details");d.className="why-more";if(open)d.open=true;d.append(el("summary",null,"Miért ezt ajánlom?"));
+    groups.filter(g=>g&&g[1]&&g[1].length).forEach(([title,lines])=>{d.append(el("div","flabel",title));const ul=el("ul","why-list");lines.forEach(t=>ul.append(el("li",null,t.charAt(0).toUpperCase()+t.slice(1))));d.append(ul)});
+    return d;
+  }
+  function renderAngProfile(){
+    const box=$("angProfBox");if(!box)return;box.replaceChildren();const P=angProfile();
+    const pills=(label,items,isOn,toggle,aria)=>{box.append(el("div","flabel",label));const c=el("div","chips quick-pills");c.setAttribute("role","group");c.setAttribute("aria-label",aria||label);
+      items.forEach(([k,t])=>{const on=isOn(k),b=el("button","pill"+(on?" on":""),t);b.type="button";b.setAttribute("aria-pressed",on?"true":"false");b.onclick=()=>{toggle(k,on);renderAngProfile();refreshAdvice()};c.append(b)});box.append(c)};
+    const tog=(list,k,on)=>on?list.filter(x=>x!==k):list.concat(k);
+    pills("Tapasztalat",profLevels().map(l=>[l[0],l[1]]),k=>P.level===k,k=>setAngProfile({level:k}));
+    box.append(el("p","hint",profLevels().find(l=>l[0]===P.level)[2].replace(/^./,c=>c.toUpperCase())+"."));
+    if(state.species.length)pills("Kedvenc halfajaim",state.species.map(s=>[canon(s.name),s.name]),k=>P.favSp.includes(k),(k,on)=>setAngProfile({favSp:tog(P.favSp,k,on)}));
+    else box.append(el("p","hint","Kedvenc halfajt a felvett halfajaid közül jelölhetsz (lent: Halfajaim)."));
+    const fw=favWaters();const wl=el("p","hint");wl.append(el("b",null,"Kedvenc vizeim: "),fw.length?fw.map(id=>WATERS.find(w=>w.id===id).name).join(", "):"még nincs kiválasztva","  ");
+    const wb=el("button","linkbtn","Vizeim →");wb.type="button";wb.onclick=()=>goSettings("waterPrefSec");wl.append(wb);box.append(wl);
+    pills("Kedvenc módszereim",profMethods().map(m=>[m[0],m[1]]),k=>P.methods.includes(k),(k,on)=>setAngProfile({methods:tog(P.methods,k,on)}));
+    const L=lureBox();
+    if(L.length)pills("Kedvenc csalijaim",L.map(l=>[l.id,l.name]),k=>P.favLures.includes(k),(k,on)=>setAngProfile({favLures:tog(P.favLures,k,on)}));
+    else{const p=el("p","hint");p.append("Kedvenc csalit a Csalitárad csalijai közül jelölhetsz. ");const b=el("button","linkbtn","Csalitár →");b.type="button";b.onclick=()=>goSettings("lureBoxSec");p.append(b);box.append(p)}
+    pills("Mikor horgászol szívesen?",PARTS,k=>P.parts.includes(k),(k,on)=>setAngProfile({parts:tog(P.parts,k,on)}),"Kedvelt napszakok");
+    box.append(el("div","flabel","Melyik napokon?"));const dc=el("div","chips quick-pills");dc.setAttribute("role","group");dc.setAttribute("aria-label","Kedvelt napok");
+    [["hetkoznap","Hétköznap"],["hetvege","Hétvégén"]].forEach(([k,t])=>{const on=P.days.includes(k),b=el("button","pill"+(on?" on":""),t);b.type="button";b.setAttribute("aria-pressed",on?"true":"false");
+      b.onclick=()=>{setAngProfile({days:tog(P.days,k,on)});renderAngProfile();pushReminders()};dc.append(b)});box.append(dc);
+    box.append(el("p","hint","A kedvelt napszakban keresi a legjobb órákat, és a „Jó horgászidő” értesítés csak a kijelölt napokra szól."));
+    // goals
+    box.append(el("div","flabel","Céljaim"));
+    const gl=el("div","goals");
+    P.goals.forEach(g=>{const pr=goalProgress(g),r=el("div","goal"+(pr.done?" done":""));const t=el("div","goal-t");
+      t.append(el("b",null,pr.txt.replace(/^./,c=>c.toUpperCase())),el("span",null,pr.done?"Teljesítve!":g.kind==="meret"?(pr.have?"Eddigi legnagyobb: "+pr.have+" cm":"Még nincs mért fogás"):pr.have+" / "+pr.n+" "+pr.unit));
+      const bar=el("div","goal-bar");const f=el("i");f.style.width=Math.min(100,Math.round(pr.have/pr.n*100))+"%";bar.append(f);bar.setAttribute("role","progressbar");
+      bar.setAttribute("aria-valuemin","0");bar.setAttribute("aria-valuemax",String(pr.n));bar.setAttribute("aria-valuenow",String(Math.min(pr.have,pr.n)));bar.setAttribute("aria-label",pr.txt);
+      const d=el("button","del","Törlés");d.type="button";d.setAttribute("aria-label","Cél törlése: "+pr.txt);d.onclick=()=>{setAngProfile({goals:P.goals.filter(x=>x.id!==g.id)});renderAngProfile()};
+      r.append(t,d,bar);gl.append(r)});
+    if(!P.goals.length)gl.append(el("p","hint","Még nincs célod. Pl. „idén 10 süllő” vagy „csuka legalább 80 cm”: a haladást a naplódból számolom, és az ajánló ezt a halat kicsit előrébb veszi."));
+    box.append(gl);
+    if(P.goals.length<5){
+      const f=el("form","goalform");f.autocomplete="off";
+      const ks=el("select");ks.setAttribute("aria-label","Cél típusa");goalKinds().forEach(([k,t])=>{const o=el("option",null,t);o.value=k;ks.append(o)});
+      const ss=el("select");ss.setAttribute("aria-label","Halfaj");const o0=el("option",null,"bármelyik hal");o0.value="";ss.append(o0);
+      state.species.forEach(s=>{const o=el("option",null,s.name);o.value=canon(s.name);ss.append(o)});
+      const n=el("input");n.type="number";n.inputMode="numeric";n.min="1";n.max="9999";n.placeholder="szám";n.setAttribute("aria-label","Célszám");
+      const upd=()=>{const k=goalKinds().find(x=>x[0]===ks.value);ss.hidden=!k[3];n.placeholder=k[2]};ks.onchange=upd;upd();
+      const ok=el("button","btn-main","Cél hozzáadása");ok.type="submit";f.append(ks,ss,n,ok);
+      f.onsubmit=e=>{e.preventDefault();const v=Math.round(+String(n.value).replace(",","."));if(!(v>0&&v<10000)){toast("Adj meg egy számot.");return}
+        const k=goalKinds().find(x=>x[0]===ks.value),sp=k[3]&&ss.value||null;if(ks.value==="meret"&&!sp){toast("A méret-célhoz válassz halfajt.");return}
+        setAngProfile({goals:P.goals.concat({id:"g"+Date.now().toString(36),kind:ks.value,sp,n:v})});buzz("confirm");renderAngProfile();refreshAdvice()};
+      box.append(f);
+    }
+    // feedback summary
+    const e=fbList(),up=e.filter(x=>x.v>0).length,fr=el("div","autobk");
+    fr.append(el("span",null,e.length?"Visszajelzéseid: "+up+" hasznos, "+(e.length-up)+" nem hasznos jelölés. Ezek alapján finomítom az ajánlást (az utolsó fél évből).":
+      "Az ajánlások alatt jelölheted, mi volt hasznos: ebből tanul az ajánló, csak ezen a telefonon."));
+    if(e.length){const b=el("button","no","Törlés");b.type="button";b.onclick=()=>{fbSave([]);toast("Visszajelzések törölve.");renderAngProfile();refreshAdvice()};fr.append(b)}
+    box.append(fr);
+  }
+  function refreshAdvice(){if(state.tab==="home"){renderDayTop();renderMire();renderPlan()}pushReminders()}
 
   /* privacy: what stays on the phone, what may leave it, and the switches for it */
   const AUTOGPS_KEY="fogasnaplo.autogps";

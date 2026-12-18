@@ -195,6 +195,16 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 - [ ] Adatvédelem → „Hely rögzítése gyors fogásnál” ki → a + gombos fogásnál nem kér helyet, a fogás hely nélkül mentődik.
 - [ ] Első indítás (app adatainak törlése után): halak → vizek (★ az első) → megjelenés → Google → értesítés → bemutató; „Bemutató átugrása” bármelyik lépésnél bezár.
 
+## 10h. Horgászasszisztens (profil, magyarázat, visszajelzés)
+
+- [ ] Profil → Horgászprofilom: tapasztalat, kedvenc hal, módszer, csali, napszak, napok beállítása → az app újraindítása után is megvan.
+- [ ] Kezdőlap „Mire menj?”: a top 3 halnál „Miért ezt ajánlom?” → hal, csali, „Mire alapoztam?” (víz, becsült vízhő, időjárás, vízhozam, saját fogások) és bizonyosság.
+- [ ] Repülő üzemmódban (nincs időjárás): a magyarázat azt írja, hogy nincs betöltve, és a kártyán „bizonyosság: alacsony” pirula látszik.
+- [ ] „Nem” egy halnál → hátrébb kerül, az indoka is látszik; a toast „Preferenciák” gombja a profilhoz visz; újra „Nem” → visszavonva.
+- [ ] Csaliajánlóban egy csalira „Igen” → a csali előrébb kerül annál a halnál (más halnál nem).
+- [ ] Cél: „Süllő legalább 70 cm” és „idén 10 fogás” → a haladás a naplódból jön; a süllőnél az ajánló megemlíti a célt.
+- [ ] Csak „Hétvégén” kijelölve: a „Jó horgászidő” értesítés hétköznapra nem jön.
+
 ## 11. Közösség (ha a Supabase be van állítva)
 - [ ] Profil → Közösségi fiók → **Vized, vízszakaszod** → mentés után a Kezdőlap „Mire menj?” is arra áll; a profilodon látszik.
 

@@ -1093,6 +1093,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
       'üdvözlő: új naplónál megjelenik, 6 rövid lépés (halak, vizek, megjelenés, mentés, értesítés, bemutató)');
     ok((await q.locator('#welcome .w-actions .btn-main').innerText()) === 'Kihagyom', 'üdvözlő: hal nélkül „Kihagyom”');
     await q.locator('#welcome .pill', { hasText: /^Balin$/ }).click(); await q.locator('#welcome .pill', { hasText: /^Süllő$/ }).click();
+    await q.locator('#welcome .pill[data-level="kezdo"]').click();
+    ok(await q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.profil')).level) === 'kezdo' && (await q.locator('#welcome .pill[data-level="kezdo"]').getAttribute('aria-pressed')) === 'true', 'üdvözlő: a tapasztalat is megadható');
     ok(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'üdvözlő: 360 px-en nincs vízszintes túlcsordulás');
     await q.locator('#welcome .w-actions .btn-main').click(); await q.waitForTimeout(100);
     let d = await q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.v1')));
@@ -1271,6 +1273,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
       const st = ev.find(e => e.title.includes('hetes sorozatod'));
       ok(sun <= new Date() ? !st : (st && new Date(st.at).getDay() === 0 && new Date(st.at).getHours() === 17 && st.title.includes('1 hetes')), 'okos értesítés: sorozat-mentő vasárnap 17-kor, ha a héten még nem horgásztál');
       ok((await q.locator('#smartBox').innerText()).includes('Következő:'), 'okos értesítés: a Beállítások mutatja a következőt');
+      // the angler profile's days: only the days the person can go
+      const goodOf = async () => JSON.parse(await q.evaluate(() => window.__rm[window.__rm.length - 1])).filter(e => e.title.includes('horgászidő'));
+      const all = await goodOf(), we = d => [0, 6].includes(new Date(d.at).getDay());
+      await q.locator('#angProfBox .pill', { hasText: 'Hétvégén' }).click(); await q.waitForTimeout(100);
+      const wk = await goodOf();
+      await q.locator('#angProfBox .pill', { hasText: 'Hétvégén' }).click(); await q.locator('#angProfBox .pill', { hasText: 'Hétköznap' }).click(); await q.waitForTimeout(100);
+      const wd = await goodOf();
+      ok(wk.every(we) && wd.every(e => !we(e)) && wk.length + wd.length === all.length, 'okos értesítés: csak a profilban kijelölt napokra (' + wk.length + ' hétvégi, ' + wd.length + ' hétköznapi)');
       await ctx.close();
     }
     // Kezdőlap momentum card: streak, level ring, next quest, tip of the day; a tap opens the challenges
@@ -1631,6 +1641,125 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
     ok(await q.evaluate(() => localStorage.getItem('fogasnaplo.autogps')) === '0' && (await q.locator('#privacyBox').innerText()).includes('Kikapcsolva'), 'adatvédelem: a hely rögzítése kikapcsolható');
     await q.evaluate(() => window.__fnGo('home')); await q.locator('#list .row .plus').first().click(); await q.waitForTimeout(150);
     ok(await q.evaluate(() => window.__loc) === 1 && await q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.v1')).catches.length) === 3, 'adatvédelem: kikapcsolva a gyors fogás hely nélkül mentődik');
+    await ctx.close();
+  }
+  // the angler profile and the explained, feedback-tuned advice (on top of the unchanged scoring)
+  {
+    const Y = new Date().getFullYear(), when = new Date(Y, 11, 10, 9);
+    const lures = [{ id: 'k1', name: 'Gobster géb', type: 'gumi', color: 'natur', size: 10, form: 'geb' }, { id: 'k2', name: 'Salmo Thrill', type: 'minnow', color: 'ezust', size: 7 },
+      { id: 'k3', name: 'Spintail 14g', type: 'spintail', color: 'ezust' }, { id: 'k4', name: 'Kis twister', type: 'twister', color: 'fluo', size: 5 }];
+    const log = { species: [{ id: 's1', name: 'Süllő' }, { id: 's2', name: 'Balin' }, { id: 's3', name: 'Csuka' }], lures,
+      catches: [{ id: 'c1', sp: 's1', at: new Date(Y, 10, 20, 16).toISOString(), l: 55, lure: 'Gobster géb' }, { id: 'c2', sp: 's1', at: new Date(Y, 11, 2, 16).toISOString(), l: 61, lure: 'Gobster géb', kept: false }] };
+    const wxOf = () => { const hours = [], days = [];
+      for (let k = -5; k < 8; k++) { const d = new Date(when); d.setDate(d.getDate() + k); const ds = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        days.push(ds); for (let h = 0; h < 24; h++) hours.push(ds + 'T' + String(h).padStart(2, '0') + ':00'); }
+      const H = { time: hours, temperature_2m: hours.map(() => 4), pressure_msl: hours.map(() => 1018), wind_speed_10m: hours.map(() => 9), wind_direction_10m: hours.map(() => 0),
+        wind_gusts_10m: hours.map(() => 18), cloud_cover: hours.map(() => 70), weather_code: hours.map(() => 3), precipitation: hours.map(() => 0), precipitation_probability: hours.map(() => 0) };
+      const D = { time: days, weather_code: days.map(() => 3), temperature_2m_max: days.map(() => 7), temperature_2m_min: days.map(() => 1), precipitation_sum: days.map(() => 0),
+        precipitation_probability_max: days.map(() => 0), wind_speed_10m_max: days.map(() => 12), wind_gusts_10m_max: days.map(() => 20), wind_direction_10m_dominant: days.map(() => 0),
+        sunrise: days.map(d => d + 'T07:20'), sunset: days.map(d => d + 'T16:00') };
+      return { fetched: when.getTime(), lat: 46.253, lng: 20.148, h: H, d: D }; };
+    const open = async (wx, extra) => {
+      const ctx = await b.newContext({ viewport: { width: 360, height: 800 } }); const q = await ctx.newPage(); q.on('pageerror', e => errs.push(e.message));
+      await q.clock.setFixedTime(when);
+      await q.addInitScript(([log, wx, extra]) => { if (sessionStorage.getItem('s')) return; sessionStorage.setItem('s', 1);
+        localStorage.setItem('fogasnaplo.v1', JSON.stringify(log)); if (wx) localStorage.setItem('fogasnaplo.today', JSON.stringify(wx));
+        Object.entries(extra || {}).forEach(([k, v]) => localStorage.setItem(k, v)); }, [log, wx, extra]);
+      await q.route('https://**/*', r => r.abort()); await q.goto(PAGE); await q.waitForTimeout(300); return [ctx, q];
+    };
+    const names = q => q.locator('#mire .best-head b').allInnerTexts();
+    const levels = q => q.$$eval('#mire .best-item', a => Object.fromEntries(a.map(li => [li.querySelector('.best-head b').textContent, (li.querySelector('.best-lv') || {}).textContent || 'tilalom']).sort((x, y) => x[0] < y[0] ? -1 : 1)));
+    // without data: says so, invents nothing
+    let [ctx, q] = await open(null);
+    const top = q.locator('#mire .best-item').first();
+    ok(await top.locator('details.why-more').count() === 1 && await top.locator('.fb .fb-b').count() === 2, 'magyarázat: a top ajánlásnál „Miért?” és hasznos/nem hasznos gomb');
+    await top.locator('details.why-more summary').click();
+    let why = await top.locator('details.why-more').innerText();
+    ok(/MIÉRT EZ A HAL\?/i.test(why) && /MIÉRT EZ A CSALI\?/i.test(why) && /MIRE ALAPOZTAM\?/i.test(why), 'magyarázat: hal, csali és körülmények külön');
+    ok(why.includes('Időjárás: nincs betöltve') && why.includes('nem mért érték') && why.includes('Bizonyosság: alacsony') && !/% felhő|km\/h/.test(why),
+      'magyarázat: időjárás nélkül jelzi a bizonytalanságot, és nem talál ki időjárási adatot');
+    ok((await top.innerText()).includes('bizonyosság: alacsony'), 'magyarázat: a bizonytalanság a kártyán is látszik');
+    const planTxt = await q.locator('#plan').evaluate(e => e.textContent);
+    ok(planTxt.includes('A nap előrejelzése nincs betöltve') && !/\d+% felhő/.test(planTxt), 'csaliajánló: előrejelzés nélkül nem ír felhőt, szelet');
+    ok(/Saját fogásaid: 2 süllő a naplóban/.test(why) || !(await names(q))[0].startsWith('Süllő'), 'magyarázat: a saját fogások száma a naplóból');
+    await ctx.close();
+    // with a forecast: the hourly data is named and the advice is surer
+    [ctx, q] = await open(wxOf());
+    const base = await names(q), baseLv = await levels(q);
+    await q.locator('#mire .best-item').first().locator('details.why-more summary').click();
+    why = await q.locator('#mire .best-item').first().locator('details.why-more').innerText();
+    ok(why.includes('Időjárás: óránkénti előrejelzés') && !why.includes('nincs betöltve, ezért'), 'magyarázat: előrejelzéssel az időjárási alapot nevezi meg');
+    // the angler profile: favourite fish moves up, the level of the day stays
+    await q.evaluate(() => window.__fnGo('more')); await q.waitForTimeout(150);
+    ok(await q.locator('#angProfSec').isVisible() && await q.locator('#angProfBox .pill', { hasText: 'Haladó' }).getAttribute('aria-pressed') === 'true', 'horgászprofil: a Profilban, alapból Haladó');
+    const last = base[base.length - 1] === 'Harcsa' ? base[base.length - 2] : base[base.length - 1];
+    const lastSp = { 'Süllő': 'Süllő', 'Balin': 'Balin', 'Csuka': 'Csuka' }[last];
+    if (lastSp) await q.locator('#angProfBox .pill', { hasText: new RegExp('^' + lastSp + '$') }).click();
+    else { await q.locator('#angProfBox .pill', { hasText: /^Balin$/ }).click(); }
+    let P = await q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.profil')));
+    await q.evaluate(() => window.__fnGo('home')); await q.waitForTimeout(200);
+    const fav = P.favSp[0], favName = { 'fogassüllő': 'Süllő', balin: 'Balin', csuka: 'Csuka' }[fav];
+    const after = await names(q), afterLv = await levels(q);
+    ok(after.indexOf(favName) <= base.indexOf(favName) && JSON.stringify(afterLv) === JSON.stringify(baseLv), 'ajánló: a kedvenc hal előrébb kerül, a nap értékelése nem változik (' + favName + ' ' + base.indexOf(favName) + '→' + after.indexOf(favName) + ')');
+    ok((await q.locator('#mire .best-item', { has: q.locator('b', { hasText: new RegExp('^' + favName + '$') }) }).innerText()).includes('A kedvenc halad'), 'ajánló: a kedvenc hal indoka látszik');
+    await q.evaluate(() => window.__fnGo('more')); await q.waitForTimeout(150);
+    await q.locator('#angProfBox .pill', { hasText: 'Gumizás, jigelés' }).click();
+    await q.locator('#angProfBox .pill', { hasText: /^Spintail 14g$/ }).click();
+    await q.locator('#angProfBox .pill', { hasText: /^Alkony$/ }).click();
+    P = await q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.profil')));
+    ok(P.favSp.length === 1 && P.methods.join() === 'jig' && P.favLures.join() === 'k3' && P.parts.join() === 'alkony', 'horgászprofil: kedvenc hal, módszer, csali, napszak mentve');
+    await q.evaluate(() => window.__fnGo('home')); await q.waitForTimeout(200);
+    ok((await q.locator('#mire').evaluate(e => e.textContent)).includes('a kedvelt napszakodban (alkonyatkor)'), 'ajánló: a kedvelt napszakot indokként is jelzi');
+    const plan = await q.locator('#plan').innerText();
+    ok(plan.includes('a kedvenc csalid') || plan.includes('A kedvenc csalid'), 'csaliajánló: a kedvenc csali indoka');
+    ok(/a kedvelt módszered \(gumizás, jigelés\)/i.test(plan), 'csaliajánló: a kedvelt módszer indoka');
+    // feedback on a fish: stored, explained, can be taken back; the toast leads to the preferences
+    const first = q.locator('#mire .best-item').first(), firstName = await first.locator('.best-head b').innerText();
+    const key = { 'Süllő': 'fogassüllő', 'Balin': 'balin', 'Csuka': 'csuka', 'Harcsa': 'harcsa', 'Sügér': 'sügér', 'Kősüllő': 'kősüllő', 'Domolykó': 'domolykó' }[firstName];
+    await first.locator('.fb-b.neg').click(); await q.waitForTimeout(150);
+    let fb = await q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.visszajelzes')).e);
+    ok(fb.length === 1 && fb[0].k === 'sp:' + key && fb[0].v === -1, 'visszajelzés: a „Nem” mentődik (' + firstName + ')');
+    const moved = q.locator('#mire .best-item', { has: q.locator('b', { hasText: new RegExp('^' + firstName + '$') }) });
+    ok((await moved.innerText()).includes('nem tartottad hasznosnak') && (await moved.locator('.fb-b.neg').getAttribute('aria-pressed')) === 'true', 'visszajelzés: az ajánló hátrébb sorolja, és megírja miért');
+    ok(await q.locator('#toast button', { hasText: 'Preferenciák' }).isVisible(), 'visszajelzés: a „Nem” után a preferenciákhoz vezet');
+    await moved.locator('.fb-b.neg').click(); await q.waitForTimeout(100);
+    ok(await q.evaluate(() => localStorage.getItem('fogasnaplo.visszajelzes')) === null, 'visszajelzés: újra koppintva visszavonható');
+    // feedback on a lure
+    const sullo = q.locator('#plan .plan-res', { has: q.locator('h3', { hasText: 'Süllő' }) });
+    if (await sullo.count()) {
+      const second = sullo.locator('.plan-item').nth(1), lname = await second.locator('b').first().innerText();
+      await second.locator('.fb-b:not(.neg)').click(); await q.waitForTimeout(150);
+      fb = await q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.visszajelzes')).e);
+      const li = q.locator('#plan .plan-res', { has: q.locator('h3', { hasText: 'Süllő' }) }).locator('.plan-item', { has: q.locator('b', { hasText: lname }) });
+      ok(fb[0].k.startsWith('lure:') && fb[0].k.endsWith(':fogassüllő') && fb[0].v === 1 && (await li.innerText()).match(/hasznosnak jelölted|Miért ezt ajánlom/), 'visszajelzés: a csali „Igen” jelölése halanként mentődik');
+    }
+    // goals: progress from the log, a reason in the advice
+    await q.evaluate(() => window.__fnGo('more')); await q.waitForTimeout(150);
+    const gf = q.locator('#angProfBox .goalform');
+    await gf.locator('select').first().selectOption('meret'); await gf.locator('input').fill('70'); await gf.locator('button').click();
+    ok(await q.locator('#toast').innerText() === 'A méret-célhoz válassz halfajt.', 'célok: méret-célhoz halfaj kell');
+    await gf.locator('select').nth(1).selectOption('fogassüllő'); await gf.locator('button').click(); await q.waitForTimeout(100);
+    await q.locator('#angProfBox .goalform select').first().selectOption('db'); await q.locator('#angProfBox .goalform select').nth(1).selectOption('fogassüllő');
+    await q.locator('#angProfBox .goalform input').fill('5'); await q.locator('#angProfBox .goalform button').click(); await q.waitForTimeout(100);
+    const goals = await q.locator('#angProfBox .goal').allInnerTexts();
+    ok(goals.length === 2 && goals[0].includes('Eddigi legnagyobb: 61 cm') && goals[1].includes('2 / 5'), 'célok: a haladás a naplóból (61 cm, 2/5)');
+    ok(await q.locator('#angProfBox .goal-bar').first().getAttribute('aria-valuenow') === '61', 'célok: haladásjelző');
+    await q.evaluate(() => window.__fnGo('home')); await q.waitForTimeout(150);
+    const zi = q.locator('#mire .best-item', { has: q.locator('b', { hasText: /^Süllő$/ }) });
+    if (await zi.locator('details.why-more').count()) { await zi.locator('details.why-more summary').click(); ok(/célod: süllő legalább 70 cm \(eddig 61 cm\)/i.test(await zi.innerText()), 'célok: az ajánló indokolja a célt'); }
+    else ok((await zi.innerText()).toLowerCase().includes('célod'), 'célok: az ajánló indokolja a célt');
+    // persists; a broken value falls back
+    await q.reload(); await q.waitForTimeout(300); await q.evaluate(() => window.__fnGo('more')); await q.waitForTimeout(150);
+    ok(await q.locator('#angProfBox .goal').count() === 2 && (await q.locator('#angProfBox .pill', { hasText: 'Gumizás, jigelés' }).getAttribute('aria-pressed')) === 'true', 'horgászprofil: újraindítás után is megmarad');
+    await q.evaluate(() => localStorage.setItem('fogasnaplo.profil', '"hibás"')); await q.reload(); await q.waitForTimeout(300); await q.evaluate(() => window.__fnGo('more')); await q.waitForTimeout(150);
+    ok((await q.locator('#angProfBox .pill', { hasText: 'Haladó' }).getAttribute('aria-pressed')) === 'true' && await q.locator('#angProfBox .goal').count() === 0, 'horgászprofil: hibás érték → alapértelmezés');
+    // beginner: the first explanation is open; the plan's default part comes from the profile
+    await q.locator('#angProfBox .pill', { hasText: 'Kezdő' }).click(); await q.locator('#angProfBox .pill', { hasText: /^Hajnal$/ }).click();
+    await q.evaluate(() => localStorage.removeItem('fogasnaplo.terv')); await q.evaluate(() => window.__fnGo('home')); await q.waitForTimeout(150);
+    ok(await q.locator('#mire .best-item').first().locator('details.why-more[open]').count() === 1, 'tapasztalat: kezdőnek az első magyarázat nyitva');
+    ok((await q.locator('#plan .pill[aria-pressed="true"]', { hasText: 'Hajnal' }).count()) === 1, 'horgászprofil: a csaliajánló napszaka a kedvelt napszakból indul');
+    for (const w of [320, 412]) { await q.setViewportSize({ width: w, height: 800 }); for (const t of ['home', 'more']) { await q.evaluate(t => window.__fnGo(t), t); await q.waitForTimeout(80);
+      ok(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'horgászasszisztens: nincs túlcsordulás ' + w + ' px, ' + t); } }
     await ctx.close();
   }
   ok(errs.length === 0, 'nincs JS-hiba' + (errs.length ? ': ' + errs.join(' | ') : ''));

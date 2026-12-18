@@ -169,9 +169,22 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   - **Vizeim** (`renderWaterPref`): alap víz + kedvencek (`fogasnaplo.vizek`); a „Mire menj?” tetején a kedvencek egy koppintásos pirulák (`.fav-waters`).
   - **Adatvédelem** (`renderPrivacy`): mi marad a telefonon, „Hely rögzítése gyors fogásnál” (`fogasnaplo.autogps` = "0" → `quickCatch` nem kér helyet),
     a hibanapló törlése.
+  - **Horgászprofil** (Profil → Horgászati preferenciák `#angProfSec`, `renderAngProfile`; `fogasnaplo.profil` = `{level, methods, parts, days, favSp, favLures, goals}`,
+    `angProfile()` tisztítja, hibás érték → alap): tapasztalat (`kezdo`/`halado`/`profi`), kedvenc halfajok (kanonikus kulcs), módszerek (`profMethods` → csalitípusok),
+    kedvenc csalik (id), kedvelt napszakok és napok (hétköznap/hétvége), célok (legfeljebb 5; `goalProgress` csak a naplóból számol: fogásszám, méret, fajszám,
+    visszaengedett, horgásznap). **A meglévő pontozást csak kiegészíti**: `rankSpecies`-ben a személyes rész külön (`pers`: kedvenc +0,5, cél +0,4, visszajelzés),
+    csak a sorrendet állítja, a szintet (`lv`) soha; a kedvelt napszak a 2 óra választásánál +0,3 billentyű, az értéket nem növeli. `rankLures`-ben a `base` után:
+    kedvenc csali +1, kedvelt módszer +1, kezdőnek könnyű típus +0,5, visszajelzés. Profil nélkül a kimenet azonos a korábbival (6 helyzetben összevetve).
+    A „Mivel horgássz?” alap hala és napszaka a profilból indul; az okos értesítés csak a kijelölt napokra szól (`profDayOk`). Első indításkor a tapasztalat is választható.
+  - **Magyarázat és bizonyosság**: `speciesBasis`/`speciesWhy`, `whyBox` („Miért ezt ajánlom?”: hal, csali, „Mire alapoztam?”), `adviceConf` (magas/közepes/alacsony:
+    előrejelzés, vízhő forrása, vízhozam, saját fogások száma). Csak valós adatot ír: időjárás nélkül „nincs betöltve”, a vízhő mindig „becsült, nem mért”.
+    Nem „magas” bizonyosságnál a kártyán is pirula. Kezdőnek az első magyarázat nyitva.
+  - **Visszajelzés** (`fbButtons`, „Hasznos volt? Igen / Nem”; `fogasnaplo.visszajelzes` = `{v:1, e:[{k, v, d}]}`, k = `sp:<hal>` vagy `lure:<id>:<hal>`,
+    naponta egy jelölés, újra koppintva visszavon, 180 napig számít): hal −0,6/+0,4 (max −1,8/+0,8), csali −1/+0,75 (max −3/+1,5), azonnal újraszámol;
+    „Nem” után a toast a preferenciákhoz vezet. A Profilban összesítő és törlés.
   - **Üres állapotok**: a Napló üres listája / üres szűrés gombbal vezet tovább (`.empty-act`: „Fogás most”, „Fogás utólag”, „Szűrők törlése”, „Halfaj felvétele”).
 - **Első indítás** (`#welcomeWrap`, `maybeWelcome`, `renderWelcome`, `welcomeSteps`): csak üres naplónál és ha `fogasnaplo.welcome` nincs;
-  1. halfajok, 2. kedvenc vizek (az első ★ lesz az alap: `setWater`, a többi `fogasnaplo.vizek`), 3. mód + színvilág, 4. Google-mentés (ha van híd),
+  1. halfajok és tapasztalat, 2. kedvenc vizek (az első ★ lesz az alap: `setWater`, a többi `fogasnaplo.vizek`), 3. mód + színvilág, 4. Google-mentés (ha van híd),
   5. értesítések (ha van), 6. rövid bemutató („Kezdjük”). Minden lépés kihagyható, a Vissza gomb továbblép, a „Bemutató átugrása” (`.w-skip`) bezár.
   A tesztek alapból „látottnak” veszik (`b.newContext({welcome:true})` kéri).
 - Statisztika teteje: **év összefoglaló** (`renderYearCard`, `yearSummary`): fogásszám, az év hala, legtöbb faj, legjobb hónap, horgásznapok;
@@ -236,7 +249,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 ## Adattárolás
 
 - A fogásadatok a WebView `localStorage`-ában vannak, kulcs: **`fogasnaplo.v1`**.
-- Egyéb kulcsok: `fogasnaplo.kezdolap`, `fogasnaplo.accent`, `fogasnaplo.betumeret`, `fogasnaplo.mozgas`, `fogasnaplo.vizek`, `fogasnaplo.autogps` (személyre szabás), `fogasnaplo.region`, `fogasnaplo.home`, `fogasnaplo.today` (időjárás-gyorsítótár: `h` óránkénti, `d` napi), `fogasnaplo.wxplace` (időjárás helye).
+- Egyéb kulcsok: `fogasnaplo.kezdolap`, `fogasnaplo.accent`, `fogasnaplo.betumeret`, `fogasnaplo.mozgas`, `fogasnaplo.vizek`, `fogasnaplo.autogps` (személyre szabás), `fogasnaplo.profil` (horgászprofil), `fogasnaplo.visszajelzes` (ajánlás-visszajelzés), `fogasnaplo.region`, `fogasnaplo.home`, `fogasnaplo.today` (időjárás-gyorsítótár: `h` óránkénti, `d` napi), `fogasnaplo.wxplace` (időjárás helye).
 - A kulcsot vagy az adatformátumot ne változtasd meg migráció nélkül, különben a felhasználók elveszítik a naplójukat.
 - Fotók és videók: fogásonként `media: [{src, thumb, video?, dur?}]` (max. 12; `mediaOf(c)` olvas, `setMedia(c, list)` ír). A régi `photo: {src, thumb}`
   mező **megmarad és mindig az első fotó** (régebbi verziók és mentések miatt); a régi fogásoknak csak `photo`-juk van, a `mediaOf` ebből is listát ad.
