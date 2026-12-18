@@ -2519,10 +2519,13 @@ button{transition:transform .15s}
       const ownN=sp?state.catches.filter(c=>{if(c.sp!==sp.id)return false;const dm=Math.abs(new Date(c.at).getMonth()-mo);return Math.min(dm,12-dm)<=1}).length:0;
       if(ownN){pts+=Math.min(1.5,.5*ownN);why.push([3,"a naplód szerint ilyenkor már "+ownN+" "+name.toLowerCase()+" jött"])}
       let lures=[];
-      if(lureBox().length&&!(rule&&rule.kind==="closed"))try{lures=rankLures(sp||{id:null,name},date,[A.part],planWx(date,[A.part])).top}catch(e){}
+      if(lureBox().length&&!(rule&&rule.kind==="closed"&&rule.note==="tilalmi idő"))try{lures=rankLures(sp||{id:null,name},date,[A.part],planWx(date,[A.part])).top}catch(e){}
       // the weather of those two hours caps it: a lively fish does not make a stormy hour good
       let lv=Math.max(1,Math.min(5,Math.round(pts+1)));if(A.sc!=null&&B.sc!=null)lv=Math.min(lv,Math.max(1,Math.min(5,Math.round((A.sc+B.sc)/2+1)))+1);
-      return{key,name,sp,rule,closed:!!(rule&&rule.kind==="closed"),pts,lv,from:A.h,to:A.h+2,part:A.part,late,
+      lv=Math.min(lv,act<.3?2:act<.5?3:5); // a sluggish fish stays modest whatever the weather
+      // a closed season stops fishing for it; a ban on keeping it (e.g. Tisza catfish in winter) only means release
+      const shut=!!(rule&&rule.kind==="closed"&&rule.note==="tilalmi idő"),keepBan=!!(rule&&rule.kind==="closed"&&!shut);
+      return{key,name,sp,rule,closed:shut,keepBan,pts,lv,from:A.h,to:A.h+2,part:A.part,late,
         why:why.sort((a,b)=>b[0]-a[0]).slice(0,2).map(x=>x[1]),lures};
     });
     list.sort((a,b)=>(a.closed-b.closed)||b.pts-a.pts);
@@ -2548,6 +2551,7 @@ button{transition:transform .15s}
     card.append(facts);
     if(!fish){card.append(el("p","hint","Ezen a napon minden rablóhal tilalom alatt van ezen a vízen."));box.append(card);return}
     if(spot)card.append(el("p","hint",fish.name+"ra "+fish.from+"–"+fish.to+" óra között ("+PART_WORD[fish.part]+") a legjobb."));
+    if(fish.keepBan)card.append(el("p","hint",fish.rule.text+": megfoghatod, de vissza kell engedni."));
     if(fish.lures.length){
       const g=el("div","dt-lures");
       fish.lures.forEach((y,k)=>{const t=el("button","dt-lure"+(k===0?" top":""));t.type="button";t.setAttribute("aria-label",(k+1)+". "+y.l.name);
@@ -2592,6 +2596,7 @@ button{transition:transform .15s}
       const sp=el("div","specs");sp.append(el("span","spec",(x.late?"ma már elmúlt: ":"")+x.from+"–"+x.to+" óra"),el("span","spec",PART_WORD[x.part]));t.append(sp);
       if(x.why.length){const w=x.why.join("; ");t.append(el("div","plan-why",w.charAt(0).toUpperCase()+w.slice(1)+"."))}
       if(x.rule&&x.rule.kind==="soon")t.append(el("div","plan-tip",x.rule.text+"."));
+      if(x.keepBan)t.append(el("div","plan-tip",x.rule.text+": megfoghatod, de vissza kell engedni."));
       if(open<3&&x.lures.length){const lw=el("div","best-lures");lw.append(el("span","flabel","Saját csalid:"));
         x.lures.forEach((y,k)=>lw.append(el("span","spec"+(k===0?" on":""),(k+1)+". "+y.l.name)));t.append(lw)}
       if(open<3){const b=el("button","linkbtn",x.sp?"Részletek a csaliajánlóban →":"Felveszem a halaim közé, és tervezek →");b.type="button";b.onclick=()=>planFor(x);t.append(b)}

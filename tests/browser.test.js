@@ -1021,6 +1021,13 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
     await q.reload(); await q.waitForTimeout(300);
     ok((await q.locator('#waterSel').inputValue()) === 'holtag-szeged', 'vízválasztás: újraindítás után is megmarad');
     await ctx.close();
+    // December on the Tisza: the catfish only may not be kept (not a closed season); a sluggish balin stays modest
+    [ctx, q] = await open(new Date(Y, 11, 10, 9), { species: [{ id: 's1', name: 'Balin' }], catches: [], lures }, null);
+    await q.evaluate(() => localStorage.setItem('fogasnaplo.region', 'tisza')); await q.reload(); await q.waitForTimeout(300);
+    const cat = await q.locator('#mire .best-item', { has: q.locator('b', { hasText: /^Harcsa$/ }) }).innerText(), bal = await q.locator('#mire .best-item', { has: q.locator('b', { hasText: /^Balin$/ }) }).innerText();
+    ok(!cat.includes('tilalom\n') && cat.includes('vissza kell engedni'), 'mire menj: a téli tiszai harcsa elviteli tilalma nem horgászati tilalom („vissza kell engedni”)');
+    ok(bal.includes('lomha') && !/Nagyon jó|Kiváló/.test(bal), 'mire menj: a hideg vízben lomha balin nem lehet „Nagyon jó”');
+    await ctx.close();
     // April: the zander is closed: listed last, no lures for it
     [ctx, q] = await open(new Date(Y, 3, 15, 9), { species: [{ id: 's1', name: 'Süllő' }], catches: [], lures }, null);
     n = await names(q); const last = await q.locator('#mire .best-item').last().innerText();

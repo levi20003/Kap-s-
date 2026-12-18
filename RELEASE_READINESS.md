@@ -1,6 +1,6 @@
-# Kapás – kiadási készültség (2026. november 19.)
+# Kapás – kiadási készültség (2026. december 18.)
 
-Ág: `fejlesztesek` (a `main` a régi 1.4-es állapot). A változások **helyben commitolva, nincsenek pusholva**; a push és a kiadás a tulajdonos döntése.
+Ág: `fejlesztesek` (a `main` a régi 1.4-es állapot). A `725aa7c`-ig pusholva, a CI zöld; az utána következő javítások helyben vannak. A push és a kiadás a tulajdonos döntése.
 Jelölés: ✅ kész · 🟡 részben kész · ❌ nem kész · ⛔ blokkoló (nélküle nem adható ki).
 
 ## Napló (offline app)
@@ -29,7 +29,7 @@ Jelölés: ✅ kész · 🟡 részben kész · ❌ nem kész · ⛔ blokkoló (n
 | E-mail-kódos belépés élesben (SMTP, levélsablon `{{ .Token }}`) | ❌ | tulajdonosi beállítás |
 | Valódi végponttól végpontig próba (Auth + Storage + RLS egyszerre) | ❌ | csak élő projekten lehetséges |
 | Telefonos értesítés közösségi eseményekről | 🟡 | választható, natív ellenőrzés kb. 3 óránként, amikor az app zárva van (`CommunityPoll.java`); valódi push (FCM) nincs, telefonon még nem kipróbálva |
-| Saját közösség létrehozása felhasználóknak | 🟡 | az adatbázis kész rá (moderátor hozhat létre); felhasználói felület későbbre |
+| Saját közösség létrehozása felhasználóknak | ✅ | „Új csoport” (legfeljebb 3 saját), törlés megerősítéssel (`0002_groups_avatars.sql`) |
 | Profilkép feltöltése | ✅ | 400 px-es négyzet a saját tárhelymappába (`0002` migráció: csak a saját mappára mutathat) |
 | Fióktörlés weboldalon (Play-követelmény) | 🟡 | `docs/fiok-torles.html` kész (belinkelve az adatvédelmi oldalról); a helyőrző e-mail-címet ki kell cserélni, a kiadási workflow addig megáll |
 
@@ -50,7 +50,7 @@ Jelölés: ✅ kész · 🟡 részben kész · ❌ nem kész · ⛔ blokkoló (n
 |---|---|---|
 | Csomagnév `hu.fogasnaplo.app`, targetSdk 36, minSdk 24 | ✅ | a Play 2026. aug. 31-i követelménye teljesül |
 | `build.sh` (APK) | ✅ | itt is lefordult eldobható kulccsal, 1,4 MB |
-| AAB, kiadási workflow | ✅ | a CI-ban ellenőrizve (a mostani helyi változások még nincsenek pusholva) |
+| AAB, kiadási workflow | ✅ | a CI-ban ellenőrizve |
 | R8 / ProGuard | ✅ nem szükséges | WebView-app, kis méret; a Play-szolgáltatás könyvtárai miatt később szűkíthető |
 | Splash screen | ✅ | Android 12+ rendszer-splash az ikonnal |
 | Összeomlás-naplózás | ✅ | helyi hibanapló a visszajelző levélben + Play Console Vitals; harmadik fél nélkül |
@@ -63,7 +63,7 @@ Jelölés: ✅ kész · 🟡 részben kész · ❌ nem kész · ⛔ blokkoló (n
 | Teszt | Eredmény |
 |---|---|
 | `tests/rules.test.js` (tilalmi számítás) | 20 ellenőrzés, mind rendben |
-| `tests/browser.test.js` (napló, mentés, navigáció, widget, értesítés-ütemezés, csaliajánló, Mire menj?, a nap legjobbja, közös napválasztás, vízválasztás, szél, 320–412 px) | 341 ellenőrzés, mind rendben |
+| `tests/browser.test.js` (napló, mentés, navigáció, widget, értesítés-ütemezés, csaliajánló, Mire menj?, a nap legjobbja, közös napválasztás, vízválasztás, szél, 320–412 px) | 343 ellenőrzés, mind rendben |
 | `tests/login.test.js` (Google-fiók felülete, 5 szélesség × 2 téma) | 1115 ellenőrzés, 0 hiba |
 | `tests/community.test.js` (közösségi kliens, ál-Supabase, csoportok, profilkép, telefonos értesítés hídja, saját víz) | 55 ellenőrzés, mind rendben |
 | `tests/db/run.sh` (séma + RLS, PostgreSQL 16) | 77 ellenőrzés, mind rendben |
