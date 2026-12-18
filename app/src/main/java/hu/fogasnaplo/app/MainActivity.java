@@ -95,7 +95,7 @@ public class MainActivity extends Activity {
     static final String ACTION_TRIP_END = "hu.fogasnaplo.app.TRIP_END";
     private static final String TRIP_CHANNEL = "trip";
     private static final int TRIP_NOTIF = 4242;
-    private boolean pendingTripEnd, pendingTripStart, pendingWidgetSettings;
+    private boolean pendingTripEnd, pendingTripStart, pendingWidgetSettings, pendingCommunity;
     // test build self-update: CI publishes the latest test APK and its version here
     private static final String UPDATE_BASE = "https://github.com/levi20003/Kap-s-/releases/download/teszt/";
     private static final String UA = "Kapas/1.8 (hu.fogasnaplo.app; Android personal fishing log)";
@@ -539,6 +539,12 @@ public class MainActivity extends Activity {
             deliverQuick();
             return;
         }
+        if (i != null && CommunityPoll.ACTION_OPEN.equals(i.getAction())) { // tapped a community notification
+            pendingCommunity = true;
+            setIntent(new Intent(this, MainActivity.class));
+            deliverQuick();
+            return;
+        }
         if (i != null && ACTION_TRIP_END.equals(i.getAction())) {
             pendingTripEnd = true;
             setIntent(new Intent(this, MainActivity.class));
@@ -556,6 +562,7 @@ public class MainActivity extends Activity {
         if (pageReady && pendingTripEnd) { pendingTripEnd = false; js("__fnTripEnd", new JSONObject()); }
         if (pageReady && pendingTripStart) { pendingTripStart = false; js("__fnTripStart", new JSONObject()); }
         if (pageReady && pendingWidgetSettings) { pendingWidgetSettings = false; js("__fnWidgetSettings", new JSONObject()); }
+        if (pageReady && pendingCommunity) { pendingCommunity = false; js("__fnCommunityNotes", new JSONObject()); }
         if (!pageReady || pendingQuick == null) return;
         JSONObject o = new JSONObject();
         try { o.put("sp", pendingQuick); o.put("trusted", pendingTrusted); } catch (Exception ignored) {}
@@ -1509,6 +1516,10 @@ public class MainActivity extends Activity {
         /** The optional always-on card in the notification shade (PinnedCard). */
         @JavascriptInterface
         public void setPinned(boolean on) { PinnedCard.set(MainActivity.this, on); }
+        @JavascriptInterface
+        public void setCommunityPoll(String json) { CommunityPoll.set(MainActivity.this, json); }
+        @JavascriptInterface
+        public String communitySession() { return CommunityPoll.session(MainActivity.this); }
 
         /** The fishing trip's ongoing notification ("" removes it). */
         @JavascriptInterface

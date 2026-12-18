@@ -140,7 +140,7 @@ Amíg a Közösség nincs bekapcsolva, ez a rész nem kell. Bekapcsolás után e
 |---|---|---|---|---|
 | Személyes adatok → E-mail-cím | igen | nem | a Közösséghez kötelező | Fiókkezelés |
 | Személyes adatok → Felhasználói azonosítók (felhasználónév) | igen | nem | a Közösséghez kötelező | Alkalmazás funkciói, fiókkezelés |
-| Fotók és videók → Fotók (csak a megosztott) | igen | nem | választható | Alkalmazás funkciói |
+| Fotók és videók → Fotók (csak a megosztott és a profilkép) | igen | nem | választható | Alkalmazás funkciói |
 | Alkalmazás-aktivitás → Egyéb felhasználói tartalom (bejegyzés, hozzászólás) | igen | nem | választható | Alkalmazás funkciói |
 | Alkalmazás-aktivitás → Alkalmazásbeli interakciók (kedvelés, követés) | igen | nem | választható | Alkalmazás funkciói |
 | Hely | **nem kerül fel** (csak a vízterület neve, ha a felhasználó beírja) | – | – | – |

@@ -1644,6 +1644,8 @@ button{transition:transform .15s}
     box.append(opts);
     box.append(el("p","hint","A widget felvétele: tartsd nyomva a kezdőképernyőt → Modulok (Widgetek) → Kapás. Rákoppintva megnyílik az app; hosszan nyomva a ceruzával ide jutsz."));
   }
+  // a community notification was tapped: the Közösség tab, its notifications
+  window.__fnCommunityNotes=function(){if(ed||view)return;go("community");withCommunity(C=>{if(C.openNotes)C.openNotes()})};
   window.__fnWidgetSettings=function(){if(ed||view)return;go("more");setTimeout(()=>{const s=$("widgetSec");if(s)s.scrollIntoView({block:"start"})},50)};
   window.__fnTripEnd=function(){go("home")};
 

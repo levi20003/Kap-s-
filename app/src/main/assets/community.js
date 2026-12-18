@@ -14,11 +14,38 @@
   const signed = {}; // storage path -> signed url
 
   /* ---------- session ---------- */
-  function loadSes() { try { const s = JSON.parse(localStorage.getItem(SES) || "null"); return s && s.refresh ? s : null } catch (e) { return null } }
-  function saveSes(s) { ses = s; try { s ? localStorage.setItem(SES, JSON.stringify(s)) : localStorage.removeItem(SES) } catch (e) {} }
+  function loadSes() { try { const s = JSON.parse(localStorage.getItem(SES) || "null"); return s && s.refresh ? pullNative(s) : null } catch (e) { return null } }
+  function saveSes(s) { ses = s; try { s ? localStorage.setItem(SES, JSON.stringify(s)) : (localStorage.removeItem(SES), localStorage.removeItem("fogasnaplo.kozpush")) } catch (e) {} pushNative() }
   function setSession(r) {
     if (!r || !r.access_token || !r.user) throw new Error("A bejelentkezés nem sikerült.");
-    saveSes({ access: r.access_token, refresh: r.refresh_token, exp: Date.now() + (r.expires_in || 3600) * 1000 - 60000, uid: r.user.id, email: r.user.email });
+    saveSes({ access: r.access_token, refresh: r.refresh_token, exp: Date.now() + (r.expires_in || 3600) * 1000 - 60000, uid: r.user.id, email: r.user.email, saved: Date.now() });
+  }
+  /* phone notifications (Android, opt-in): the native side checks the server every ~3 hours while the app is closed, and renews
+     the session itself then. A refresh token works only once, so the newest one is passed both ways: every new one goes to the
+     native side, and before the page uses its own, it takes the native one if that is newer. */
+  // function declarations: loadSes runs at the very top, before any const of this file exists
+  function A() { return K.android() }
+  function canPush() { const a = A(); return !!(a && a.setCommunityPoll && a.communitySession) }
+  function pushOn() { try { return localStorage.getItem("fogasnaplo.kozpush") === "1" } catch (e) { return false } }
+  function pullNative(s) {
+    if (!s || !canPush() || !pushOn()) return s;
+    try { const n = JSON.parse(A().communitySession() || "{}");
+      if (n.refresh && n.saved > (s.saved || 0)) { s = Object.assign({}, s, { refresh: n.refresh, saved: n.saved, exp: 0 }); try { localStorage.setItem(SES, JSON.stringify(s)) } catch (e) {} } } catch (e) {}
+    return s;
+  }
+  function pushNative(extra) {
+    if (!canPush()) return;
+    const c = cfg(), on = !!(ses && pushOn());
+    try { A().setCommunityPoll(JSON.stringify(Object.assign(on ? { on, url: c.url, key: c.key, refresh: ses.refresh, saved: ses.saved || 0 } : { on: false }, extra || {}))) } catch (e) {}
+  }
+  async function setPush(on) {
+    try { on ? localStorage.setItem("fogasnaplo.kozpush", "1") : localStorage.removeItem("fogasnaplo.kozpush") } catch (e) {}
+    let lastId = 0;
+    if (on) { // only what comes after switching it on
+      try { const r = await rest("notifications?select=id&order=id.desc&limit=1"); lastId = r && r[0] ? r[0].id : 0 } catch (e) {}
+      if (A().canNotify && !A().canNotify() && A().askNotifyPermission) try { A().askNotifyPermission() } catch (e) {}
+    }
+    pushNative(on ? { lastId } : null);
   }
 
   /* ---------- HTTP (15 s limit, one silent token refresh) ---------- */
@@ -47,6 +74,7 @@
   const rpc = (fn, args) => rest("rpc/" + fn, { method: "POST", json: args || {} });
   async function refresh() {
     if (!ses) return;
+    ses = pullNative(ses);
     try { const r = await http("/auth/v1/token?grant_type=refresh_token", { method: "POST", json: { refresh_token: ses.refresh }, auth: false }); setSession(r) }
     catch (e) { if (e.status && e.status < 500) { saveSes(null); me = null; meLoaded = true; throw new ApiError("Lejárt a bejelentkezés, lépj be újra.", 401) } throw e }
   }
@@ -404,6 +432,9 @@
     const nts = [["follow", "Új követő, kérelem"], ["like", "Kedvelés"], ["comment", "Hozzászólás"], ["followed_post", "Követett horgász új bejegyzése"], ["invite", "Közösségi meghívás"], ["moderation", "Moderációs értesítés"]].map(([k, l]) => [k, tog(l, nt[k])]);
     p.append(field("Megjelenő név", dn), field("Bemutatkozás", bio), field("Kedvenc módszer", fm), el("div", "flabel", "Kedvenc halfajok (max. 5)"), chips, priv.l, cpub.l, el("div", "flabel", "Értesítések"));
     nts.forEach(([, t]) => p.append(t.l));
+    if (canPush()) { const ph = tog("Értesítés a telefonra (kb. 3 óránként megnézi, amikor az app zárva van)", pushOn());
+      ph.cb.onchange = () => setPush(ph.cb.checked).then(() => K.toast(ph.cb.checked ? "A Közösség értesítései a telefonra is jönnek." : "Telefonos értesítés kikapcsolva."));
+      p.append(ph.l, el("small", "hint", "Csak a fenti, bekapcsolt értesítéstípusok jönnek. A naplódból semmi nem megy a szerverre.")) }
     p.append(btn("btn-main", "Mentés", e => act(e.currentTarget, async () => {
       const patch = { display_name: dn.value.trim() || null, bio: bio.value.trim() || null, fav_method: fm.value.trim() || null, fav_species: [...favs].slice(0, 5),
         is_private: priv.cb.checked, catches_public: cpub.cb.checked, notify: Object.fromEntries(nts.map(([k, t]) => [k, t.cb.checked])) };
@@ -610,5 +641,5 @@
     if (document.getElementById("tab-community") && !document.getElementById("tab-community").hidden && ["profile", "group", "notes", "mod", "groups", "ranks"].includes(ui.view)) { go(ui.view === "group" ? "groups" : "feed"); return true }
     return false;
   }
-  window.__kapasCommunity = { render, renderMe, shareCatch, back, _ui: ui };
+  window.__kapasCommunity = { render, renderMe, shareCatch, back, openNotes: () => { if (ses) go("notes") }, _ui: ui };
 })();

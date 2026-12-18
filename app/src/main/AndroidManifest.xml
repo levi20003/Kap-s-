@@ -67,6 +67,10 @@
         <receiver
             android:name=".PinnedCard"
             android:exported="false" />
+        <!-- community notifications (opt-in): checks the server about every 3 hours while the app is closed -->
+        <receiver
+            android:name=".CommunityPoll"
+            android:exported="false" />
         <!--TESZT:<receiver android:name=".UpdateReceiver" android:exported="false" />-->
         <receiver
             android:name=".KapasWidget"

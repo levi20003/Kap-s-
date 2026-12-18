@@ -23,14 +23,14 @@ Jelölés: ✅ kész · 🟡 részben kész · ❌ nem kész · ⛔ blokkoló (n
 | Terület | Állapot | Megjegyzés |
 |---|---|---|
 | Backend-döntés (Supabase) és architektúra | ✅ | `docs/KOZOSSEG-ARCHITEKTURA.md` |
-| Adatbázis-séma, RLS, rate limit, tiltott szavak, értesítés-triggerek, moderáció, export, fióktörlés | ✅ | 59 teszt valódi PostgreSQL 16-on (Supabase-szerepkörökkel) |
+| Adatbázis-séma, RLS, rate limit, tiltott szavak, értesítés-triggerek, moderáció, export, fióktörlés | ✅ | 74 teszt valódi PostgreSQL 16-on (Supabase-szerepkörökkel); saját csoportok (`0002`) |
 | Kliens: belépés, profil, feed (4 fül, lapozás), bejegyzés, fogásmegosztás, kedvelés, hozzászólás, mentés, követés, jelentés, letiltás, csoportok, ranglista, értesítések, moderálás | ✅ | `community.test.js`, ál-Supabase ellen |
 | Élő Supabase-projekt | ❌ | a tulajdonos hozza létre (`docs/KOZOSSEG-BEALLITAS.md`); addig a fül „hamarosan indul” |
 | E-mail-kódos belépés élesben (SMTP, levélsablon `{{ .Token }}`) | ❌ | tulajdonosi beállítás |
 | Valódi végponttól végpontig próba (Auth + Storage + RLS egyszerre) | ❌ | csak élő projekten lehetséges |
-| Telefonos push-értesítés közösségi eseményekről | ❌ | most az appon belüli értesítéslista van; a push (FCM/Edge Function) későbbi fejlesztés |
+| Telefonos értesítés közösségi eseményekről | 🟡 | választható, natív ellenőrzés kb. 3 óránként, amikor az app zárva van (`CommunityPoll.java`); valódi push (FCM) nincs, telefonon még nem kipróbálva |
 | Saját közösség létrehozása felhasználóknak | 🟡 | az adatbázis kész rá (moderátor hozhat létre); felhasználói felület későbbre |
-| Profilkép feltöltése | 🟡 | a séma kész (`avatar_path`); most kezdőbetűs avatar |
+| Profilkép feltöltése | ✅ | 400 px-es négyzet a saját tárhelymappába (`0002` migráció: csak a saját mappára mutathat) |
 | Fióktörlés weboldalon (Play-követelmény) | 🟡 | `docs/fiok-torles.html` kész (belinkelve az adatvédelmi oldalról); a helyőrző e-mail-címet ki kell cserélni, a kiadási workflow addig megáll |
 
 ## Jog és áruház
@@ -58,15 +58,15 @@ Jelölés: ✅ kész · 🟡 részben kész · ❌ nem kész · ⛔ blokkoló (n
 | Valódi aláírókulcs a GitHubon, Google Cloud OAuth-kliens a valódi apphoz | ⛔ | `store/KIADAS.md`, `store/GOOGLE-BEJELENTKEZES.md` |
 | Zárt teszt: 12 tesztelő × 14 nap | ⛔ | új személyes Play-fióknál kötelező |
 
-## Lefuttatott tesztek (2026. 11. 19., ebben a környezetben)
+## Lefuttatott tesztek (2026. 12. 18., ebben a környezetben)
 
 | Teszt | Eredmény |
 |---|---|
 | `tests/rules.test.js` (tilalmi számítás) | 20 ellenőrzés, mind rendben |
-| `tests/browser.test.js` (napló, mentés, navigáció, widget, értesítés-ütemezés, 320–412 px) | 305 ellenőrzés, mind rendben |
+| `tests/browser.test.js` (napló, mentés, navigáció, widget, értesítés-ütemezés, csaliajánló, 320–412 px) | 323 ellenőrzés, mind rendben |
 | `tests/login.test.js` (Google-fiók felülete, 5 szélesség × 2 téma) | 1115 ellenőrzés, 0 hiba |
-| `tests/community.test.js` (közösségi kliens, ál-Supabase) | 41 ellenőrzés, mind rendben |
-| `tests/db/run.sh` (séma + RLS, PostgreSQL 16) | 59 ellenőrzés, mind rendben |
+| `tests/community.test.js` (közösségi kliens, ál-Supabase, csoportok, profilkép, telefonos értesítés hídja) | 53 ellenőrzés, mind rendben |
+| `tests/db/run.sh` (séma + RLS, PostgreSQL 16) | 74 ellenőrzés, mind rendben |
 | `build.sh` | sikeres APK |
 
 **Nem futott** (és nem tekintem sikeresnek): valódi telefon / emulátor; élő Supabase (Auth, Storage); az AAB a mostani változásokkal (a CI a push után építi meg).

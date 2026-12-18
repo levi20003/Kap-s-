@@ -174,6 +174,14 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 - [ ] A telefon másik alkalmazásba váltás és visszaváltás után a nyitott szerkesztő (és a beírt szöveg) megmarad.
 - [ ] Nincs vízszintes elcsúszás kis (360 px) és nagy (412 px) képernyőn.
 
+## 11. Közösség (ha a Supabase be van állítva)
+
+- [ ] Profil → Közösségi fiók → **Profilkép**: galériából kép → a kör alakú avatarban megjelenik, a feedben a bejegyzéseid mellett is.
+- [ ] Közösség → Csoportok → **Új csoport** → létrejön, tagja vagy; „Csoport törlése” megerősítés után eltűnik.
+- [ ] Profil → **Értesítés a telefonra** be (Android 13+ engedélyt kér) → zárd be az appot; egy másik fiókkal kedveld egy bejegyzésedet →
+  legfeljebb ~3 órán belül értesítés jön; rákoppintva a Közösség értesítései nyílnak. Kijelentkezés után nem jön több.
+- [ ] Gyorsrögzítés idegen indítóval nem ment: (fejlesztői ellenőrzés) `adb shell am start -a hu.fogasnaplo.app.QUICK --es sp <id>` → csak a szerkesztő nyílik.
+
 ## Eredmény rögzítése
 
 | Telefon (típus, Android) | Verzió | Dátum | Kiesett pontok | Megjegyzés |

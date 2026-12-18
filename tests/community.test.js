@@ -252,6 +252,41 @@ function backend() {
   await p.evaluate(() => localStorage.removeItem('fogasnaplo.kozosseg')); await p.reload(); await p.waitForTimeout(400);
   await p.locator('.tabbar button[data-tab="community"]').click(); await p.waitForTimeout(400);
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '320 px: a belépő képernyő nem lóg ki');
+  // ---------- 3. phone notifications (Android bridge): opt-in, and the single-use refresh token passed both ways ----------
+  {
+    const be2 = backend(), U = '11111111-1111-1111-1111-111111111111';
+    be2.db.users.push({ id: U, email: 'horgasz@example.com' }); be2.db.profiles.push({ id: U, username: 'szegedi_balinos', role: 'user', fav_species: [], notify: {} });
+    const c3 = await b.newContext({ reducedMotion: 'reduce', viewport: { width: 390, height: 844 } }); const q = await c3.newPage(); q.on('pageerror', e => errs.push(e.message));
+    await q.route(SB + '/**', r => be2.handle(r)); await q.route('https://**/*', r => r.request().url().startsWith(SB) ? r.fallback() : r.abort());
+    await q.addInitScript(({ SB, KEY, U }) => {
+      window.__kapasCfg = { url: SB, key: KEY }; window.__poll = [];
+      window.FogasnaploAndroid = { setCommunityPoll(j) { window.__poll.push(JSON.parse(j)) }, communitySession() { return localStorage.getItem('__nat') || '{}' },
+        canNotify() { return true }, saveThumb() { return '' }, cleanup() {}, setReminders() {}, getLocation() {} };
+      if (sessionStorage.getItem('s')) return; sessionStorage.setItem('s', 1);
+      localStorage.setItem('fogasnaplo.welcome', '1'); localStorage.setItem('fogasnaplo.v1', JSON.stringify({ species: [{ id: 's1', name: 'Balin' }], catches: [] }));
+      localStorage.setItem('fogasnaplo.kozosseg', JSON.stringify({ access: 'tok1', refresh: 'refOLD', exp: Date.now() + 3e6, uid: U, email: 'horgasz@example.com', saved: 1000 }));
+    }, { SB, KEY, U });
+    await q.goto(PAGE); await q.waitForTimeout(300);
+    await q.locator('.tabbar button[data-tab="more"]').click(); await q.waitForTimeout(800);
+    const tg = q.locator('#meSec label', { hasText: 'Értesítés a telefonra' });
+    ok(await tg.count() === 1 && !(await tg.locator('input').isChecked()), 'telefonos értesítés: Androidon kapcsoló, alapból ki');
+    await tg.locator('input').check(); await q.waitForTimeout(400);
+    let last = (await q.evaluate(() => window.__poll)).pop();
+    ok(last && last.on === true && last.url === SB && last.key === KEY && last.refresh === 'refOLD' && last.lastId === 0 && !JSON.stringify(last).includes('service_role'),
+      'bekapcsolva: a natív rész a címet, a publikus kulcsot és a frissítő tokent kapja');
+    // the native side renewed the session meanwhile: the page must use that token, never its own used one
+    await q.evaluate(() => localStorage.setItem('__nat', JSON.stringify({ refresh: 'refNATIVE', saved: Date.now() })));
+    await q.reload(); await q.waitForTimeout(300); await q.locator('.tabbar button[data-tab="community"]').click(); await q.waitForTimeout(800);
+    const tok = be2.db.calls.filter(c => c.path === '/auth/v1/token');
+    ok(tok.length >= 1 && tok[0].body.includes('refNATIVE') && !tok.some(c => c.body.includes('refOLD')), 'a natív oldal újabb tokenjét használja (a régit nem)');
+    last = (await q.evaluate(() => window.__poll)).pop();
+    ok(last && last.on && /^ref\d+$/.test(last.refresh) && last.refresh !== 'refNATIVE', 'a megújított tokent visszaadja a natív résznek');
+    await q.locator('.tabbar button[data-tab="more"]').click(); await q.waitForTimeout(600);
+    await q.locator('#meSec button', { hasText: 'Kijelentkezés' }).click(); await q.waitForTimeout(300);
+    last = (await q.evaluate(() => window.__poll)).pop();
+    ok(last && last.on === false && !(await q.evaluate(() => localStorage.getItem('fogasnaplo.kozpush'))), 'kijelentkezéskor a telefonos figyelés leáll');
+    await c3.close();
+  }
   ok(errs.length === 0, 'nincs JS-hiba' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();
   console.log(fails ? fails + ' HIBA' : 'Közösség: MIND RENDBEN');

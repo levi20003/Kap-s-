@@ -43,7 +43,7 @@ Telefon (WebView)                                   Supabase (EU-régió)
 | `comments`, `likes`, `saves` | hozzászólás, kedvelés, mentés |
 | `follows` | követés; privát profilnál `pending`, a tulajdonos fogadja el |
 | `blocks` | letiltás: kölcsönösen elrejti a tartalmat |
-| `communities`, `community_members` | csoportok (a hivatalosakat az admin hozza létre, később a felhasználók is), csoport-moderátorok |
+| `communities`, `community_members` | csoportok (a hivatalosakat az admin hozza létre; saját csoportot bárki indíthat, legfeljebb hármat: `create_community`, `0002`), csoport-moderátorok |
 | `reports` | jelentés bejegyzésre, hozzászólásra, profilra; moderátori állapot |
 | `notifications` | új követő / kérelem, kedvelés, hozzászólás, követett új bejegyzése, meghívás, moderáció; triggerek írják |
 | `leaderboard` (nézet) | csak moderátor által **ellenőrzött** fogás-bejegyzések (fotó + hossz kötelező), faj / időszak / módszer szerint szűrhető |
