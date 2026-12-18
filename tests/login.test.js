@@ -113,9 +113,10 @@ const LOG = { species: [{ id: 's1', name: 'Balin' }], catches: [{ id: 'c1', sp: 
   await p.goto('http://127.0.0.1:47826/index.html'); await p.waitForTimeout(500);
   const w = p.locator('#welcomeWrap');
   ok(await w.isVisible(), '320 üdvözlő: megjelenik üres naplónál');
-  await w.locator('button', { hasText: /Tovább|Kihagyom/ }).first().click(); await p.waitForTimeout(150);
   const g = w.locator('button', { hasText: 'Bejelentkezés Google-fiókkal' });
-  ok(await g.isVisible(), '320 üdvözlő: 2. lépés Google-bejelentkezés gombbal');
+  // halak, vizek, megjelenés: mindegyik kihagyható, utána jön a Google-lépés
+  for (let i = 0; i < 4 && !(await g.isVisible()); i++) { await w.locator('.w-actions button', { hasText: /Tovább|Kihagyom/ }).first().click(); await p.waitForTimeout(150); }
+  ok(await g.isVisible(), '320 üdvözlő: a halak, vizek és megjelenés után Google-bejelentkezés gombbal');
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '320 üdvözlő: nincs túlcsordulás');
   if (OUT) await w.screenshot({ path: OUT + '/320-udvozlo-google.png' });
   await g.click(); ok((await p.evaluate(() => window.__calls)).includes('signIn'), '320 üdvözlő: a gomb a fiókválasztót hívja');

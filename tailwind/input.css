@@ -24,12 +24,13 @@
 
   /* Specs as pills: lure, place, size */
   .spec {
-    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap;
+    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap max-w-full;
     @apply bg-emerald-900/30 text-zinc-200 light:bg-zinc-100 light:text-zinc-700;
   }
 
   .specs {
     @apply flex flex-wrap gap-1.5;
+    min-width: 0;
   }
 
   /* Bento: the headline tile spans the row, the rest sit in pairs */
@@ -278,7 +279,7 @@
   .mo-card { @apply flex w-full flex-col gap-3 rounded-3xl border p-4 text-left; border-color: var(--edge); color: var(--fg); font: inherit;
     background: radial-gradient(120% 140% at 0% 0%, var(--glow-accent), transparent 60%), linear-gradient(160deg, var(--surface-2), var(--surface)); box-shadow: var(--shadow-card); }
   .mo-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .mo-row { @apply flex items-center gap-3; }
+  .mo-row { @apply flex flex-wrap items-center gap-3; }
   .mo-streak { @apply flex flex-none items-center gap-2 rounded-2xl px-3 py-2; background: var(--tint-2); }
   .mo-flame { @apply flex h-9 w-9 items-center justify-center rounded-full; background: var(--tint); color: var(--faint); }
   .mo-flame svg { @apply h-5 w-5; }
@@ -287,7 +288,7 @@
   .mo-num { @apply flex flex-col leading-none; }
   .mo-num b { @apply text-2xl font-extrabold; font-family: var(--f-display); }
   .mo-num span { @apply text-xs; color: var(--muted); }
-  .mo-level { @apply flex min-w-0 flex-1 items-center gap-2.5; }
+  .mo-level { @apply flex min-w-0 items-center gap-2.5; flex: 1 1 150px; }
   .mo-ring { @apply relative h-14 w-14 flex-none; }
   .mo-ring svg { @apply h-full w-full; }
   .mo-ring .rg-track { fill: none; stroke: var(--track); stroke-width: 6; }
@@ -459,6 +460,11 @@
   .w-actions { @apply flex flex-col gap-2; }
   .w-actions button { @apply w-full; }
   .w-restore { @apply self-center text-sm; }
+  .w-skip { @apply self-end text-sm; margin: -10px 0 -14px; }
+  .w-tour { @apply m-0 flex list-none flex-col gap-3 p-0 text-sm; }
+  .w-tour li { @apply flex items-start gap-3; }
+  .w-tour .ic { @apply grid h-9 w-9 flex-none place-items-center rounded-xl; background: var(--water-soft); color: var(--water); }
+  .w-tour .ic svg { @apply h-5 w-5; }
 
   /* Beállítások: Google-fiók és Drive-mentés */
   .gacct { @apply mb-3 flex flex-col gap-2 rounded-xl border p-3 text-sm; border-color: var(--line); background: var(--bg-2); }

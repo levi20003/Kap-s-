@@ -22,7 +22,12 @@
   try{var A=window.FogasnaploAndroid;n=A&&A.isNight?A.isNight():matchMedia("(prefers-color-scheme: dark)").matches}catch(e){}
   document.documentElement.dataset.theme=t==="auto"?(n?"dark":"light"):t;
   var z="auto";try{z=localStorage.getItem("fogasnaplo.season")||"auto"}catch(e){}var m=new Date().getMonth();
-  document.documentElement.dataset.season=z!=="auto"?z:m>=2&&m<=4?"tavasz":m>=5&&m<=7?"nyar":m>=8&&m<=10?"osz":"tel"})();
+  document.documentElement.dataset.season=z!=="auto"?z:m>=2&&m<=4?"tavasz":m>=5&&m<=7?"nyar":m>=8&&m<=10?"osz":"tel";
+  // accent colour, text size and reduced motion too, so the first paint is already right
+  var r=document.documentElement,g=function(k){try{return localStorage.getItem(k)}catch(e){return null}};
+  var ac=g("fogasnaplo.accent");if(/^(narancs|rozsa|borostyan|afonya|turkiz|kek|lila)$/.test(ac||""))r.dataset.accent=ac;
+  var fs=g("fogasnaplo.betumeret");if(/^(90|112|125)$/.test(fs||""))r.style.fontSize=fs+"%";
+  if(g("fogasnaplo.mozgas")==="reduce")r.dataset.motion="reduce"})();
 </script>
 <title>Kapás</title>
 <link rel="stylesheet" href="lib/leaflet.css">
@@ -128,7 +133,7 @@
 :root[data-season="nyar"][data-theme="light"]{
   --bg:#eee9dd; --bg-2:#e6dfcf; --surface:#fffefb; --surface-2:#ffffff; --line:#d0c6b2; --line-soft:rgba(70,60,30,.1);
   --fg:#15282a; --muted:#415253; --faint:#5d7072;
-  --accent:#b8620f; --accent-2:#c97418; --accent-ink:#ffffff; --accent-txt:#94500b;
+  --accent:#a9590c; --accent-2:#b8620f; --accent-ink:#ffffff; --accent-txt:#94500b;
   --water:#1d5d61; --water-deep:#83b9b4; --water-soft:#d6ecea;
   --bg-glow:#efe4c8; --bg-top:#f3ecdc; --on-water:#ffffff;
   --hero-a:#2b6a6d; --hero-b:#235b5e; --hero-c:#184548; --hero-lbl:#dff0ee; --hero-side:#f2faf9; --hero-sun:#ffcf5a;
@@ -161,7 +166,7 @@
 }
 *{box-sizing:border-box}
 html{background:var(--bg)}
-body{margin:0;color:var(--fg);font-family:var(--f-body);font-size:16px;line-height:1.45;-webkit-tap-highlight-color:transparent;
+body{margin:0;color:var(--fg);font-family:var(--f-body);font-size:1rem;line-height:1.45;-webkit-tap-highlight-color:transparent;
   background:radial-gradient(130% 55% at 50% -12%,var(--bg-glow) 0%,transparent 62%),linear-gradient(180deg,var(--bg-top) 0%,var(--bg) 40%);background-color:var(--bg);background-attachment:fixed;
   min-height:100vh;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
@@ -181,6 +186,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .hright{display:flex;align-items:center;gap:8px}
 /* the smallest phones (320 px): the header must not push the page wider */
 @media (max-width:340px){header{gap:6px}.brand{font-size:1.3rem;gap:.4rem}.hright{gap:6px}}
+/* the header is app chrome: it keeps its size when the user picks a larger text size (otherwise it would not fit on 320 px) */
+:root[style*="font-size"] .brand{font-size:24px}:root[style*="font-size"] .yearlabel{font-size:21px}
+@media (max-width:340px){:root[style*="font-size"] .brand{font-size:20.8px}}
 .yearbar{display:flex;align-items:center;gap:0;background:var(--surface);border:1px solid var(--edge);border-radius:999px;padding:3px;box-shadow:var(--shadow-card)}
 .yearbar button{border:0;background:none;width:34px;height:34px;border-radius:50%;font-size:1.2rem;display:grid;place-items:center;color:var(--muted)}
 .yearbar button:active{background:var(--water-soft)}
@@ -615,6 +623,55 @@ textarea.inp{resize:vertical;min-height:68px}
 .toast{animation:toastin .3s cubic-bezier(.2,.9,.3,1.3)}
 button{transition:transform .15s}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+:root[data-motion="reduce"] *,:root[data-motion="reduce"] *::before,:root[data-motion="reduce"] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+/* accent colours chosen in the settings: they replace the season's accent in both modes (contrast checked: text 4.5:1, fill 3:1) */
+html:root[data-accent="narancs"]:not([data-theme="light"]){--accent:#ff8350;--accent-2:#ffa070;--accent-ink:#1a0a03;--accent-txt:#ffa070}
+html:root[data-accent="narancs"][data-theme="light"]{--accent:#c4501f;--accent-2:#d0602c;--accent-ink:#ffffff;--accent-txt:#a3401a}
+html:root[data-accent="rozsa"]:not([data-theme="light"]){--accent:#ff8fab;--accent-2:#ffb1c4;--accent-ink:#2a0912;--accent-txt:#ffb1c4}
+html:root[data-accent="rozsa"][data-theme="light"]{--accent:#c2385a;--accent-2:#d04a6b;--accent-ink:#ffffff;--accent-txt:#a82d4c}
+html:root[data-accent="borostyan"]:not([data-theme="light"]){--accent:#ffb84d;--accent-2:#ffcb75;--accent-ink:#241400;--accent-txt:#ffcb75}
+html:root[data-accent="borostyan"][data-theme="light"]{--accent:#a9590c;--accent-2:#b8620f;--accent-ink:#ffffff;--accent-txt:#94500b}
+html:root[data-accent="afonya"]:not([data-theme="light"]){--accent:#ff6f87;--accent-2:#ff93a5;--accent-ink:#22050b;--accent-txt:#ff9aab}
+html:root[data-accent="afonya"][data-theme="light"]{--accent:#b3243f;--accent-2:#c6354f;--accent-ink:#ffffff;--accent-txt:#9c1f37}
+html:root[data-accent="turkiz"]:not([data-theme="light"]){--accent:#3fd0c0;--accent-2:#6fe0d4;--accent-ink:#032320;--accent-txt:#6fe0d4}
+html:root[data-accent="turkiz"][data-theme="light"]{--accent:#0f7c73;--accent-2:#14938a;--accent-ink:#ffffff;--accent-txt:#0b6a62}
+html:root[data-accent="kek"]:not([data-theme="light"]){--accent:#7aaeff;--accent-2:#9cc3ff;--accent-ink:#06152b;--accent-txt:#9cc3ff}
+html:root[data-accent="kek"][data-theme="light"]{--accent:#2d63c8;--accent-2:#3b74d8;--accent-ink:#ffffff;--accent-txt:#2553ad}
+html:root[data-accent="lila"]:not([data-theme="light"]){--accent:#b996ff;--accent-2:#cdb3ff;--accent-ink:#160a2b;--accent-txt:#cbb0ff}
+html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8657d6;--accent-ink:#ffffff;--accent-txt:#6438b0}
+/* personalization: hidden home cards, quick access bar, card editor, settings groups */
+.card-off{display:none!important}
+.favbar{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.fav{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:64px;padding:8px 6px;border:1px solid var(--line);border-radius:16px;
+  background:var(--surface);color:var(--fg);font-size:.8rem;font-weight:600;line-height:1.15;text-align:center;box-shadow:var(--shadow-card)}
+.fav .ic{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:var(--water-soft);color:var(--water)}
+.fav .ic svg{width:18px;height:18px}
+.fav.fav-edit{border-style:dashed;background:none;box-shadow:none;color:var(--muted);font-weight:500}
+.fav.fav-edit .ic{background:none;color:var(--muted)}
+.home-foot{display:flex;justify-content:flex-start;padding-right:76px}
+.home-foot .btn-ghost{display:inline-flex;align-items:center;gap:8px}
+.home-foot .btn-ghost svg{width:18px;height:18px}
+.hedit{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.herow{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px 8px 6px 12px}
+.herow.off .hname{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--line)}
+.hname{flex:1;min-width:0;font-size:.92rem;font-weight:600}
+.hmove{width:40px;height:40px;flex:none;border:1px solid var(--line);border-radius:12px;background:var(--bg-2);color:var(--fg);font-size:1.05rem}
+.hmove:disabled{opacity:.35}
+.setnav{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.setnav button{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:60px;padding:8px 4px;border:1px solid var(--line);border-radius:16px;background:var(--surface);
+  color:var(--fg);font-size:.8rem;font-weight:600;box-shadow:var(--shadow-card)}
+.setnav svg{width:20px;height:20px;color:var(--water)}
+.setgroup{margin:10px 0 -8px;font-family:var(--f-display);font-weight:600;font-size:1.35rem;line-height:1.15;scroll-margin-top:12px}
+.setgroup span{display:block;font-family:var(--f-body);font-size:.8rem;font-weight:400;color:var(--muted);margin-top:2px}
+#tab-more section{scroll-margin-top:12px}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}
+.swatch{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);font-size:.85rem;text-align:left}
+.swatch.on{border:2px solid var(--water);font-weight:600}
+.swatch .dot{width:20px;height:20px;flex:none;border-radius:50%;border:1px solid var(--line)}
+.swatch .dot.auto{background:conic-gradient(#ff8fab 0 25%,#ffb84d 0 50%,#ff8350 0 75%,#ff6f87 0)}
+.fav-waters{margin-top:-2px}
+.priv-list{margin:0 0 4px}
+#lookBox .autobk{margin-top:6px}
 </style>
 <link rel="stylesheet" href="tw.css">
 </head>
@@ -642,9 +699,10 @@ button{transition:transform .15s}
   <!-- ===== Kezdőlap ===== -->
   <div id="tab-home" class="wrap" role="main" style="gap:22px">
     <div class="greet"><h1 id="greetT">Szép napot!</h1><p id="greetS"></p></div>
-    <section class="momentum" id="momentumSec" hidden></section>
     <section class="bknudge" id="bkNudge" role="status" hidden></section>
-    <section class="total" aria-live="polite">
+    <section id="favSec" data-card="fav" aria-label="Gyorselérés"><div class="favbar" id="favBar"></div></section>
+    <section class="momentum" id="momentumSec" data-card="momentum" hidden></section>
+    <section class="total" id="totalSec" data-card="total" aria-live="polite">
       <svg class="scene" viewBox="0 0 360 210" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
         <circle class="sun" cx="282" cy="86" r="24"/>
         <path class="h1" d="M0 140C50 112 96 104 146 122S250 84 360 110V210H0Z"/>
@@ -657,31 +715,31 @@ button{transition:transform .15s}
       <button class="hero-go" id="heroGo" type="button">Fogásaim <span aria-hidden="true">→</span></button>
     </section>
 
-    <section id="todaySec">
+    <section id="todaySec" data-card="today">
       <div class="sechead"><h2><span class="ic" data-ic="cloud"></span>Időjárás</h2><button class="linkbtn wxplace-btn" id="wxPlaceBtn" type="button" aria-expanded="false">Szeged ▾</button></div>
       <div id="today"></div>
     </section>
 
-    <section id="dayTopSec">
+    <section id="dayTopSec" data-card="daytop">
       <div id="dayTop"></div>
     </section>
 
-    <section id="forYouSec" hidden>
+    <section id="forYouSec" data-card="foryou" hidden>
       <div class="sechead"><h2><span class="ic acc" data-ic="sparkles"></span>Ma neked</h2></div>
       <div id="forYou"></div>
     </section>
 
-    <section id="mireSec">
+    <section id="mireSec" data-card="mire">
       <div class="sechead"><h2><span class="ic acc" data-ic="fish"></span>Mire menj?</h2></div>
       <div id="mire"></div>
     </section>
 
-    <section id="planSec">
+    <section id="planSec" data-card="plan">
       <div class="sechead"><h2><span class="ic" data-ic="target"></span>Mivel horgássz?</h2></div>
       <div id="plan"></div>
     </section>
 
-    <section>
+    <section id="speciesSec" data-card="species">
       <div class="sechead">
         <h2><span class="ic" data-ic="fish"></span>Halfajok</h2>
         <div class="region">
@@ -696,10 +754,11 @@ button{transition:transform .15s}
       <div class="list" id="list"></div>
     </section>
 
-    <section id="recSec">
+    <section id="recSec" data-card="records">
       <div class="sechead"><h2><span class="ic acc" data-ic="trophy"></span>Rekordok</h2></div>
       <div class="recs" id="records"></div>
     </section>
+    <div class="home-foot" id="homeFoot"><button class="btn-ghost" id="homeEditBtn" type="button"><span data-ic="more"></span>Kezdőlap testreszabása</button></div>
   </div>
 
   <!-- ===== Fogások ===== -->
@@ -785,9 +844,34 @@ button{transition:transform .15s}
 
   <!-- ===== Beállítások ===== -->
   <div id="tab-more" class="wrap" role="main" style="gap:22px" hidden>
-    <div class="pagehead"><span class="ic" data-ic="user"></span><div><h1>Profil</h1><p>A közösségi profilod, halfajok, értesítések, widget, mentés</p></div></div>
+    <div class="pagehead"><span class="ic" data-ic="user"></span><div><h1>Profil</h1><p>A közösségi fiókod és minden beállítás, csoportokba rendezve</p></div></div>
     <section id="meSec" hidden></section>
-    <section>
+    <nav class="setnav" id="setNav" aria-label="Beállítások">
+      <button type="button" data-to="grpLook"><span data-ic="sunny"></span>Megjelenés</button>
+      <button type="button" data-to="grpFish"><span data-ic="fish"></span>Horgászat</button>
+      <button type="button" data-to="grpNotify"><span data-ic="bell"></span>Értesítések</button>
+      <button type="button" data-to="grpPrivacy"><span data-ic="lock"></span>Adatvédelem</button>
+      <button type="button" data-to="grpSync"><span data-ic="cloud"></span>Mentés, szinkron</button>
+    </nav>
+    <h2 class="setgroup" id="grpLook">Megjelenés<span>téma, színek, betűméret, kezdőlap</span></h2>
+    <section id="lookSec">
+      <div class="sechead"><h2><span class="ic" data-ic="sunny"></span>Megjelenés</h2></div>
+      <div class="panel" id="lookBox">
+        <div class="flabel">Mód</div>
+        <div class="chips quick-pills" id="modePills" role="group" aria-label="Világos vagy sötét mód"></div>
+        <div class="flabel">Évszak-színvilág</div>
+        <div class="chips quick-pills season-pills" id="seasonPills" role="group" aria-label="Évszak-színvilág"></div>
+        <p class="hint">Négy kész színséma, mindegyik világos és sötét változattal. Automatikusan a naptárt követi.</p>
+        <div class="flabel">Hangsúlyszín</div>
+        <div class="swatches" id="accentPills" role="group" aria-label="Hangsúlyszín"></div>
+        <div class="flabel">Betűméret</div>
+        <div class="chips quick-pills" id="fontPills" role="group" aria-label="Betűméret"></div>
+        <div class="autobk smart" id="motionBox"></div>
+        <div class="btnrow"><button class="btn-ghost" id="homeEditBtn2" type="button">Kezdőlap testreszabása</button></div>
+      </div>
+    </section>
+    <h2 class="setgroup" id="grpFish">Horgászati preferenciák<span>halfajok, vizek, csalik</span></h2>
+    <section id="speciesPrefSec">
       <div class="sechead"><h2><span class="ic" data-ic="fish"></span>Halfajaim</h2></div>
       <div class="panel">
         <div class="mylist" id="myList"></div>
@@ -799,7 +883,10 @@ button{transition:transform .15s}
         <p class="hint err" id="addErr" hidden></p>
       </div>
     </section>
-
+    <section id="waterPrefSec">
+      <div class="sechead"><h2><span class="ic" data-ic="waves"></span>Vizeim</h2></div>
+      <div class="panel" id="waterPrefBox"></div>
+    </section>
     <section id="lureBoxSec">
       <div class="sechead"><h2><span class="ic" data-ic="bolt"></span><span id="lureBoxTitle">Csalitáram</span></h2></div>
       <div class="panel">
@@ -814,7 +901,7 @@ button{transition:transform .15s}
         </form>
       </div>
     </section>
-
+    <h2 class="setgroup" id="grpNotify">Értesítések<span>horgászidő, tilalmak, widget</span></h2>
     <section id="notifySec" hidden>
       <div class="sechead"><h2><span class="ic" data-ic="bell"></span>Értesítések</h2></div>
       <div class="autobk smart" id="smartBox"></div>
@@ -822,13 +909,17 @@ button{transition:transform .15s}
       <div class="flabel">Tilalmi idők</div>
       <div class="autobk" id="notifyBox"></div>
     </section>
-
     <section id="widgetSec" hidden>
       <div class="sechead"><h2><span class="ic" data-ic="sunny"></span>Kezdőképernyő-widget</h2></div>
       <div class="autobk smart" id="widgetBox"></div>
     </section>
-
-    <section>
+    <h2 class="setgroup" id="grpPrivacy">Adatvédelem<span>mi marad a telefonon, mi megy ki</span></h2>
+    <section id="privacySec">
+      <div class="sechead"><h2><span class="ic" data-ic="lock"></span>Adatvédelem</h2></div>
+      <div class="panel" id="privacyBox"></div>
+    </section>
+    <h2 class="setgroup" id="grpSync">Mentés és szinkronizálás<span>Google Drive, mappa, kézi mentés</span></h2>
+    <section id="backupSec">
       <div class="sechead"><h2><span class="ic" data-ic="shield"></span>Biztonsági mentés</h2></div>
       <div class="panel">
         <p class="hint lead">A fogásaid csak ezen a telefonon vannak. Ha elveszik vagy cserélni kell, a mentésből vissza tudod állítani őket.</p>
@@ -849,17 +940,7 @@ button{transition:transform .15s}
         </details>
       </div>
     </section>
-
-    <section id="lookSec">
-      <div class="sechead"><h2><span class="ic" data-ic="sunny"></span>Megjelenés</h2></div>
-      <div class="panel">
-        <div class="flabel">Évszak-színvilág</div>
-        <div class="chips quick-pills season-pills" id="seasonPills" role="group" aria-label="Évszak-színvilág"></div>
-        <p class="hint">Automatikusan a naptárt követi. A világos és a sötét mód ettől függetlenül a fejléc nap/hold gombjával vált (vagy a telefont követi).</p>
-      </div>
-    </section>
-
-    <section>
+    <section id="aboutSec">
       <div class="sechead"><h2><span class="ic" data-ic="info"></span>Az appról</h2></div>
       <div class="panel">
         <p class="hint">Verzió: <b id="verLine">–</b></p>
@@ -875,6 +956,7 @@ button{transition:transform .15s}
 
 <button class="fab" id="fab" type="button" aria-label="Gyors fogásrögzítés"><span data-ic="plus"></span></button>
 <div class="overlay welcome-wrap" id="welcomeWrap" hidden><div class="sheet welcome" id="welcome" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle"></div></div>
+<div class="overlay" id="prefWrap" hidden><div class="sheet pref" id="pref" role="dialog" aria-modal="true" aria-labelledby="prefTitle"></div></div>
 <div class="overlay" id="quickWrap" hidden><div class="sheet quick" id="quick" role="dialog" aria-modal="true" aria-labelledby="quickTitle"></div></div>
 <nav class="tabbar" role="tablist">
   <div class="in">
@@ -1101,7 +1183,7 @@ button{transition:transform .15s}
   function finishDelete(){if(!undoDel)return;clearTimeout(undoDel.timer);dropPhoto(undoDel.c);undoDel=null}
   /* ---------- feel: haptics and celebrations ---------- */
   function buzz(kind){if(ANDROID&&ANDROID.haptic)try{ANDROID.haptic(kind||"confirm")}catch(e){}}
-  const reducedMotion=()=>{try{return matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){return false}};
+  const reducedMotion=()=>{if(document.documentElement.dataset.motion==="reduce")return true;try{return matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){return false}};
   // a record, a level, a badge: a short confetti burst in the season's colours (only a message when motion is reduced)
   function celebrate(msg){
     buzz("success");setTimeout(()=>toast(msg),60);
@@ -1209,7 +1291,7 @@ button{transition:transform .15s}
   const TABS=["home","list","stats","community","map","more"];
   // the tab bar has 5 buttons; Statisztika is the second half of Napló (a switch at the top of both)
   const TAB_BTN={home:"home",list:"list",stats:"list",community:"community",map:"map",more:"more"},TAB_POS=["home","list","community","map","more"];
-  const reduced=()=>{try{return matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){return false}};
+  const reduced=reducedMotion;
   let enterNext=true; // the first paint animates too
   function go(tab){
     const changed=state.tab!==tab;state.tab=tab;state.confirmId=null;
@@ -1266,7 +1348,7 @@ button{transition:transform .15s}
     if(wxLv&&state.year===NOW_Y){p.append(" · Ma ");p.append(el("b",null,LEVELS[wxLv].toLowerCase()));p.append(" horgászidő")}
   }
   function renderHome(st){
-    const y=state.year;renderGreet();renderMomentum();renderBkNudge();
+    const y=state.year;applyHomeLayout();renderFavBar();renderGreet();renderMomentum();renderBkNudge();
     $("todaySec").hidden=y!==NOW_Y;if(y===NOW_Y)renderToday();
     renderDayTop();
     $("mireSec").hidden=y!==NOW_Y;if(y===NOW_Y)renderMire();
@@ -1329,7 +1411,10 @@ button{transition:transform .15s}
   }
 
   /* ---------- catches tab ---------- */
+  // a background redraw (weather arriving, sync) would replace the row under the finger and lose the swipe: it waits for the gesture's end
+  let swipeBusy=false,swipePending=false;
   function renderList(){
+    if(swipeBusy){swipePending=true;return}
     const y=state.year;
     const yearCatches=state.catches.filter(c=>c.y===y&&state.species.some(s=>s.id===c.sp));
     const af=$("activeFilters");af.replaceChildren();af.hidden=state.month==null;
@@ -1346,8 +1431,16 @@ button{transition:transform .15s}
     const keptN=shown.filter(c=>c.kept===true).length;
     $("listTitle").textContent=(y===NOW_Y?"Idei fogások":y+" fogásai")+(shown.length?" ("+shown.length+(keptN?", ebből "+keptN+" elvitt":"")+")":"");
     const box=$("catchList");box.replaceChildren();
-    if(!shown.length&&yearCatches.length){box.append(el("div","empty","Nincs a szűrésnek megfelelő fogás."));return}
-    if(!shown.length){const e=el("div","empty");e.innerHTML=state.species.length?"<b>Ebben az évben még nincs fogás.</b><br>A Kezdőlapon a + gombbal rögzíthetsz, vagy itt fent a „+ Fogás utólag” gombbal.":"<b>Még nincs halfajod.</b><br>Előbb a Kezdőlapon vegyél fel egy fajt.";box.append(e);return}
+    // empty states with the next step right there (no hunting for the button)
+    const emptyCard=(title,text,acts)=>{const e=el("div","empty-card empty-act");e.append(el("b",null,title),el("p","hint",text));
+      if(acts.length){const r=el("div","btnrow");acts.forEach(([l,fn,main])=>{const x=el("button",main?"btn-main":"btn-ghost",l);x.type="button";x.onclick=fn;r.append(x)});e.append(r)}box.append(e)};
+    if(!shown.length&&yearCatches.length){emptyCard("Nincs a szűrésnek megfelelő fogás.","Próbálj más keresést, vagy töröld a szűrőket.",
+      [["Szűrők törlése",()=>{state.q="";$("catchSearch").value="";state.filterSp=null;state.month=null;render()},true]]);return}
+    if(!shown.length){
+      if(!state.species.length)emptyCard("Még nincs halfajod.","Vegyél fel egy halfajt, és már rögzítheted is az első fogást.",[["Halfaj felvétele",()=>goSettings("speciesPrefSec"),true]]);
+      else if(state.year===NOW_Y)emptyCard("Idén még nincs fogás.","A + gombbal két koppintás egy fogás; a régebbieket utólag is beírhatod.",[["Fogás most",()=>$("fab").click(),true],["Fogás utólag",()=>openEditor({mode:"create"})]]);
+      else emptyCard("Ebben az évben nincs fogás.","Ha volt, utólag is beírhatod, a dátummal együtt.",[["Fogás utólag",()=>openEditor({mode:"create"}),true]]);
+      return}
     let lastMonth="";
     shown.forEach(c=>{
       const d=new Date(c.at),mkey=d.getFullYear()+"-"+d.getMonth();
@@ -1374,11 +1467,12 @@ button{transition:transform .15s}
     const set=v=>{card.style.transform=v?"translateX("+v+"px)":"";wrap.classList.toggle("to-right",v>0);wrap.classList.toggle("to-left",v<0);wrap.classList.toggle("armed",Math.abs(v)>=TH)};
     card.addEventListener("pointerdown",e=>{if(e.button!==0)return;x0=e.clientX;y0=e.clientY;dx=0;lock=null;id=e.pointerId;card.style.transition="none"});
     card.addEventListener("pointermove",e=>{if(x0==null||e.pointerId!==id)return;const mx=e.clientX-x0,my=e.clientY-y0;
-      if(lock==null&&(Math.abs(mx)>8||Math.abs(my)>8)){lock=Math.abs(mx)>Math.abs(my)?"x":"y";if(lock==="x")try{card.setPointerCapture(id)}catch(_){}}
+      if(lock==null&&(Math.abs(mx)>8||Math.abs(my)>8)){lock=Math.abs(mx)>Math.abs(my)?"x":"y";if(lock==="x"){swipeBusy=true;try{card.setPointerCapture(id)}catch(_){}}}
       if(lock!=="x")return;dx=Math.max(-140,Math.min(140,mx));const was=wrap.classList.contains("armed");set(dx);if(!was&&Math.abs(dx)>=TH)buzz("tap")});
-    const end=()=>{if(x0==null)return;const d=dx,l=lock;x0=null;card.style.transition="";set(0);
+    const release=()=>{swipeBusy=false;if(swipePending){swipePending=false;if(state.tab==="list")renderList()}};
+    const end=()=>{if(x0==null)return;const d=dx,l=lock;x0=null;card.style.transition="";set(0);release();
       if(l==="x"){card.dataset.swiped="1";setTimeout(()=>delete card.dataset.swiped,0);if(d>=TH)act.right();else if(d<=-TH)act.left()}};
-    card.addEventListener("pointerup",end);card.addEventListener("pointercancel",()=>{x0=null;card.style.transition="";set(0)});
+    card.addEventListener("pointerup",end);card.addEventListener("pointercancel",()=>{x0=null;card.style.transition="";set(0);release()});
     card.addEventListener("click",e=>{if(card.dataset.swiped){e.stopImmediatePropagation();e.preventDefault()}},true);
   }
 
@@ -1797,7 +1891,8 @@ button{transition:transform .15s}
     const chips=$("chips");chips.replaceChildren();
     COMMON.filter(n=>!have.has(norm(n))).forEach(n=>{const b=el("button","chip","+ "+n);b.type="button";b.onclick=()=>addSpecies(n);chips.append(b)});
     $("meSec").hidden=!window.__kapas.cfg().url;if(!$("meSec").hidden)withCommunity(C=>C.renderMe($("meSec")));
-    renderNotify();renderWidgetBox();renderAutoBk();renderLureBox();renderSeasonPills();
+    renderNotify();renderWidgetBox();renderAutoBk();renderLureBox();renderLook();renderWaterPref();renderPrivacy();
+    { const noN=$("notifySec").hidden&&$("widgetSec").hidden;$("grpNotify").hidden=noN;const nb=document.querySelector('#setNav [data-to="grpNotify"]');if(nb)nb.hidden=noN }
     $("verLine").textContent=appVersionText();
   }
 
@@ -1907,7 +2002,8 @@ button{transition:transform .15s}
     bumpId=sp;
     const id=store.addCatch({sp,at:at.toISOString(),y,t:y===NOW_Y,...(lure?{lure}:{})});
     openEditor({mode:"edit",id,fresh:true});
-    if(y===NOW_Y){
+    if(y===NOW_Y&&!autoGps())ensureWx(id);
+    else if(y===NOW_Y){
       if(ed)ed.locating=true;
       requestLoc(r=>{
         if(ed&&ed.id===id){ed.locating=false}
@@ -2571,7 +2667,7 @@ button{transition:transform .15s}
     let sp=x.sp;
     if(!sp){store.addSpecies(x.name);sp=state.species.find(s=>canon(s.name)===x.key)||data.species.find(s=>canon(s.name)===x.key);if(!sp)return}
     const P=planPrefs();P.sp=[sp.id];P.day=wxDay;P.parts=[x.part];setPlan(P);
-    setTimeout(()=>{const s=$("planSec");if(s)s.scrollIntoView({behavior:"smooth",block:"start"})},60);
+    setTimeout(()=>{const s=$("planSec");if(s)s.scrollIntoView({behavior:reducedMotion()?"auto":"smooth",block:"start"})},60);
   }
   function renderMire(){
     const box=$("mire");if(!box)return;box.replaceChildren();
@@ -2580,6 +2676,9 @@ button{transition:transform .15s}
     const wr=el("div","plan-row best-water"),lab=el("label","flabel","Víz, vízszakasz"),sel=el("select");sel.id="waterSel";lab.htmlFor="waterSel";
     WATERS.forEach(w=>{const o=el("option",null,w.name);o.value=w.id;if(w.id===W.id)o.selected=true;sel.append(o)});
     sel.onchange=()=>setWater(sel.value);wr.append(lab,sel);card.append(wr);
+    const fw=favWaters();if(fw.length>1||(fw.length===1&&fw[0]!==W.id)){const fr=el("div","chips quick-pills fav-waters");fr.setAttribute("aria-label","Kedvenc vizeim");
+      fw.forEach(id=>{const w=WATERS.find(x=>x.id===id),on=id===W.id,b=el("button","pill"+(on?" on":""),w.name);b.type="button";b.setAttribute("aria-pressed",on?"true":"false");
+        b.onclick=()=>{if(!on)setWater(id)};fr.append(b)});card.append(fr)}
     const dr=el("div","plan-row"),dc=el("div","chips quick-pills");dr.append(el("div","flabel","Mikor"),dc);
     for(let i=0;i<7;i++){const d=new Date(base);d.setDate(d.getDate()+i);const b=el("button","pill"+(wxDay===i?" on":""),i===0?"Ma":i===1?"Holnap":WDAY_S[d.getDay()].replace(".","")+" "+d.getDate()+".");
       b.type="button";b.setAttribute("aria-pressed",wxDay===i?"true":"false");b.onclick=()=>pickDay(i);dc.append(b)}
@@ -2685,7 +2784,7 @@ button{transition:transform .15s}
   function renderLureBox(){
     const list=$("lureBoxList");if(!list)return;list.replaceChildren();const L=lureBox();
     $("lureBoxTitle").textContent="Csalitáram"+(L.length?" ("+L.length+")":"");
-    if(!L.length)list.append(el("div","empty","Még nincs csali felvéve."));
+    if(!L.length)list.append(el("div","empty","Még nincs csali felvéve. Írd be lent az elsőt: elég a neve és a típusa."));
     L.forEach(l=>{const r=el("div","myrow");
       const th=el("button","lthumb-btn");th.type="button";th.setAttribute("aria-label",(lureThumb(l)?"Fotó cseréje: ":"Fotó hozzáadása: ")+l.name);th.append(lureImg(l));
       th.onclick=()=>{lurePhotoOpen=lurePhotoOpen===l.id?null:l.id;renderLureBox()};r.append(th);
@@ -3577,15 +3676,15 @@ button{transition:transform .15s}
     const act=el("div","sheet-actions");const x=el("button","btn-ghost","Mégse");x.type="button";x.onclick=closeQuick;act.append(x);box.append(act);
   }
 
-  /* ---------- first start: three short steps (species + water, Google backup, reminders) ----------
-     Only for a brand-new log; whoever has species or catches never sees it. Every step can be skipped. */
+  /* ---------- first start: short steps (species, waters, look, Google backup, reminders, a quick tour) ----------
+     Only for a brand-new log; whoever has species or catches never sees it. Every step can be skipped, and the whole tour too. */
   const WELCOME_KEY="fogasnaplo.welcome",WELCOME_SPECIES=["Balin","Süllő","Csuka","Sügér","Harcsa","Domolykó","Kősüllő","Ponty"];
   let welcome=null; // {step, pick:Set}
-  const welcomeSteps=()=>["species"].concat(hasGoogle()?["backup"]:[],hasNotify()?["notify"]:[]);
+  const welcomeSteps=()=>["species","water","look"].concat(hasGoogle()?["backup"]:[],hasNotify()?["notify"]:[],["tour"]);
   function maybeWelcome(){
     try{if(localStorage.getItem(WELCOME_KEY))return}catch(e){return}
     if(data.species.length||data.catches.length||rescued)return;
-    welcome={step:0,pick:new Set()};$("welcomeWrap").hidden=false;document.body.style.overflow="hidden";renderWelcome();
+    welcome={step:0,pick:new Set(),waters:[]};$("welcomeWrap").hidden=false;document.body.style.overflow="hidden";renderWelcome();
   }
   function closeWelcome(){welcome=null;try{localStorage.setItem(WELCOME_KEY,"1")}catch(e){}$("welcomeWrap").hidden=true;document.body.style.overflow="";render()}
   function welcomeNext(){if(!welcome)return;welcome.step++;if(welcome.step>=welcomeSteps().length)closeWelcome();else renderWelcome()}
@@ -3596,6 +3695,7 @@ button{transition:transform .15s}
     steps.forEach((_,i)=>dots.append(el("i",i===welcome.step?"on":i<welcome.step?"done":"")));box.append(dots);
     const act=el("div","sheet-actions w-actions");
     const btn=(cls,label,fn)=>{const b=el("button",cls,label);b.type="button";b.onclick=fn;act.append(b);return b};
+    if(welcome.step<steps.length-1){const sk=el("button","linkbtn w-skip","Bemutató átugrása");sk.type="button";sk.onclick=closeWelcome;box.append(sk)}
     if(kind==="species"){
       const hd=el("div","w-head");const lg=el("img");lg.src="logo.png";lg.alt="";hd.append(lg);
       const tt=el("div");const h=el("h3",null,"Üdv a Kapásban!");h.id="welcomeTitle";tt.append(h,el("div","sub","Pergető fogásnapló a magyar tilalmi időkkel és méretkorlátokkal."));hd.append(tt);box.append(hd);
@@ -3603,15 +3703,41 @@ button{transition:transform .15s}
       WELCOME_SPECIES.forEach(n=>{const on=welcome.pick.has(n),b=el("button","pill"+(on?" on":""),n);b.type="button";b.setAttribute("aria-pressed",on?"true":"false");
         b.onclick=()=>{if(on)welcome.pick.delete(n);else welcome.pick.add(n);renderWelcome()};c.append(b)});
       g.append(c,el("p","hint","Később bármikor bővítheted: Beállítások → Halfajaim."));box.append(g);
-      const r=el("div","fgroup");r.append(el("div","flabel","Hol horgászol leginkább? (a méretkorlátok miatt)"));const rc=el("div","chips quick-pills");
-      [["orszagos","Országos szabály"],["tisza","Tisza / Tisza-tó"],["duna","Duna"]].forEach(([v,l])=>{const b=el("button","pill"+(state.region===v?" on":""),l);b.type="button";
-        b.setAttribute("aria-pressed",state.region===v?"true":"false");b.onclick=()=>{state.region=v;try{localStorage.setItem("fogasnaplo.region",v)}catch(_){}renderWelcome()};rc.append(b)});
-      r.append(rc);box.append(r);
       const go2=btn("btn-main",welcome.pick.size?"Tovább":"Kihagyom",()=>{
         WELCOME_SPECIES.filter(n=>welcome.pick.has(n)).forEach(n=>{if(!data.species.some(s=>norm(s.name)===norm(n)))store.addSpecies(n)});welcomeNext()});
       const old=el("button","linkbtn w-restore","Volt már naplód? Visszaállítás");old.type="button";
       old.onclick=()=>{closeWelcome();go("more");if(hasGoogle())ANDROID.googleSignIn();else $("restoreBtn").click()};
       box.append(act,old);
+    }else if(kind==="water"){
+      const h=el("h3",null,"Hol horgászol?");h.id="welcomeTitle";box.append(h);
+      box.append(el("div","sub","Válaszd ki a kedvenc vizeidet. Az elsőhöz (★) igazodik a „Mire menj?”, az időjárás és a méretkorlátok; a többi között egy koppintással válthatsz."));
+      const c=el("div","chips quick-pills");
+      WATERS.forEach(w=>{const k=welcome.waters.indexOf(w.id),b=el("button","pill"+(k>=0?" on":""),(k===0&&welcome.waters.length>1?"★ ":"")+w.name);b.type="button";
+        b.setAttribute("aria-pressed",k>=0?"true":"false");b.onclick=()=>{if(k>=0)welcome.waters.splice(k,1);else welcome.waters.push(w.id);renderWelcome()};c.append(b)});
+      box.append(c,el("p","hint","Később: Profil → Horgászati preferenciák → Vizeim."));
+      btn("btn-main",welcome.waters.length?"Tovább":"Kihagyom",()=>{if(welcome.waters.length){setFavWaters(welcome.waters.slice());setWater(welcome.waters[0])}welcomeNext()});
+      box.append(act);
+    }else if(kind==="look"){
+      const h=el("h3",null,"Milyen legyen?");h.id="welcomeTitle";box.append(h);
+      box.append(el("div","sub","Bármikor átállíthatod: Profil → Megjelenés (ott a hangsúlyszín és a betűméret is)."));
+      const g=el("div","fgroup");g.append(el("div","flabel","Mód"));const mc=el("div","chips quick-pills");const tp=themePref();
+      [["auto","Telefon szerint"],["light","Világos"],["dark","Sötét"]].forEach(([k,l])=>{const b=el("button","pill"+(tp===k?" on":""),l);b.type="button";b.dataset.mode=k;
+        b.setAttribute("aria-pressed",tp===k?"true":"false");b.onclick=()=>{pset(THEME_KEY,k==="auto"?null:k);applyTheme();renderWelcome()};mc.append(b)});
+      g.append(mc);box.append(g);
+      const s=el("div","fgroup");s.append(el("div","flabel","Színvilág"));const sc=el("div","chips quick-pills season-pills");const sp=seasonPref();
+      [["auto","Évszak szerint"]].concat(SEASONS).forEach(([k,l])=>{const b=el("button","pill season-pill"+(sp===k?" on":""),l);b.type="button";b.dataset.season=k;
+        b.setAttribute("aria-pressed",sp===k?"true":"false");b.onclick=()=>{pset(SEASON_KEY,k==="auto"?null:k);applySeason();applyTheme();renderWelcome()};sc.append(b)});
+      s.append(sc);box.append(s);
+      btn("btn-main","Tovább",welcomeNext);box.append(act);
+    }else if(kind==="tour"){
+      const h=el("h3",null,"Ennyi az egész");h.id="welcomeTitle";box.append(h);
+      const ul=el("ul","w-tour");
+      [["plus","A + gombbal két koppintás egy fogás: csali, hal, kész. A helyet és az időjárást az app teszi hozzá."],
+       ["fish","Kezdőlap: „Mire menj?” és csaliajánló a mai időjárásra, a te csalijaidból."],
+       ["list","Napló: minden fogásod, statisztika, rekordok és kihívások."],
+       ["more","A Kezdőlap testreszabható: a kártyák sorrendje, elrejtése és a gyorselérés gombjai."]].forEach(([ic,tx])=>{const li=el("li");li.append(mkIc(ic),el("span",null,tx));ul.append(li)});
+      box.append(ul);
+      btn("btn-main","Kezdjük",closeWelcome);box.append(act);
     }else if(kind==="backup"){
       const h=el("h3",null,"Ne vesszen el egy fogás se");h.id="welcomeTitle";box.append(h);
       box.append(el("div","sub","Ha bejelentkezel a Google-fiókoddal, a naplód, a fotóid és a videóid a saját Google Drive-odra mentődnek. Új telefonon bejelentkezel, és minden visszajön."));
@@ -3669,10 +3795,181 @@ button{transition:transform .15s}
     const r=e.currentTarget.getBoundingClientRect();
     // the choice is saved at once; only the repaint waits for the transition
     try{if(pref==="auto")localStorage.removeItem(THEME_KEY);else localStorage.setItem(THEME_KEY,pref)}catch(_){}
-    swapTheme(applyTheme,r.left+r.width/2,r.top+r.height/2);
+    swapTheme(()=>{applyTheme();if(state.tab==="more")renderLook()},r.left+r.width/2,r.top+r.height/2);
   };
   window.__fnSysTheme=function(r){sysNight=!!(r&&r.night);if(themePref()==="auto")applyTheme()};
   if(!ANDROID)try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",e=>{sysNight=e.matches;if(themePref()==="auto")applyTheme()})}catch(e){}
+
+
+  /* ---------- personalization: home layout and quick access, mode, accent, font size, motion, waters, privacy ----------
+     Everything lives in this phone's localStorage (no account needed); a broken or old value falls back to the default. */
+  const pget=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+  const pset=(k,v)=>{try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}};
+  const LAYOUT_KEY="fogasnaplo.kezdolap";
+  const HOME_CARDS=[["fav","Gyorselérés"],["momentum","Lendület (sorozat, szint, napi tipp)"],["total","Fogások összesítője"],["today","Időjárás"],
+    ["daytop","A nap legjobbja"],["foryou","Ma neked (legjobb helyed)"],["mire","Mire menj?"],["plan","Mivel horgássz? (csaliajánló)"],
+    ["species","Halfajok és tilalmak"],["records","Rekordok"]];
+  const goSettings=id=>{go("more");setTimeout(()=>{const s=$(id);if(s)s.scrollIntoView({block:"start",behavior:reducedMotion()?"auto":"smooth"})},60)};
+  function homeScroll(k){
+    if(state.tab!=="home")go("home");
+    setTimeout(()=>{const s=document.querySelector('#tab-home [data-card="'+k+'"]');
+      if(!s||s.classList.contains("card-off")){toast("Ez a kártya el van rejtve. Kezdőlap testreszabása → kapcsold vissza.");return}
+      if(s.hidden){toast(state.year!==NOW_Y?"Ez csak az idei nézetben látszik.":"Ez most nem látszik.");return}
+      s.scrollIntoView({block:"start",behavior:reducedMotion()?"auto":"smooth"})},40);
+  }
+  const FAV_ACTS=[
+    ["catch","Új fogás","plus",()=>$("fab").click()],
+    ["later","Fogás utólag","calendar",()=>openEditor({mode:"create"})],
+    ["mire","Mire menj?","fish",()=>homeScroll("mire")],
+    ["plan","Csaliajánló","target",()=>homeScroll("plan")],
+    ["today","Időjárás","cloud",()=>homeScroll("today")],
+    ["list","Napló","list",()=>go("list")],
+    ["stats","Statisztika","stats",()=>go("stats")],
+    ["game","Kihívások","trophy",()=>{go("stats");setTimeout(()=>{const g=$("gameSec");if(g)g.scrollIntoView({block:"start"})},60)}],
+    ["map","Térkép","pin",()=>go("map")],
+    ["lures","Csalitár","bolt",()=>goSettings("lureBoxSec")],
+    ["backup","Mentés","shield",()=>goSettings("backupSec")],
+    ["community","Közösség","users",()=>go("community")]];
+  const FAV_DEFAULT=["later","mire","plan","stats"],FAV_MAX=6;
+  function homePref(){
+    let v=null;try{v=JSON.parse(pget(LAYOUT_KEY)||"null")}catch(e){}
+    if(!v||typeof v!=="object")v=null;
+    const ids=HOME_CARDS.map(c=>c[0]);
+    const order=v&&Array.isArray(v.order)?v.order.filter((k,i,a)=>ids.includes(k)&&a.indexOf(k)===i):[];
+    // a card added in a later version lands after its default neighbour
+    ids.forEach((k,i)=>{if(order.includes(k))return;const prev=ids.slice(0,i).reverse().find(x=>order.includes(x));order.splice(prev?order.indexOf(prev)+1:0,0,k)});
+    const off=v&&Array.isArray(v.off)?v.off.filter(k=>ids.includes(k)):[];
+    const fav=v&&Array.isArray(v.fav)?v.fav.filter((k,i,a)=>FAV_ACTS.some(x=>x[0]===k)&&a.indexOf(k)===i).slice(0,FAV_MAX):FAV_DEFAULT.slice();
+    return {order,off,fav,custom:!!v};
+  }
+  function setHomePref(p){pset(LAYOUT_KEY,JSON.stringify({v:1,order:p.order,off:p.off,fav:p.fav}));applyHomeLayout();renderFavBar()}
+  function applyHomeLayout(){
+    const p=homePref(),home=$("tab-home"),foot=$("homeFoot");
+    // the DOM is touched only when the order really changed (render() runs on many events)
+    const now=[...home.querySelectorAll(":scope > [data-card]")].map(s=>s.dataset.card);
+    if(now.join()!==p.order.filter(k=>now.includes(k)).join())p.order.forEach(k=>{const s=home.querySelector(':scope > [data-card="'+k+'"]');if(s)home.insertBefore(s,foot)});
+    home.querySelectorAll("[data-card]").forEach(s=>s.classList.toggle("card-off",p.off.includes(s.dataset.card)));
+  }
+  function renderFavBar(){
+    const box=$("favBar");if(!box)return;box.replaceChildren();const p=homePref();
+    p.fav.forEach(k=>{const a=FAV_ACTS.find(x=>x[0]===k);const b=el("button","fav");b.type="button";b.dataset.fav=k;
+      b.append(mkIc(a[2]),el("span",null,a[1]));b.onclick=()=>{buzz("tap");a[3]()};box.append(b)});
+    const ed2=el("button","fav fav-edit");ed2.type="button";ed2.setAttribute("aria-label","Gyorselérés és kezdőlap testreszabása");
+    ed2.append(mkIc("more"),el("span",null,p.fav.length?"Szerkesztés":"Gyorselérés beállítása"));ed2.onclick=openHomeEdit;box.append(ed2);
+  }
+  function openHomeEdit(){$("prefWrap").hidden=false;document.body.style.overflow="hidden";renderHomeEdit()}
+  function closeHomeEdit(){$("prefWrap").hidden=true;document.body.style.overflow="";render()}
+  $("prefWrap").addEventListener("click",e=>{if(e.target.id==="prefWrap")closeHomeEdit()});
+  function renderHomeEdit(focus){
+    const box=$("pref");box.replaceChildren();const p=homePref();
+    const h=el("h3",null,"Kezdőlap testreszabása");h.id="prefTitle";box.append(h,el("div","sub","Minden változás azonnal mentődik ezen a telefonon."));
+    const g=el("div","fgroup");g.append(el("div","flabel","Kártyák: sorrend és láthatóság"));
+    const ol=el("ol","hedit");
+    p.order.forEach((k,i)=>{
+      const name=HOME_CARDS.find(c=>c[0]===k)[1],on=!p.off.includes(k);
+      const li=el("li","herow"+(on?"":" off"));li.dataset.card=k;li.append(el("span","hname",name));
+      const mv=(d,lab,txt)=>{const b=el("button","hmove",txt);b.type="button";b.setAttribute("aria-label",name+": "+lab);b.dataset.dir=d;
+        const j=i+(d==="up"?-1:1);b.disabled=j<0||j>=p.order.length;
+        b.onclick=()=>{const o=p.order.slice();[o[i],o[j]]=[o[j],o[i]];setHomePref({...p,order:o});buzz("tap");
+          renderHomeEdit({card:k,dir:(d==="up"&&j===0)||(d==="down"&&j===o.length-1)?(d==="up"?"down":"up"):d})};return b};
+      li.append(mv("up","feljebb","↑"),mv("down","lejjebb","↓"));
+      const sw=el("button","switch"+(on?" on":""));sw.type="button";sw.setAttribute("role","switch");sw.setAttribute("aria-checked",on?"true":"false");
+      sw.setAttribute("aria-label",name+" látható");
+      sw.onclick=()=>{const off=on?p.off.concat(k):p.off.filter(x=>x!==k);setHomePref({...p,off});buzz("tap");renderHomeEdit({card:k,sw:true})};
+      li.append(sw);ol.append(li);
+    });
+    g.append(ol);box.append(g);
+    const f=el("div","fgroup");f.append(el("div","flabel","Gyorselérés (legfeljebb "+FAV_MAX+")"));const fc=el("div","chips quick-pills");
+    FAV_ACTS.forEach(([k,l])=>{const on=p.fav.includes(k),b=el("button","pill"+(on?" on":""),l);b.type="button";b.setAttribute("aria-pressed",on?"true":"false");
+      b.onclick=()=>{if(!on&&p.fav.length>=FAV_MAX){toast("Legfeljebb "+FAV_MAX+" gyorselérés fér el. Előbb vegyél ki egyet.");return}
+        setHomePref({...p,fav:on?p.fav.filter(x=>x!==k):p.fav.concat(k)});buzz("tap");renderHomeEdit({fav:k})};fc.append(b)});
+    f.append(fc,el("p","hint","A gombok a Kezdőlap tetején jelennek meg, a választott sorrendben."));box.append(f);
+    const act=el("div","sheet-actions");
+    const rs=el("button","btn-ghost","Alapértelmezett");rs.type="button";rs.disabled=!p.custom;
+    rs.onclick=()=>{pset(LAYOUT_KEY,null);applyHomeLayout();renderFavBar();renderHomeEdit();toast("Visszaállítottam az alap elrendezést.")};
+    const ok=el("button","btn-main","Kész");ok.type="button";ok.onclick=closeHomeEdit;act.append(rs,ok);box.append(act);
+    if(focus){let n=null;
+      if(focus.card){const li=box.querySelector('.herow[data-card="'+focus.card+'"]');if(li)n=focus.sw?li.querySelector(".switch"):li.querySelector('.hmove[data-dir="'+focus.dir+'"]')}
+      if(focus.fav)n=[...fc.children][FAV_ACTS.findIndex(x=>x[0]===focus.fav)];
+      if(n)n.focus()}
+  }
+  $("homeEditBtn").onclick=openHomeEdit;$("homeEditBtn2").onclick=openHomeEdit;
+
+  /* mode: automatic (the phone's), light or dark; the header button keeps flipping between the two */
+  function setMode(m){pset(THEME_KEY,m==="auto"?null:m);swapTheme(()=>{applyTheme();renderLook()},innerWidth/2,innerHeight/2)}
+  /* accent: by season (the default) or one of the prepared colours; each has a light and a dark value checked for contrast */
+  const ACCENT_KEY="fogasnaplo.accent",
+    ACCENTS=[["auto","Évszak szerint",null,null],["narancs","Narancs","#ff8350","#c4501f"],["rozsa","Rózsa","#ff8fab","#c2385a"],["borostyan","Borostyán","#ffb84d","#a9590c"],
+      ["afonya","Áfonya","#ff6f87","#b3243f"],["turkiz","Türkiz","#3fd0c0","#0f7c73"],["kek","Kék","#7aaeff","#2d63c8"],["lila","Lila","#b996ff","#7646c9"]];
+  const accentPref=()=>{const v=pget(ACCENT_KEY);return ACCENTS.some(a=>a[0]===v)?v:"auto"};
+  const FONT_KEY="fogasnaplo.betumeret",FONTS=[["90","Kisebb"],["100","Normál"],["112","Nagyobb"],["125","Legnagyobb"]];
+  const fontPref=()=>{const v=pget(FONT_KEY);return FONTS.some(f=>f[0]===v)?v:"100"};
+  const MOTION_KEY="fogasnaplo.mozgas";
+  const sysReduced=()=>{try{return matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){return false}};
+  function applyLook(){
+    const r=document.documentElement,a=accentPref(),f=fontPref();
+    if(a==="auto")delete r.dataset.accent;else r.dataset.accent=a;
+    r.style.fontSize=f==="100"?"":f+"%";
+    if(pget(MOTION_KEY)==="reduce")r.dataset.motion="reduce";else delete r.dataset.motion;
+  }
+  function renderLook(){
+    const mp=$("modePills");if(!mp)return;mp.replaceChildren();const t=themePref();
+    [["auto","Automatikus ("+(systemNight()?"sötét":"világos")+")"],["light","Világos"],["dark","Sötét"]].forEach(([k,l])=>{
+      const b=el("button","pill"+(t===k?" on":""),l);b.type="button";b.dataset.mode=k;b.setAttribute("aria-pressed",t===k?"true":"false");b.onclick=()=>setMode(k);mp.append(b)});
+    renderSeasonPills();
+    const ap=$("accentPills");ap.replaceChildren();const cur=accentPref(),light=document.documentElement.dataset.theme==="light";
+    ACCENTS.forEach(([k,l,dk,lt])=>{const b=el("button","swatch"+(cur===k?" on":""));b.type="button";b.dataset.accent=k;b.setAttribute("aria-pressed",cur===k?"true":"false");
+      const dot=el("i","dot"+(k==="auto"?" auto":""));if(k!=="auto")dot.style.background=light?lt:dk;b.append(dot,el("span",null,l));
+      b.onclick=()=>{pset(ACCENT_KEY,k==="auto"?null:k);applyLook();renderLook();buzz("tap")};ap.append(b)});
+    const fp=$("fontPills");fp.replaceChildren();const fc=fontPref();
+    FONTS.forEach(([k,l])=>{const b=el("button","pill"+(fc===k?" on":""),l);b.type="button";b.dataset.font=k;b.style.fontSize=(Number(k)/100)+"rem";
+      b.setAttribute("aria-pressed",fc===k?"true":"false");b.onclick=()=>{pset(FONT_KEY,k==="100"?null:k);applyLook();renderLook();buzz("tap")};fp.append(b)});
+    const mb=$("motionBox");mb.replaceChildren();const mine=pget(MOTION_KEY)==="reduce",sys=sysReduced(),on=mine||sys;
+    const head=el("div","smart-head"),tx=el("div");
+    tx.append(el("b",null,"Animációk csökkentése"),el("span","hint",sys&&!mine?"A telefonod beállítása szerint már csökkentve van.":"Kártyák beúszása, számlálás, konfetti és témaváltó kör helyett azonnali váltás."));
+    const sw=el("button","switch"+(on?" on":""));sw.type="button";sw.setAttribute("role","switch");sw.setAttribute("aria-checked",on?"true":"false");sw.setAttribute("aria-label","Animációk csökkentése");
+    sw.disabled=sys&&!mine;sw.onclick=()=>{pset(MOTION_KEY,mine?null:"reduce");applyLook();renderLook()};
+    head.append(tx,sw);mb.append(head);
+  }
+
+  /* favourite waters: one-tap switching in "Mire menj?", chosen here or at the first start */
+  const FAVW_KEY="fogasnaplo.vizek";
+  const favWaters=()=>{try{const v=JSON.parse(pget(FAVW_KEY)||"[]");return Array.isArray(v)?v.filter((id,i,a)=>WATERS.some(w=>w.id===id)&&a.indexOf(id)===i):[]}catch(e){return[]}};
+  const setFavWaters=l=>pset(FAVW_KEY,l.length?JSON.stringify(l):null);
+  function renderWaterPref(){
+    const box=$("waterPrefBox");if(!box)return;box.replaceChildren();const W=curWater(),fav=favWaters();
+    const r=el("div","plan-row"),lab=el("label","flabel","Alap vized"),sel=el("select");sel.id="waterPrefSel";lab.htmlFor="waterPrefSel";
+    WATERS.forEach(w=>{const o=el("option",null,w.name);o.value=w.id;if(w.id===W.id)o.selected=true;sel.append(o)});
+    sel.onchange=()=>{setWater(sel.value);toast("Alap víz: "+WATERS.find(w=>w.id===sel.value).name)};r.append(lab,sel);box.append(r);
+    box.append(el("p","hint","Ehhez igazodik a „Mire menj?”, az időjárás helye és a méretkorlát-szabály."));
+    box.append(el("div","flabel","Kedvenc vizeim"));const c=el("div","chips quick-pills");
+    WATERS.forEach(w=>{const on=fav.includes(w.id),b=el("button","pill"+(on?" on":""),w.name);b.type="button";b.setAttribute("aria-pressed",on?"true":"false");
+      b.onclick=()=>{setFavWaters(on?fav.filter(x=>x!==w.id):fav.concat(w.id));renderWaterPref()};c.append(b)});
+    box.append(c,el("p","hint","A kedvenceid között a „Mire menj?” tetején egy koppintással válthatsz."));
+  }
+
+  /* privacy: what stays on the phone, what may leave it, and the switches for it */
+  const AUTOGPS_KEY="fogasnaplo.autogps";
+  const autoGps=()=>pget(AUTOGPS_KEY)!=="0";
+  function renderPrivacy(){
+    const box=$("privacyBox");if(!box)return;box.replaceChildren();
+    const ul=el("ul","w-list priv-list");
+    ["A naplód, a fotóid és a csalitárad csak ezen a telefonon vannak (és a saját mentéseidben). A fejlesztő semmit nem kap meg belőlük.",
+     "Az időjárás a választott település alapján jön, soha nem kér helyet magától.",
+     "A Közösségbe csak az kerül, amit te osztasz meg, a bepipált mezőkkel. Pontos hely, koordináta, helynév soha."].forEach(t=>ul.append(el("li",null,t)));
+    box.append(ul);
+    const g=el("div","autobk smart"),head=el("div","smart-head"),tx=el("div"),on=autoGps();
+    tx.append(el("b",null,"Hely rögzítése gyors fogásnál"),el("span","hint",on?"A + gombbal rögzített fogáshoz a telefon a helyet is elmenti (a térképhez és a helyeidhez). Csak a naplódba kerül.":
+      "Kikapcsolva: a gyors fogás hely nélkül mentődik; a szerkesztőben kézzel bármikor megadhatod."));
+    const sw=el("button","switch"+(on?" on":""));sw.type="button";sw.setAttribute("role","switch");sw.setAttribute("aria-checked",on?"true":"false");sw.setAttribute("aria-label","Hely rögzítése gyors fogásnál");
+    sw.onclick=()=>{pset(AUTOGPS_KEY,on?"0":null);renderPrivacy()};head.append(tx,sw);g.append(head);box.append(g);
+    let n=0;try{n=JSON.parse(pget("fogasnaplo.errlog")||"[]").length}catch(e){}
+    const er=el("div","autobk");er.append(el("span",null,n?"Hibanapló: "+n+" bejegyzés. Csak akkor hagyja el a telefont, ha visszajelzést küldesz.":"A hibanapló üres."));
+    if(n){const b=el("button","no","Törlés");b.type="button";b.onclick=()=>{pset("fogasnaplo.errlog",null);toast("Hibanapló törölve.");renderPrivacy()};er.append(b)}
+    box.append(er);
+  }
+  document.querySelectorAll("#setNav button").forEach(b=>{b.onclick=()=>{const s=$(b.dataset.to);if(s)s.scrollIntoView({block:"start",behavior:reducedMotion()?"auto":"smooth"})}});
+  applyLook();
 
   /* ---------- test build: updates itself (download in the background, install when you leave the app) ---------- */
   let updInfo=null;
@@ -3704,6 +4001,7 @@ button{transition:transform .15s}
   /* ---------- back button (Android) ---------- */
   window.__fnBack=function(){
     if(welcome){welcomeNext();return true}
+    if(!$("prefWrap").hidden){closeHomeEdit();return true}
     if(window.__kapasCommunity&&window.__kapasCommunity.back())return true;
     if(!$("quickWrap").hidden){closeQuick();return true}
     if(!$("picker").hidden){closePicker();return true}

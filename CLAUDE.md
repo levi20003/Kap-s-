@@ -55,7 +55,9 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 - Helyválasztó: a fogás GPS-helyén nyílik, a jelölő előre ott van; 12-es nagyítás alatt a koppintás csak ránagyít (pontatlan jelölés ellen).
 - **Fülsáv (2026. nov.): Kezdőlap · Napló · Közösség · Térkép · Profil.** `TABS` = home, list, stats, community, map, more; `go(tab)` vált
   (`window.__fnGo` is), `render()` rajzolja az aktívat. A Statisztikának nincs gombja: a Napló tetején a „Fogások | Statisztika” váltó (`.seg`),
-  és a `TAB_BTN` szerint ilyenkor is a Napló gomb világít. A Profil (`more`) tetején a közösségi fiók (`#meSec`), alatta a régi beállítások.
+  és a `TAB_BTN` szerint ilyenkor is a Napló gomb világít. A Profil (`more`) tetején a közösségi fiók (`#meSec`), alatta a **beállításközpont**:
+  ugrógombok (`#setNav`) és öt csoport (`.setgroup`): Megjelenés (`#lookSec`) · Horgászati preferenciák (Halfajaim, Vizeim `#waterPrefSec`, Csalitáram) ·
+  Értesítések (`#notifySec`, `#widgetSec`; a csoport rejtett, ha egyik sem látszik) · Adatvédelem (`#privacySec`) · Mentés és szinkronizálás (`#backupSec`), végül Az appról.
   Kezdőlap (hős-összesítő, mai horgászidő, halfaj-számlálók, rekordok), Napló (lista, keresés, szűrők / statisztika),
   Térkép, Profil (közösségi fiók, halfajaim, értesítések, widget, biztonsági mentés, verzió). A Kezdőlapon csak az kell, ami a vízparton: régebbi fogások adatai nem.
   Új funkciónak először a helyét döntsd el, ne a Kezdőlapra tedd alapból.
@@ -152,9 +154,26 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 - **Hibanapló** (`fogasnaplo.errlog`, legfeljebb 20, ismétlődés ×n-nel): a `<head>` első szkriptje gyűjti (`error`, `unhandledrejection`,
   `window.__fnLogError`), így a fő szkript szintaxishibáját is; a natív összeomlást (`installCrashHook`) és a WebView-renderer leállását a
   `no_backup/crash.txt` őrzi, a következő induláskor `ANDROID.takeCrashes()` veszi át. Csak a visszajelző levélbe kerül (`errLogText`).
-- **Első indítás** (`#welcomeWrap`, `maybeWelcome`, `renderWelcome`): csak üres naplónál és ha `fogasnaplo.welcome` nincs; 1. halfajok + víz (régió),
-  2. Google-mentés (ha van híd), 3. értesítések (ha van). Minden lépés kihagyható, a Vissza gomb továbblép. A tesztek alapból „látottnak” veszik
-  (`b.newContext({welcome:true})` kéri).
+- **Személyre szabás** (minden helyben, `localStorage`, fiók nélkül is; hibás érték → alapérték):
+  - **Kezdőlap-elrendezés** (`fogasnaplo.kezdolap` = `{v, order, off, fav}`, `homePref`/`setHomePref`/`applyHomeLayout`): a kártyák `data-card` attribútuma
+    (`HOME_CARDS`: fav, momentum, total, today, daytop, foryou, mire, plan, species, records); a köszöntés és a mentés-emlékeztető fix. Elrejtés: `.card-off`
+    (nem a `hidden`, mert azt a renderelők állítják). Új kártya a régi mentésben az alapértelmezett szomszédja mögé kerül. Szerkesztő: `#prefWrap` lap
+    (`openHomeEdit`, ↑/↓ gombok + kapcsoló, fókusz megmarad), a Kezdőlap alján és a Megjelenésben gomb; „Alapértelmezett” törli a kulcsot.
+  - **Gyorselérés** (`#favSec`/`#favBar`, `FAV_ACTS`, legfeljebb 6, alapból `FAV_DEFAULT`): új fogás, utólag, Mire menj?, csaliajánló, időjárás, napló,
+    statisztika, kihívások, térkép, csalitár, mentés, közösség. Kezdőlapi célnál `homeScroll` (rejtett kártyánál szól).
+  - **Megjelenés** (`renderLook`): mód (Automatikus / Világos / Sötét, `setMode`, a fejléc gombja is marad), évszak-színvilág (lent), **hangsúlyszín**
+    (`fogasnaplo.accent`, `ACCENTS`, `<html data-accent>`: a `--accent*` tokeneket írja felül mindkét módban, mind a 8 évszak–mód párosításra ellenőrzött
+    kontraszttal), **betűméret** (`fogasnaplo.betumeret` 90/112/125, a gyökér `font-size`, a `body` 1rem; a fejléc fix méretű marad, hogy 320 px-en elférjen),
+    **animációk csökkentése** (`fogasnaplo.mozgas` = "reduce" → `data-motion`, `reducedMotion()` is figyeli; a telefon beállítása mellett). Mindhármat a
+    `<head>` szkript is beállítja az első rajzolás előtt (`applyLook`).
+  - **Vizeim** (`renderWaterPref`): alap víz + kedvencek (`fogasnaplo.vizek`); a „Mire menj?” tetején a kedvencek egy koppintásos pirulák (`.fav-waters`).
+  - **Adatvédelem** (`renderPrivacy`): mi marad a telefonon, „Hely rögzítése gyors fogásnál” (`fogasnaplo.autogps` = "0" → `quickCatch` nem kér helyet),
+    a hibanapló törlése.
+  - **Üres állapotok**: a Napló üres listája / üres szűrés gombbal vezet tovább (`.empty-act`: „Fogás most”, „Fogás utólag”, „Szűrők törlése”, „Halfaj felvétele”).
+- **Első indítás** (`#welcomeWrap`, `maybeWelcome`, `renderWelcome`, `welcomeSteps`): csak üres naplónál és ha `fogasnaplo.welcome` nincs;
+  1. halfajok, 2. kedvenc vizek (az első ★ lesz az alap: `setWater`, a többi `fogasnaplo.vizek`), 3. mód + színvilág, 4. Google-mentés (ha van híd),
+  5. értesítések (ha van), 6. rövid bemutató („Kezdjük”). Minden lépés kihagyható, a Vissza gomb továbblép, a „Bemutató átugrása” (`.w-skip`) bezár.
+  A tesztek alapból „látottnak” veszik (`b.newContext({welcome:true})` kéri).
 - Statisztika teteje: **év összefoglaló** (`renderYearCard`, `yearSummary`): fogásszám, az év hala, legtöbb faj, legjobb hónap, horgásznapok;
   „Évösszefoglaló megosztása” → `yearCardImage` 1080×1920-as sztori-kép (`shareDataUrl`, ugyanaz az út, mint a fogáskártyánál).
 - Statisztika: havi oszlopra koppintva a Fogások fülre ugrik, arra a hónapra szűrve (`state.month`, a Fogások fülön chip törli).
@@ -217,7 +236,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 ## Adattárolás
 
 - A fogásadatok a WebView `localStorage`-ában vannak, kulcs: **`fogasnaplo.v1`**.
-- Egyéb kulcsok: `fogasnaplo.region`, `fogasnaplo.home`, `fogasnaplo.today` (időjárás-gyorsítótár: `h` óránkénti, `d` napi), `fogasnaplo.wxplace` (időjárás helye).
+- Egyéb kulcsok: `fogasnaplo.kezdolap`, `fogasnaplo.accent`, `fogasnaplo.betumeret`, `fogasnaplo.mozgas`, `fogasnaplo.vizek`, `fogasnaplo.autogps` (személyre szabás), `fogasnaplo.region`, `fogasnaplo.home`, `fogasnaplo.today` (időjárás-gyorsítótár: `h` óránkénti, `d` napi), `fogasnaplo.wxplace` (időjárás helye).
 - A kulcsot vagy az adatformátumot ne változtasd meg migráció nélkül, különben a felhasználók elveszítik a naplójukat.
 - Fotók és videók: fogásonként `media: [{src, thumb, video?, dur?}]` (max. 12; `mediaOf(c)` olvas, `setMedia(c, list)` ír). A régi `photo: {src, thumb}`
   mező **megmarad és mindig az első fotó** (régebbi verziók és mentések miatt); a régi fogásoknak csak `photo`-juk van, a `mediaOf` ebből is listát ad.
@@ -278,7 +297,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 
 Meleg krémpapír alap, mélyzöld (Evergreen `#2F4A3A`) panelek és gombok, talpas címek (**Fraunces**, `--f-display`, 500/600, helyi woff2 + OFL a `fonts/`-ban),
 törzsszöveg Figtree. Narancs csak kiemelésre (értékelés 4–5, rekord, napív). A régi zsálya paletta (Sage `#8EA58C`, Moss, Mint) a másodlagos tónusokban él tovább.
-Világos és sötét téma: alapból a telefon módját követi (`ANDROID.isNight()`, váltáskor `__fnSysTheme`). Kézzel a fejléc nap/hold gombja váltja
+Világos és sötét téma: alapból a telefon módját követi (`ANDROID.isNight()`, váltáskor `__fnSysTheme`). Profil → Megjelenés → Mód, vagy a fejléc nap/hold gombja váltja
 (`#themeBtn`): ha a gomb a telefon módjától eltérőre vált, `fogasnaplo.theme` = `light`/`dark` (felülbírálás), ha a telefon módjára, a kulcs törlődik
 (újra követi a telefont). Váltáskor körkörös átváltás (View Transitions, ahol van). A téma `<html data-theme>`-ként él;
 a `<head>` apró szkriptje az első rajzolás előtt beállítja. `ANDROID.setTheme(light)` a rendszersávok ikonszínét és az ablak hátterét igazítja

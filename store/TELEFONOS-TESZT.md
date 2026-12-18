@@ -183,6 +183,18 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 - [ ] „A nap legjobbja” panel: hely, hal, 3 csali a fotójával (a Csalitárban fotózott csalinál a kép látszik).
 - [ ] Egy halra „Részletek a csaliajánlóban” → a „Mivel horgássz?” arra a halra, napra és napszakra áll.
 
+## 10g. Személyre szabás
+
+- [ ] Kezdőlap alján „Kezdőlap testreszabása”: egy kártyát feljebb viszel, egyet elrejtesz → bezárás után így látszik, az app újraindítása után is.
+- [ ] Gyorselérés: a Kezdőlap tetején a gombok működnek egy kézzel (Statisztika, Csaliajánló, Fogás utólag); új gomb felvétele és levétele.
+- [ ] „Alapértelmezett” → visszajön az eredeti sorrend.
+- [ ] Profil → Megjelenés: Világos / Sötét / Automatikus; a rendszersáv színe is vált.
+- [ ] Hangsúlyszín (pl. Kék): az értékelés pöttyei, a rekord, a narancs kiemelések kékek lesznek; világos és sötét módban is jól olvasható.
+- [ ] Betűméret „Legnagyobb”: minden fül olvasható, semmi nem lóg ki oldalra (a fejléc mérete marad).
+- [ ] Animációk csökkentése: fülváltáskor nincs beúszás, témaváltáskor nincs kör.
+- [ ] Adatvédelem → „Hely rögzítése gyors fogásnál” ki → a + gombos fogásnál nem kér helyet, a fogás hely nélkül mentődik.
+- [ ] Első indítás (app adatainak törlése után): halak → vizek (★ az első) → megjelenés → Google → értesítés → bemutató; „Bemutató átugrása” bármelyik lépésnél bezár.
+
 ## 11. Közösség (ha a Supabase be van állítva)
 - [ ] Profil → Közösségi fiók → **Vized, vízszakaszod** → mentés után a Kezdőlap „Mire menj?” is arra áll; a profilodon látszik.
 
