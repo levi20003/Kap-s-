@@ -118,6 +118,15 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   `checkGame` (a `sync` végén) XP-növekedéskor egyszer jelzi a szintlépést és az új jelvényt (`toast`, 0,9 mp késéssel, visszavonás-sávot nem ír felül);
   a már bejelentett állás a `fogasnaplo.kihivasok` kulcsban, első induláskor csendben indul. Színek: olíva/homok (`tailwind.config.js`).
   A Tailwind gradiens-osztályai preflight/base nélkül nem működnek: gradienshez sima CSS kell `theme()`-mel.
+- **Kihívások, célok, összefoglaló** (2026. dec., `renderEngage` a `#gameSec`-ben a régi blokk alatt; **egyik sem ad XP-t**, a `gameState` érintetlen, ezt teszt védi):
+  heti kihívás (`WEEK_POOL`, minőségi feladatok: mérés, csali, visszaengedés, két faj, napszak, fotó, új csali; `weekTask` a hét szerint determinisztikus, a múlt hetivel nem egyezik),
+  a hónap hala (`monthFish`: a választott víz rablói közül az egész hónapban nyitott, nem tilalmas), az évszak kihívása (`SEASON_TASKS`, `fishSeason`), egyéni célok
+  (a Horgászprofil `goalProgress`-e), heti összefoglaló (`weekSummary`: ez a hét, múlt hét), szezonális események (`SEASON_EVENTS`: téli süllőzés, tavaszi ébredés,
+  nyári esti balinozás, őszi rablás). „Új” jelzés 3 napig (`fogasnaplo.kihivas_latott`). Mérföldkő-, halfaj- és ritka fogás jelvények (`extraBadges`: 50/100/250 fogás,
+  5/10/15 faj, 10/30/60 nap, rabló-négyes, négy évszak, alkonyi vadász, harcsa 100 / csuka 80 / süllő 60 / balin 70 cm felett, mért hosszból) – XP nélkül.
+  `checkGame` csendes sorban jelzi a teljesített kihívást (konfetti nélkül) és az új jelvényt. A Kezdőlap lendület-kártyáján egy sor a heti kihívásról (`.mo-ch`).
+  Értesítés (Profil → Értesítések `#engageBox`, `fogasnaplo.engage` = `{weekly, challenge, season}`, **alapból mind ki**, `engageEvents` a `setReminders`-be):
+  heti összefoglaló hétfő 8:00 (csak ha volt fogás; benne az új kihívás), új kihívás hétfő/hónap/évszak elején 9:00, szezonális esemény kezdete 9:00.
 - **Visszajelzés** (Beállítások → Az appról, `#feedbackBtn`): `sendFeedback` előre kitöltött levelet nyit (`ANDROID.sendFeedback` → `ACTION_SENDTO`; levelező nélkül
   vágólapra másol). A levélben csak technikai adat van (`feedbackInfo`: verzió, képernyő, UA, téma, nyelv, fogás/halfaj darabszám), a napló, a hely és a fotók nincsenek;
   ezt teszt védi. Címzett: `FEEDBACK_EMAIL` az `index.html`-ben (üresen a felhasználó írja be); a kiadási workflow megáll, ha üres vagy ha az adatvédelmi oldalon
@@ -249,7 +258,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 ## Adattárolás
 
 - A fogásadatok a WebView `localStorage`-ában vannak, kulcs: **`fogasnaplo.v1`**.
-- Egyéb kulcsok: `fogasnaplo.kezdolap`, `fogasnaplo.accent`, `fogasnaplo.betumeret`, `fogasnaplo.mozgas`, `fogasnaplo.vizek`, `fogasnaplo.autogps` (személyre szabás), `fogasnaplo.profil` (horgászprofil), `fogasnaplo.visszajelzes` (ajánlás-visszajelzés), `fogasnaplo.region`, `fogasnaplo.home`, `fogasnaplo.today` (időjárás-gyorsítótár: `h` óránkénti, `d` napi), `fogasnaplo.wxplace` (időjárás helye).
+- Egyéb kulcsok: `fogasnaplo.engage`, `fogasnaplo.kihivas_latott` (kihívások), `fogasnaplo.kezdolap`, `fogasnaplo.accent`, `fogasnaplo.betumeret`, `fogasnaplo.mozgas`, `fogasnaplo.vizek`, `fogasnaplo.autogps` (személyre szabás), `fogasnaplo.profil` (horgászprofil), `fogasnaplo.visszajelzes` (ajánlás-visszajelzés), `fogasnaplo.region`, `fogasnaplo.home`, `fogasnaplo.today` (időjárás-gyorsítótár: `h` óránkénti, `d` napi), `fogasnaplo.wxplace` (időjárás helye).
 - A kulcsot vagy az adatformátumot ne változtasd meg migráció nélkül, különben a felhasználók elveszítik a naplójukat.
 - Fotók és videók: fogásonként `media: [{src, thumb, video?, dur?}]` (max. 12; `mediaOf(c)` olvas, `setMedia(c, list)` ír). A régi `photo: {src, thumb}`
   mező **megmarad és mindig az első fotó** (régebbi verziók és mentések miatt); a régi fogásoknak csak `photo`-juk van, a `mediaOf` ebből is listát ad.

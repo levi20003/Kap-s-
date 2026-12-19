@@ -486,14 +486,83 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
     const xp = +(await q.locator('#gameSec .gm-level .gm-num').innerText());
     ok(xp >= 80 && /Novícius Pergető|Kezdő Pergető/.test(g), 'kihívások: XP és szint (' + xp + ' XP)');
     ok((await q.locator('#gameSec .gm-streak .gm-num').innerText()) === '3' && g.includes('Leghosszabb: 3 hét'), 'kihívások: 3 hetes sorozat egymást követő hetekből');
-    ok(await q.locator('#gameSec .gm-quest').count() === 0 && !g.includes('küldetés'), 'kihívások: nincs heti küldetés (egyszerűbb app)');
-    const balin = q.locator('#gameSec .gm-badge', { hasText: 'Balin' }), rel = q.locator('#gameSec .gm-badge', { hasText: 'Fogd és engedd' });
-    ok(await balin.evaluate(e => e.classList.contains('t1')) && await rel.evaluate(e => e.classList.contains('t1')) && await q.locator('#gameSec .gm-badge.locked', { hasText: 'Harcsa' }).count() === 1,
+    ok(xp === 80, 'kihívások: az XP pontosan a régi képlet szerint (20+10+10 fogás + 2 jelvényszint × 20 = 80; az új kihívások és jelvények nem adnak XP-t), most ' + xp);
+    ok(!g.includes('küldetés') && !/kihívás[^\n]*\+\d+ XP/i.test(g), 'kihívások: nincs XP-s heti küldetés');
+    const OLD = '#gameSec > .gm-grid:not(.gm-engage) .gm-badge';
+    const balin = q.locator(OLD, { hasText: 'Balin' }), rel = q.locator(OLD, { hasText: 'Fogd és engedd' });
+    ok(await balin.evaluate(e => e.classList.contains('t1')) && await rel.evaluate(e => e.classList.contains('t1')) && await q.locator(OLD + '.locked', { hasText: 'Harcsa' }).count() === 1,
       'kihívások: Balin és fogd-és-engedd bronz, Harcsa még zárva');
     await q.locator('#fab').click(); await q.locator('#quick .pill', { hasText: 'Spintail' }).click(); await q.locator('#quick .pill', { hasText: 'Harcsa' }).click();
     await q.waitForTimeout(1200);
     const t = await q.locator('#toast').innerText();
     ok(/\+\d+ XP/.test(t) && t.includes('Új jelvény: Harcsa') && t.includes('Új jelvény: Spintail'), 'kihívások: új fogás után XP és új jelvények értesítése (' + t + ')');
+    await ctx.close();
+  }
+  // Közösségi aktivitás (helyben): heti / havi / szezonális kihívás, egyéni célok, heti összefoglaló, szezonális események,
+  // mérföldkő- és ritka jelvények (XP nélkül), választható értesítések (alapból ki)
+  {
+    const ctx = await b.newContext({ viewport: { width: 360, height: 800 } }); const q = await ctx.newPage(); q.on('pageerror', e => errs.push(e.message));
+    const now = Date.now(), ago = d => new Date(now - d * 864e5).toISOString();
+    const ws = (() => { const x = new Date(); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x })();
+    const inWeek = new Date(Math.max(ws.getTime() + 3600e3, now - 3600e3)).toISOString();
+    const catches = [{ id: 'e1', sp: 's1', at: inWeek, y: new Date(inWeek).getFullYear(), t: true, l: 105, lure: 'Gumihal', kept: false },
+      { id: 'e2', sp: 's2', at: ago(400), y: new Date(ago(400)).getFullYear(), t: true, l: 40 }];
+    await q.addInitScript(({ catches }) => {
+      if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1');
+        localStorage.setItem('fogasnaplo.v1', JSON.stringify({ species: [{ id: 's1', name: 'Harcsa' }, { id: 's2', name: 'Csuka' }], catches }));
+        localStorage.setItem('fogasnaplo.profil', JSON.stringify({ goals: [{ id: 'g', kind: 'db', n: 5 }] })); }
+      window.__rem = [];
+      window.FogasnaploAndroid = { saveThumb() { return ''; }, cleanup() {}, getLocation() {}, pickPhoto() {}, setReminders(j) { window.__rem.push(JSON.parse(j)); }, canNotify() { return true; }, enableNotifications() {} };
+    }, { catches });
+    await q.route('https://**/*', r => r.abort());
+    await q.goto(PAGE); await q.waitForTimeout(1200);
+    const mo = await q.locator('#momentumSec .mo-ch').innerText();
+    ok(/^Heti kihívás: .+ · (\d\/\d|teljesítve)$/.test(mo), 'kihívások: a Kezdőlap lendület-kártyáján egy csendes sor a heti kihívásról (' + mo + ')');
+    await q.evaluate(() => window.__fnGo('stats')); await q.waitForTimeout(250);
+    const E = q.locator('#gameSec .gm-engage');
+    const rows = E.locator('.gm-card').first().locator('.gm-ch');
+    const labels = (await rows.locator('.gm-chk').allTextContents()).map(x => x.toLocaleLowerCase('hu'));
+    ok(labels.length >= 2 && labels[0] === 'heti kihívás', 'kihívások: heti kihívás az első (' + labels.join(', ') + ')');
+    ok(labels.some(l => /kihívása$/i.test(l)), 'kihívások: van szezonális kihívás');
+    const wk = await rows.first().locator('b').innerText();
+    ok(['Mérd meg', 'Csalinapló', 'Fogd és engedd', 'Két faj', 'Hajnal vagy alkony', 'Fotó a vízpartról', 'Új csali'].includes(wk), 'kihívások: minőségi heti feladat (' + wk + '), nem darabszám');
+    const open = await rows.evaluateAll(rs => rs.filter(r => !r.classList.contains('done')).map(r => !!r.querySelector('.gm-new')));
+    ok(open.length >= 1 && open.every(Boolean) && await rows.locator('.gm-new').count() === open.length, 'kihívások: a még nem teljesített új kihívás „Új” jelzést kap (' + open.length + ')');
+    const et = await E.innerText();
+    ok(et.includes('Nem jár értük XP'), 'kihívások: átlátható, hogy nem jár XP');
+    ok(/Idén 5 fogás/.test(et) && /1\/5|1 db/.test(et), 'kihívások: az egyéni cél (Horgászprofil) haladása a naplóból');
+    ok(/Ez a hét[\s\S]*1 fogás, 1 faj \(Harcsa\), a legnagyobb 105 cm-es harcsa, 1 visszaengedve/.test(et) && et.includes('Múlt hét'), 'kihívások: heti összefoglaló');
+    ok(await E.locator('.gm-events .gm-ev').count() >= 1, 'kihívások: szezonális esemény (a futó vagy a következő)');
+    const rare = E.locator('.gm-badge', { hasText: 'Harcsa 100 cm felett' }), pike = E.locator('.gm-badge', { hasText: 'Csuka 80 cm felett' });
+    ok(!(await rare.evaluate(e => e.classList.contains('locked'))) && await pike.evaluate(e => e.classList.contains('locked')) && (await pike.innerText()).includes('Eddig: 40 cm'), 'kihívások: ritka fogás jelvény mért hosszból (harcsa 105 cm megvan, csuka 40 cm még nincs)');
+    const xp = +(await q.locator('#gameSec .gm-level .gm-num').innerText());
+    // old formula: e1 10+5+3+5 = 23, e2 10+5 = 15; release badge 1 tier + 20; no Harcsa/Csuka count badges beyond tier 1: Harcsa 1 (+20), Csuka 1 (+20)
+    ok(xp === 23 + 15 + 20 + 20 + 20, 'kihívások: az új jelvények nem adnak XP-t (' + xp + ' XP)');
+    // seen 4 days ago: no longer "new"
+    await q.evaluate(() => { const m = JSON.parse(localStorage.getItem('fogasnaplo.kihivas_latott')); Object.keys(m).forEach(k => m[k] -= 4 * 864e5); localStorage.setItem('fogasnaplo.kihivas_latott', JSON.stringify(m)); window.__fnGo('home'); window.__fnGo('stats'); });
+    await q.waitForTimeout(150);
+    ok(await q.locator('#gameSec .gm-engage .gm-new').count() === 0, 'kihívások: 3 nap után már nem „Új”');
+    ok(await q.evaluate(() => !JSON.parse(localStorage.getItem('fogasnaplo.v1')).challenges && Object.keys(JSON.parse(localStorage.getItem('fogasnaplo.v1'))).every(k => ['species', 'catches', 'rev', 'lures', 'trips'].includes(k))), 'kihívások: a napló formátuma nem változik');
+    // notifications: all off by default, each one separately
+    await q.evaluate(() => window.__fnGo('more')); await q.waitForTimeout(250);
+    const box = q.locator('#engageBox');
+    ok(await box.isVisible() && await box.locator('input[type=checkbox]:checked').count() === 0 && await box.locator('input[type=checkbox]').count() === 3, 'értesítések: kihívás / összefoglaló / szezon, alapból mind ki');
+    const last = () => q.evaluate(() => (window.__rem[window.__rem.length - 1] || []).map(e => e.title));
+    ok(!(await last()).some(t => /heted|kihívás|Szezonális|hónap hala/.test(t)), 'értesítések: kikapcsolva nem ütemez semmit');
+    await box.locator('input[data-k=challenge]').check(); await q.waitForTimeout(150);
+    let tl = await last();
+    ok(tl.some(t => t.startsWith('Új heti kihívás: ')) && tl.some(t => /kihívása: /.test(t)) && !tl.some(t => /heted/.test(t)), 'értesítések: új kihívás bekapcsolva (' + tl.join(' | ') + ')');
+    await box.locator('input[data-k=weekly]').check(); await q.waitForTimeout(150);
+    const evs = await q.evaluate(() => window.__rem[window.__rem.length - 1]);
+    const wkEv = evs.find(e => e.title === 'A heted a vízparton');
+    ok(wkEv && new Date(wkEv.at).getDay() === 1 && new Date(wkEv.at).getHours() === 8 && wkEv.text.includes('1 fogás') && wkEv.text.includes('Az új heti kihívás'), 'értesítések: heti összefoglaló hétfő 8:00, benne az új kihívás');
+    ok(!evs.some(e => e.title.startsWith('Új heti kihívás')), 'értesítések: hétfőn egy értesítés, nem kettő');
+    await box.locator('input[data-k=season]').check(); await q.waitForTimeout(150);
+    ok((await last()).some(t => t.startsWith('Szezonális esemény: ')), 'értesítések: szezonális esemény');
+    ok(JSON.parse(await q.evaluate(() => localStorage.getItem('fogasnaplo.engage'))).season === true, 'értesítések: a beállítás a fogasnaplo.engage kulcsban');
+    for (const k of ['challenge', 'weekly', 'season']) await box.locator('input[data-k=' + k + ']').uncheck();
+    await q.waitForTimeout(150);
+    ok(await q.evaluate(() => localStorage.getItem('fogasnaplo.engage')) === null && !(await last()).some(t => /heted|kihívás|Szezonális|hónap hala/.test(t)), 'értesítések: mind kikapcsolva újra csend');
     await ctx.close();
   }
   // feedback email with device diagnostics

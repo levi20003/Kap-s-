@@ -132,6 +132,19 @@
   .gm-tiers { @apply mt-1 flex gap-1; }
   .gm-tiers i { @apply h-1.5 w-5 rounded-full bg-zinc-700 light:bg-zinc-300; }
   .gm-tiers i.on { @apply bg-olive-400 light:bg-olive-600; }
+  /* challenges, weekly summary, seasonal events (no XP) */
+  .gm-engage { @apply mt-3; }
+  .gm-chhead { @apply flex items-center gap-2; }
+  .gm-chk { @apply text-xs font-semibold uppercase tracking-wider text-olive-400 light:text-olive-700; }
+  .gm-new { @apply rounded-full px-2 py-0.5 text-xs font-bold; background: var(--accent); color: var(--accent-ink); }
+  .gm-ch .gm-qt b { @apply text-base font-semibold; }
+  .gm-quest.gm-ch.done .gm-qt span { text-decoration: none; }
+  .gm-sumrow, .gm-ev { @apply flex w-full flex-col gap-1; }
+  .gm-sumrow + .gm-sumrow, .gm-ev + .gm-ev { @apply border-t pt-2 border-emerald-900/30 light:border-zinc-200; }
+  .gm-ev .spec { @apply self-start; }
+  .gm-engage .gm-badge .spec { white-space: normal; max-width: 100%; }
+  .gm-bhint { overflow-wrap: anywhere; }
+  .gm-badge.rare.t3 .gm-bic { background: var(--accent); color: var(--accent-ink); }
   .gm-help summary { @apply cursor-pointer py-1 text-sm font-semibold text-olive-400 light:text-olive-700; }
   .gm-help p { @apply mt-2; }
 
@@ -299,6 +312,7 @@
   .mo-ltxt span { @apply text-sm; color: var(--muted); }
   .mo-msg { @apply text-sm; color: var(--muted); }
   .mo-msg.warn { @apply font-semibold; color: var(--accent-txt); }
+  .mo-ch { @apply mt-1 text-xs font-semibold; color: var(--muted); }
   .mo-quest { @apply flex flex-col gap-1.5 rounded-2xl px-3 py-2.5; background: var(--tint); }
   .mo-qtxt { @apply flex items-center justify-between gap-2 text-sm; }
   .mo-qtxt b { @apply flex-none rounded-full px-2 py-0.5 text-xs font-bold; background: var(--ok-soft); color: var(--ok); }

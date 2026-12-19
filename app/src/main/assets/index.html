@@ -943,6 +943,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       <div class="sechead"><h2><span class="ic" data-ic="bell"></span>Értesítések</h2></div>
       <div class="autobk smart" id="smartBox"></div>
       <div class="autobk smart" id="pinBox" hidden></div>
+      <div class="autobk smart" id="engageBox"></div>
       <div class="flabel">Tilalmi idők</div>
       <div class="autobk" id="notifyBox"></div>
     </section>
@@ -2956,7 +2957,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     "Napsütésben mélyebben, borúban és alkonyatkor a felszín közelében is próbálkozz.",
     "Fonott zsinórnál fluorocarbon előke: kopásálló és kevésbé látható.",
     "Az élesített horog több halat jelent: dobás előtt nézd meg a hegyét.",
-    "Rögzítsd a sikertelen napokat is (Horgászat-mód): így látszik, mi működik igazán.",
+    "Jegyezd fel a hossz mellé a csalit és a napszakot is: a Mintázataid ebből mutatja meg, mi működik nálad.",
     "Esti rablásnál a felszín közelében, gyorsan vezetett csali hozza a kapást.",
     "Sügérnél kisebb csali, rövid rángatás és sok szünet: a szünetben jön a kapás.",
     "Csukára a növényzet szélén, lassú, akadozó vezetéssel próbálkozz.",
@@ -2970,7 +2971,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     "Erős lökéses szélben a nehezebb, kompakt csali (wobbler, kanál) dobható messzebbre.",
     "Hajnalban az első órában a part menti sekélyben is vadászik a ragadozó.",
     "Ha követik a csalit, de nem ütnek: válts színt vagy méretet, vagy állj meg egy pillanatra.",
-    "A heti küldetésekkel extra XP jár: nézd meg a Statisztika fülön, mi van még hátra.",
+    "A heti kihívás a Statisztika fülön minden hétfőn újat kér: mérést, új csalit, más napszakot. XP nem jár érte, tapasztalat igen.",
     "Napi limit: fajonként 3, összesen 5 elvitt hal (Duna: 2/4). Az app figyelmeztet."
   ];
   function dailyTip(d){const s=new Date(d.getFullYear(),0,0),n=Math.floor((d-s)/864e5);return DAILY_TIPS[n%DAILY_TIPS.length]}
@@ -2994,6 +2995,8 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     // the streak's message: the one place it nudges
     card.append(el("div","mo-msg"+(G.active?"":" warn"),G.active?"Ezen a héten is fogtál, a sorozat él. Szép!":
       G.streak?"Ezen a héten még nincs fogásod: vasárnapig mentsd meg a "+G.streak+" hetes sorozatot!":"Fogj halat ezen a héten, és indul a sorozatod."));
+    const wc=challenges(now)[0];
+    card.append(el("div","mo-ch",wc.label+": "+wc.title+" · "+(wc.done?"teljesítve":wc.have+"/"+wc.n)));
     box.append(card);
     const tip=el("div","mo-tip");const ti=el("span","mo-tipic");ti.append(mkIc("sparkles"));tip.append(ti);
     const tt=el("div");tt.append(el("b",null,"Napi tipp"),el("span",null,dailyTip(now)));tip.append(tt);box.append(tip);
@@ -3025,20 +3028,202 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       const dots=el("div","gm-tiers");b.tiers.forEach((_,i)=>dots.append(el("i",i<b.tier?"on":"")));c.append(dots);
       c.setAttribute("aria-label",b.group+": "+b.name+(b.tier?", "+TIER_NAMES[b.tier-1]+" szint":", még zárva"));bg.append(c)});
     bc.append(bg);grid.append(bc);box.append(grid);
+    renderEngage(box);
     const d=el("details","gm-help");d.append(el("summary",null,"Hogyan jár az XP?"));
-    d.append(el("p","hint","Fogás 10 XP; hossz vagy súly +5, csali +3, hely +3, fotó vagy videó +5, visszaengedett hal +5. Minden jelvényszint +20. "+
-      "A heti sorozathoz hetente (hétfőtől vasárnapig) legalább egy fogás kell."));box.append(d);
+    d.append(el("p","hint","Fogás 10 XP; hossz vagy súly +5, csali +3, hely +3, fotó vagy videó +5, visszaengedett hal +5. Minden jelvényszint +20 (a fenti jelvények). "+
+      "A heti sorozathoz hetente (hétfőtől vasárnapig) legalább egy fogás kell."),
+      el("p","hint","A kihívásokért, a célokért és a mérföldkő- és ritka fogás jelvényekért nem jár XP: így a szintek ugyanúgy számolódnak, mint eddig, "+
+      "és nem éri meg több halat felírni, mint amennyit fogtál. A heti kihívás hetente, a hónap hala havonta, az évszak kihívása évszakonként változik; mindenkinek ugyanaz."));box.append(d);
+  }
+  /* ---------- Kihívások: heti, havi halfaj, szezonális; egyéni célok, heti összefoglaló, szezonális események, mérföldkövek ----------
+     Mind a naplóból számolódik, semmi új nem kerül a naplóba, és egyik sem ad XP-t: a szintek egyensúlya (gameState) változatlan.
+     A feladatok a minőséget kérik (mérés, csali, fotó, visszaengedés, új faj, napszak), nem a darabszámot; egy kihagyott hét nem büntet.
+     fogasnaplo.kihivas_latott: mikor látta először az aktuális kihívást (az „Új” jelzéshez, 3 napig). */
+  const SEEN_KEY="fogasnaplo.kihivas_latott",ENGAGE_KEY="fogasnaplo.engage";
+  const MONTH_FULL=["január","február","március","április","május","június","július","augusztus","szeptember","október","november","december"];
+  const SEASON_NAMES={tavasz:"Tavasz",nyar:"Nyár",osz:"Ősz",tel:"Tél"};
+  function fishSeason(d){const m=d.getMonth(),y=d.getFullYear();
+    const id=m>=2&&m<=4?"tavasz":m>=5&&m<=7?"nyar":m>=8&&m<=10?"osz":"tel",sy=id==="tel"&&m<2?y-1:y,start={tavasz:2,nyar:5,osz:8,tel:11}[id];
+    return{id,name:SEASON_NAMES[id],key:id+"-"+sy,a:new Date(sy,start,1),b:new Date(sy,start+3,0,23,59,59,999)}}
+  const gameCatches=()=>state.catches.filter(c=>state.species.some(s=>s.id===c.sp));
+  const inSpan=(c,a,b)=>{const t=new Date(c.at).getTime();return t>=a.getTime()&&t<=b.getTime()};
+  const partOf=c=>{try{return partAt(new Date(c.at),coordsOf(c)||undefined)}catch(e){return"nappal"}};
+  const edgeHour=c=>{const p=partOf(c);return p==="hajnal"||p==="alkony"};
+  const predKeys=()=>new Set(["Balin","Süllő","Csuka","Harcsa","Sügér","Domolykó","Kősüllő"].map(canon));
+  const WEEK_POOL=[
+    {id:"meres",t:"Mérd meg",d:"Rögzíts 2 fogást hosszal vagy súllyal: így látszik, hogyan fejlődsz.",n:2,f:cs=>cs.filter(c=>c.l||c.w).length},
+    {id:"csali",t:"Csalinapló",d:"Írd be a csalit 2 fogásnál: ebből tanul a csaliajánló.",n:2,f:cs=>cs.filter(c=>c.lure).length},
+    {id:"enged",t:"Fogd és engedd",d:"Engedj vissza egy halat kíméletesen: nedves kézzel, röviden a levegőn.",n:1,f:cs=>cs.filter(c=>c.kept===false).length},
+    {id:"ketfaj",t:"Két faj",d:"Fogj két különböző halfajt a héten.",n:2,f:cs=>new Set(cs.map(c=>c.sp)).size},
+    {id:"napszak",t:"Hajnal vagy alkony",d:"Próbáld ki a hajnali vagy az esti órát: egy fogás napkelte vagy napnyugta körül.",n:1,f:cs=>cs.filter(edgeHour).length},
+    {id:"foto",t:"Fotó a vízpartról",d:"Egy fogás fotóval: jövőre is látod, mekkora volt.",n:1,f:cs=>cs.filter(c=>mediaOf(c).length).length},
+    {id:"ujcsali",t:"Új csali",d:"Fogj halat olyan csalival, amivel idén még nem fogtál.",n:1,f:(cs,all,a)=>{
+      const old=new Set(all.filter(c=>c.lure&&new Date(c.at)<a&&new Date(c.at).getFullYear()===a.getFullYear()).map(c=>norm(c.lure)));
+      return new Set(cs.filter(c=>c.lure&&!old.has(norm(c.lure))).map(c=>norm(c.lure))).size}}];
+  // the week's task: the same for the whole week (and for everyone with the app), never the same as last week's
+  function weekTask(ws){const pick=w=>Math.floor(seeded("het-"+ymd(w))()*WEEK_POOL.length);
+    const prev=new Date(ws);prev.setDate(prev.getDate()-7);let i=pick(ws);if(i===pick(prev))i=(i+1)%WEEK_POOL.length;return WEEK_POOL[i]}
+  // the month's fish: a predator of the chosen water that is open the whole month (no closed or no-take season in it)
+  function monthFish(d){
+    const y=d.getFullYear(),m=d.getMonth(),last=new Date(y,m+1,0).getDate(),w=curWater();
+    const open=w.fish.map(k=>FISH_NAME[k]).filter(Boolean).filter(n=>{const r=ruleFor(n);if(!r)return true;
+      for(let i=1;i<=last;i++){const day=new Date(y,m,i);if(r.periods.some(x=>spanAt(x,day)))return false}return true});
+    if(!open.length)return null;return{name:open[Math.floor(seeded("ho-"+y+"-"+m+"-"+w.id)()*open.length)],water:w.name}}
+  const SEASON_TASKS={
+    tavasz:{t:"Tavaszi nyitány",d:"Mérj meg 5 fogást tavasszal (hossz vagy súly): a tilalmak után így indul jól a szezon.",n:5,f:cs=>cs.filter(c=>c.l||c.w).length},
+    nyar:{t:"Nyári esti órák",d:"3 fogás napkelte vagy napnyugta körül: nyáron ilyenkor a legélénkebb a rablás.",n:3,f:cs=>cs.filter(edgeHour).length},
+    osz:{t:"Őszi ragadozók",d:"Fogj 3 különböző ragadozó halat ősszel (balin, süllő, csuka, harcsa, sügér…).",n:3,f:cs=>{const P=predKeys();return new Set(cs.map(c=>canon(spName(c.sp))).filter(k=>P.has(k))).size}},
+    tel:{t:"Téli kitartás",d:"Fogj halat 3 különböző napon a télen: hideg vízben lassan, a fenék közelében.",n:3,f:cs=>new Set(cs.map(c=>ymd(new Date(c.at)))).size}};
+  // seasonal events: calendar periods with a short, practical note (month, day; winter runs over new year)
+  const SEASON_EVENTS=[
+    {id:"teli-suello",a:[12,1],b:[2,29],t:"Téli süllőzés",d:"Lassú, fenékközeli vezetés, kisebb gumihal; a mély, lassú víz a kulcs. Nézd a csuka tilalmát (febr.–márc.)."},
+    {id:"tavaszi-ebredes",a:[3,15],b:[4,30],t:"Tavaszi ébredés",d:"A sekély, gyorsan melegedő víz élénkül először. Sok faj tilalma most kezdődik: nézd meg a Halfajok kártyán."},
+    {id:"nyari-balin",a:[6,15],b:[8,31],t:"Nyári esti balinozás",d:"Napnyugta körül a felszín közelében, gyorsan vezetett csalival. Melegben a hajnal is jó."},
+    {id:"oszi-rablas",a:[9,15],b:[11,30],t:"Őszi rablás",d:"A hűlő vízben a ragadozók zabálnak a télre: egész nap érdemes próbálkozni."}];
+  function seasonEvents(now){
+    const out=[];[now.getFullYear()-1,now.getFullYear(),now.getFullYear()+1].forEach(y=>SEASON_EVENTS.forEach(e=>{
+      const wrap=e.b[0]<e.a[0],a=dayOf(y,e.a[0],e.a[1]),b=dayOf(wrap?y+1:y,e.b[0],e.b[1]);b.setHours(23,59,59,999);out.push({...e,a,b,key:e.id+"-"+y})}));
+    return out.sort((x,y)=>x.a-y.a);
+  }
+  // all challenges of a moment (now by default): the week's task, the month's fish, the season's task; progress from the log
+  function challenges(now){
+    now=now||new Date();const all=gameCatches(),out=[];
+    const ws=weekStart(now),we=new Date(ws);we.setDate(we.getDate()+7);we.setMilliseconds(-1);
+    const wt=weekTask(ws),wcs=all.filter(c=>inSpan(c,ws,we));
+    out.push({kind:"het",key:"het-"+ymd(ws),label:"Heti kihívás",title:wt.t,text:wt.d,have:Math.min(wt.n,wt.f(wcs,all,ws)),n:wt.n,until:we,span:"hétfőtől vasárnapig"});
+    const ms=new Date(now.getFullYear(),now.getMonth(),1),me=new Date(now.getFullYear(),now.getMonth()+1,0,23,59,59,999),mf=monthFish(now);
+    if(mf){const have=all.filter(c=>inSpan(c,ms,me)&&isSp(c,mf.name)).length;
+      out.push({kind:"ho",key:"ho-"+ms.getFullYear()+"-"+ms.getMonth()+"-"+mf.name,label:"A hónap hala",title:mf.name,sp:mf.name,
+        text:"Ebben a hónapban egész hónapban fogható ("+mf.water+"). Fogj legalább egyet, bárhol: mérd meg, és tartsd be a méretkorlátot.",have:Math.min(1,have),n:1,until:me,span:MONTH_FULL[ms.getMonth()]})}
+    const s=fishSeason(now),st=SEASON_TASKS[s.id],scs=all.filter(c=>inSpan(c,s.a,s.b));
+    out.push({kind:"szezon",key:"szezon-"+s.key,label:s.name+" kihívása",title:st.t,text:st.d,have:Math.min(st.n,st.f(scs)),n:st.n,until:s.b,span:fmtDM(s.a)+" – "+fmtDM(s.b)});
+    out.forEach(c=>c.done=c.have>=c.n);return out;
+  }
+  function seenMap(){try{const j=JSON.parse(localStorage.getItem(SEEN_KEY)||"{}");return j&&typeof j==="object"&&!Array.isArray(j)?j:{}}catch(e){return{}}}
+  // "Új": a challenge first seen less than 3 days ago (the first view records the time); old keys are dropped
+  function markSeen(list){const m=seenMap(),now=Date.now(),out={};let ch=false;
+    list.forEach(c=>{if(typeof m[c.key]==="number")out[c.key]=m[c.key];else{out[c.key]=now;ch=true}});
+    if(ch||Object.keys(m).length!==Object.keys(out).length)try{localStorage.setItem(SEEN_KEY,JSON.stringify(out))}catch(e){}
+    return k=>now-out[k]<3*864e5}
+  // a week in numbers: catches, species, measured, released, days, the biggest measured fish
+  function weekSummary(ws){
+    const we=new Date(ws);we.setDate(we.getDate()+7);we.setMilliseconds(-1);const cs=gameCatches().filter(c=>inSpan(c,ws,we));
+    const best=cs.filter(c=>+c.l>0).sort((a,b)=>b.l-a.l)[0];
+    return{n:cs.length,species:[...new Set(cs.map(c=>spName(c.sp)))],measured:cs.filter(c=>c.l||c.w).length,released:cs.filter(c=>c.kept===false).length,
+      days:new Set(cs.map(c=>ymd(new Date(c.at)))).size,best:best?{name:spName(best.sp),l:best.l}:null,ws,we}}
+  const summaryText=S=>S.n?[S.n+" fogás, "+S.species.length+" faj ("+S.species.slice(0,3).join(", ")+(S.species.length>3?"…":"")+")",
+    S.best?"a legnagyobb "+S.best.l+" cm-es "+S.best.name.toLocaleLowerCase("hu"):"",S.released?S.released+" visszaengedve":""].filter(Boolean).join(", ")+".":"";
+  // milestone, species, rare badges: shown next to the old ones, but they give no XP (so levels stay where they were)
+  function extraBadges(){
+    const cs=gameCatches();if(extraBadges._k===state.catches&&extraBadges._n===cs.length)return extraBadges._v;
+    const sp=c=>canon(spName(c.sp)),maxL=n=>Math.max(0,...cs.filter(c=>sp(c)===canon(n)).map(c=>+c.l||0));
+    const yrs=new Map();cs.forEach(c=>{const y=new Date(c.at).getFullYear();if(!yrs.has(y))yrs.set(y,[]);yrs.get(y).push(c)});
+    const bestYear=f=>Math.max(0,...[...yrs.values()].map(f));
+    const out=[
+      {id:"x-fogas",group:"Mérföldkő",name:"Hosszú napló",icon:"notebook",n:cs.length,tiers:[50,100,250],unit:"fogás"},
+      {id:"x-fajok",group:"Mérföldkő",name:"Fajgyűjtő",icon:"leaf",n:new Set(cs.map(sp)).size,tiers:[5,10,15],unit:"faj"},
+      {id:"x-napok",group:"Mérföldkő",name:"Vízparti napok",icon:"sunny",n:new Set(cs.map(c=>ymd(new Date(c.at)))).size,tiers:[10,30,60],unit:"horgásznap"},
+      {id:"x-negyes",group:"Halfaj",name:"Rabló-négyes",icon:"fish",n:bestYear(l=>["Balin","Süllő","Csuka","Harcsa"].filter(n=>l.some(c=>sp(c)===canon(n))).length),tiers:[4],unit:"faj",hint:"balin, süllő, csuka és harcsa egy éven belül"},
+      {id:"x-evszak",group:"Halfaj",name:"Négy évszak",icon:"calendar",n:bestYear(l=>new Set(l.map(c=>fishSeason(new Date(c.at)).id)).size),tiers:[4],unit:"évszak",hint:"tavasz, nyár, ősz és tél egy éven belül"},
+      {id:"x-alkony",group:"Halfaj",name:"Alkonyi vadász",icon:"sunset",n:cs.filter(edgeHour).length,tiers:[5,15,40],unit:"fogás",hint:"napkelte vagy napnyugta körül"}];
+    [["Harcsa",100],["Csuka",80],["Süllő",60],["Balin",70]].forEach(([n,cm])=>{const b=maxL(n);
+      out.push({id:"x-ritka-"+canon(n),group:"Ritka fogás",name:n+" "+cm+" cm felett",icon:"trophy",n:b>=cm?1:0,tiers:[1],unit:"mért hal",rare:true,best:b,cm})});
+    out.forEach(b=>b.tier=b.tiers.filter(t=>b.n>=t).length);
+    extraBadges._k=state.catches;extraBadges._n=cs.length;extraBadges._v=out;return out;
+  }
+  function badgeTile(b){
+    const multi=b.tiers.length>1,c=el("div","gm-badge"+(b.tier?" t"+(multi?b.tier:3):" locked")+(b.rare?" rare":""));
+    const ic=el("span","gm-bic");ic.innerHTML=icoSvg(b.tier?b.icon:"lock");c.append(ic,el("b",null,b.name),el("span","gm-bk",b.group));
+    const nextT=b.tiers[b.tier];
+    c.append(el("span","spec",b.rare?(b.tier?"Megvan: "+b.best+" cm":b.best?"Eddig: "+b.best+" cm":"Még nincs mért hal"):
+      multi?(b.tier?TIER_NAMES[b.tier-1]+(nextT?" · "+b.n+"/"+nextT:" · kész"):b.n+"/"+b.tiers[0]+" "+b.unit):(b.tier?"Megszerezve":b.n+"/"+b.tiers[0]+" "+b.unit)));
+    if(multi){const dots=el("div","gm-tiers");b.tiers.forEach((_,i)=>dots.append(el("i",i<b.tier?"on":"")));c.append(dots)}
+    if(b.hint)c.append(el("span","gm-bk gm-bhint",b.hint));
+    c.setAttribute("aria-label",b.group+": "+b.name+(b.tier?", megszerezve":", még zárva")+(b.hint?" ("+b.hint+")":""));return c;
+  }
+  function chRow(c,isNew){
+    const r=el("div","gm-quest gm-ch"+(c.done?" done":""));const ck=el("span","gm-check");ck.innerHTML=icoSvg(c.done?"check":c.kind==="ho"?"fish":c.kind==="szezon"?"leaf":"target");r.append(ck);
+    const t=el("div","gm-qt");const hd=el("div","gm-chhead");hd.append(el("span","gm-chk",c.label));if(isNew&&!c.done)hd.append(el("span","gm-new","Új"));
+    t.append(hd,el("b",null,c.title),el("span","gm-sub",c.text));
+    const bar=el("div","gm-bar sm"),i=el("i");i.style.width=Math.round(c.have/c.n*100)+"%";bar.append(i);t.append(bar);
+    t.append(el("span","gm-sub",c.done?"Teljesítve · "+c.span:c.have+"/"+c.n+" · "+c.span));r.append(t);return r;
+  }
+  function renderEngage(box){
+    const now=new Date(),list=challenges(now),isNew=markSeen(list);
+    const sec=el("div","gm-grid gm-engage");
+    const ch=el("div","gm-card gm-full");ch.append(el("div","gm-k","Kihívások"));const q=el("div","gm-quests");list.forEach(c=>q.append(chRow(c,isNew(c.key))));ch.append(q);
+    ch.append(el("p","gm-sub","Nem jár értük XP, és nem kell mindet teljesíteni: arra valók, hogy kipróbálj valami újat. Csak valódi fogást rögzíts."));sec.append(ch);
+    // personal goals (Profil → Horgászprofil): their progress from the log
+    const goals=angProfile().goals,gc=el("div","gm-card gm-full gm-goals");gc.append(el("div","gm-k","Egyéni céljaim"));
+    if(goals.length){const gq=el("div","gm-quests");goals.forEach(g=>{const p=goalProgress(g);
+      gq.append(chRow({kind:"cel",label:"Idei cél",title:p.txt.charAt(0).toLocaleUpperCase("hu")+p.txt.slice(1),text:"",have:Math.min(p.n,p.have),n:p.n,done:p.done,span:g.kind==="meret"?(p.have?"eddig "+p.have+" cm":"még nincs mért hal"):p.have+" "+p.unit},false))});gc.append(gq)}
+    else gc.append(el("p","gm-sub","Még nincs saját célod. Egy idei cél (pl. 30 fogás, egy 60 cm-es süllő, 5 faj) segít, hogy legyen mire figyelni."));
+    const gb=el("button","btn-ghost",goals.length?"Célok szerkesztése":"Cél kitűzése");gb.type="button";
+    gb.onclick=()=>{go("more");setTimeout(()=>{const s=$("angProfSec");if(s)s.scrollIntoView({block:"start"})},60)};gc.append(gb);sec.append(gc);
+    // the week in numbers: this week and the last one
+    const ws=weekStart(now),pw=new Date(ws);pw.setDate(pw.getDate()-7);const S=weekSummary(ws),P=weekSummary(pw);
+    const sc=el("div","gm-card gm-full gm-sum");sc.append(el("div","gm-k","Heti összefoglaló"));
+    const row=(lab,X)=>{const r=el("div","gm-sumrow");r.append(el("b",null,lab),el("span","gm-sub",X.n?summaryText(X).replace(/\.$/,"")+(X.days>1?" · "+X.days+" nap a vízen":""):"Nem volt fogás."));return r};
+    sc.append(row("Ez a hét",S),row("Múlt hét",P));sec.append(sc);
+    // seasonal events: the running one(s) and the next
+    const ev=seasonEvents(now),act=ev.filter(e=>e.a<=now&&now<=e.b),nx=ev.find(e=>e.a>now);
+    const ec=el("div","gm-card gm-full gm-events");ec.append(el("div","gm-k","Szezonális események"));
+    act.concat(nx?[nx]:[]).forEach(e=>{const r=el("div","gm-ev"+(e.a<=now?" on":""));r.append(el("b",null,e.t),el("span","spec",e.a<=now?"Most · "+fmtDM(e.b).replace(/\.$/,"")+"-ig":fmtDM(e.a).replace(/\.$/,"")+"-tól"),el("span","gm-sub",e.d));ec.append(r)});
+    sec.append(ec);
+    // milestones, species and rare badges (no XP)
+    const xb=extraBadges(),bc=el("div","gm-card gm-full");bc.append(el("div","gm-k","Mérföldkövek és ritka fogások · "+xb.filter(b=>b.tier).length+"/"+xb.length));
+    const bg=el("div","gm-badges");xb.forEach(b=>bg.append(badgeTile(b)));bc.append(bg,el("p","gm-sub","A ritka fogás jelvényhez mért hossz kell. Ezek a jelvények nem adnak XP-t."));sec.append(bc);
+    box.append(sec);
+  }
+  // notifications about challenges and the week (fogasnaplo.engage = {weekly, challenge, season}; all off by default)
+  function engagePref(){let p={};try{p=JSON.parse(localStorage.getItem(ENGAGE_KEY)||"{}")||{}}catch(e){}return{weekly:p.weekly===true,challenge:p.challenge===true,season:p.season===true}}
+  function setEngage(patch){const p={...engagePref(),...patch};
+    try{if(p.weekly||p.challenge||p.season)localStorage.setItem(ENGAGE_KEY,JSON.stringify(p));else localStorage.removeItem(ENGAGE_KEY)}catch(e){}
+    if(Object.values(patch).some(Boolean)&&ANDROID&&ANDROID.canNotify&&!ANDROID.canNotify()&&ANDROID.askNotifyPermission)try{ANDROID.askNotifyPermission()}catch(e){}
+    pushReminders();renderNotify()}
+  function engageEvents(now){
+    const p=engagePref();if(!p.weekly&&!p.challenge&&!p.season)return[];
+    now=now||new Date();const out=[],t=now.getTime();
+    const mon=weekStart(now);mon.setDate(mon.getDate()+7);
+    const next=weekTask(mon),chText="Az új heti kihívás: "+next.t.toLocaleLowerCase("hu")+".";
+    // Monday 8:00: last week in short (nothing after a week without catches: no nagging)
+    if(p.weekly){const S=weekSummary(weekStart(now)),at=new Date(mon);at.setHours(8,0,0,0);
+      if(S.n)out.push({at:at.getTime(),title:"A heted a vízparton",text:summaryText(S)+(p.challenge?" "+chText:"")})}
+    if(p.challenge){
+      if(!p.weekly||!out.length){const at=new Date(mon);at.setHours(9,0,0,0);out.push({at:at.getTime(),title:"Új heti kihívás: "+next.t,text:next.d})}
+      const m1=new Date(now.getFullYear(),now.getMonth()+1,1,9,0,0,0),mf=monthFish(m1);
+      if(mf)out.push({at:m1.getTime(),title:"A hónap hala: "+mf.name,text:"Ebben a hónapban egész hónapban fogható ("+mf.water+"). Mérd meg, és tartsd be a méretkorlátot."});
+      const s=fishSeason(now),ns=new Date(s.b.getTime()+1);ns.setHours(9,0,0,0);const st=SEASON_TASKS[fishSeason(ns).id];
+      out.push({at:ns.getTime(),title:fishSeason(ns).name+" kihívása: "+st.t,text:st.d})}
+    if(p.season)seasonEvents(now).filter(e=>{const a=new Date(e.a);a.setHours(9,0,0,0);return a.getTime()>t&&a.getTime()-t<400*864e5}).slice(0,4)
+      .forEach(e=>{const a=new Date(e.a);a.setHours(9,0,0,0);out.push({at:a.getTime(),title:"Szezonális esemény: "+e.t,text:e.d})});
+    return out.filter(e=>e.at>t).sort((a,b)=>a.at-b.at);
+  }
+  function renderEngageBox(){
+    const box=$("engageBox");if(!box)return;box.replaceChildren();const p=engagePref();
+    const head=el("div","smart-head");const tx=el("div");
+    tx.append(el("b",null,"Kihívások és heti összefoglaló"),el("span","hint","Alapból mind ki van kapcsolva. Csak az jön, amit itt bekapcsolsz; a naplódból semmi nem megy ki."));head.append(tx);box.append(head);
+    [["weekly","Heti összefoglaló hétfő reggel 8-kor (csak ha volt fogásod a héten)"],["challenge","Új kihívás: hétfőn, hónap és évszak elején"],["season","Szezonális események (pl. őszi rablás, téli süllőzés)"]].forEach(([k,l])=>{
+      const lab=el("label","g-opt"),cb=el("input");cb.type="checkbox";cb.checked=p[k];cb.dataset.k=k;cb.onchange=()=>setEngage({[k]:cb.checked});lab.append(cb,el("span",null,l));box.append(lab)});
+    const n=engageEvents()[0];
+    if(p.weekly||p.challenge||p.season)box.append(el("p","hint",n?"Következő: "+fmtDM(new Date(n.at))+" "+fmtHM(new Date(n.at))+", "+n.title.charAt(0).toLocaleLowerCase("hu")+n.title.slice(1)+".":"Most nincs ütemezett értesítés (pl. a héten még nem volt fogás)."));
   }
   // after a change: announce new XP, a level-up or a new badge once (nothing on the first run, and nothing over an undo toast)
   function checkGame(){
-    const G=gameState(),cur={xp:G.xp,level:G.level,badges:G.badges.filter(b=>b.tier).map(b=>b.id+":"+b.tier)};
+    const G=gameState(),XB=extraBadges(),CH=challenges(),cur={xp:G.xp,level:G.level,badges:G.badges.filter(b=>b.tier).map(b=>b.id+":"+b.tier),
+      extra:XB.filter(b=>b.tier).map(b=>b.id+":"+b.tier),ch:CH.filter(c=>c.done).map(c=>c.key)};
     let prev=null;try{prev=JSON.parse(localStorage.getItem(GAME_KEY)||"null")}catch(e){}
     try{localStorage.setItem(GAME_KEY,JSON.stringify(cur))}catch(e){}
     if(!prev||cur.xp<=prev.xp)return;
     const seen=new Set(prev.badges||[]),msg=["+"+(cur.xp-prev.xp)+" XP"];
+    // an older save has no "extra" / "ch": then what is there now counts as already announced
+    const seenX=new Set(prev.extra||cur.extra),seenC=new Set(prev.ch||cur.ch);
     if(cur.level>prev.level)msg.push("Szintlépés: "+G.name+"!");
     G.badges.filter(b=>b.tier&&!seen.has(b.id+":"+b.tier)).forEach(b=>msg.push("Új jelvény: "+b.name+" ("+TIER_NAMES[b.tier-1].toLowerCase()+")"));
+    XB.filter(b=>b.tier&&!seenX.has(b.id+":"+b.tier)).forEach(b=>msg.push("Új jelvény: "+b.name+(b.tiers.length>1?" ("+TIER_NAMES[b.tier-1].toLowerCase()+")":"")));
+    // a finished challenge: a quiet line, no confetti
     const big=cur.level>prev.level||msg.length>1;
+    CH.filter(c=>c.done&&!seenC.has(c.key)).forEach(c=>msg.push(c.label+" teljesítve: "+c.title));
     clearTimeout(checkGame._t);checkGame._t=setTimeout(()=>{const t=$("toast");if(!t.hidden&&t.querySelector("button"))return;if(big)celebrate(msg.join(" · "));else toast(msg.join(" · "))},900);
   }
 
@@ -3667,13 +3852,13 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   let lastReminders=null;
   function pushReminders(){
     if(!hasNotify())return;
-    const ev=(notifyOn()?reminderEvents():[]).concat(smartEvents(),streakEvents()).sort((a,b)=>a.at-b.at);
+    const ev=(notifyOn()?reminderEvents():[]).concat(smartEvents(),streakEvents(),engageEvents()).sort((a,b)=>a.at-b.at);
     const j=JSON.stringify(ev);
     if(j===lastReminders)return;lastReminders=j;try{ANDROID.setReminders(j)}catch(e){}
   }
   function renderNotify(){
     $("notifySec").hidden=!hasNotify();if(!hasNotify())return;
-    renderSmart();renderPin();
+    renderSmart();renderPin();renderEngageBox();
     const box=$("notifyBox");box.replaceChildren();
     const btn=(cls,label,fn)=>{const b=el("button",cls,label);b.type="button";b.onclick=fn;box.append(b)};
     if(!notifyOn()){box.append(el("span",null,"Szólok a tilalom előtti estén és amikor újra fogható, a te halfajaidra."));

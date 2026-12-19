@@ -63,7 +63,7 @@ Jelölés: ✅ kész · 🟡 részben kész · ❌ nem kész · ⛔ blokkoló (n
 | Teszt | Eredmény |
 |---|---|
 | `tests/rules.test.js` (tilalmi számítás) | 20 ellenőrzés, mind rendben |
-| `tests/browser.test.js` (napló, mentés, navigáció, widget, értesítés-ütemezés, csaliajánló, Mire menj?, a nap legjobbja, közös napválasztás, vízválasztás, szél, személyre szabás, első indítás, horgászprofil, magyarázat, visszajelzés, 320–412 px) | 419 ellenőrzés, mind rendben |
+| `tests/browser.test.js` (napló, mentés, navigáció, widget, értesítés-ütemezés, csaliajánló, Mire menj?, a nap legjobbja, közös napválasztás, vízválasztás, szél, személyre szabás, első indítás, horgászprofil, magyarázat, visszajelzés, kihívások, heti összefoglaló, mérföldkő-jelvények XP nélkül, választható értesítések, 320–412 px) | 441 ellenőrzés, mind rendben |
 | `tests/login.test.js` (Google-fiók felülete, 5 szélesség × 2 téma) | 1115 ellenőrzés, 0 hiba |
 | `tests/community.test.js` (közösségi kliens, ál-Supabase, csoportok, profilkép, telefonos értesítés hídja, saját víz) | 55 ellenőrzés, mind rendben |
 | `tests/db/run.sh` (séma + RLS, PostgreSQL 16) | 88 ellenőrzés, mind rendben |

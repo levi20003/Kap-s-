@@ -102,7 +102,9 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 |---|---|---|
 | 8.1 | Lebegő „+” gomb → csali és hal | A fogás azonnal mentődik a választott csalival, a szerkesztő megnyílik |
 | 8.2 | Tartsd nyomva az app ikonját a kezdőképernyőn | A leggyakoribb 4 faj gyorsgombja látszik; rájuk koppintva új fogás indul |
-| 8.3 | Statisztika → Kap-ás Kihívások | XP, szint, heti sorozat, 3 küldetés, jelvények; új fogás után értesítés („+XP”) |
+| 8.3 | Statisztika → Kap-ás Kihívások | XP, szint, heti sorozat, jelvények; új fogás után értesítés („+XP”) |
+| 8.4 | Statisztika → Kihívások | Heti kihívás, a hónap hala, az évszak kihívása („Új” jelzés 3 napig), egyéni céljaid, heti összefoglaló, szezonális események, mérföldkő- és ritka fogás jelvények; az XP-szám nem változott a frissítés előtti állapothoz képest |
+| 8.5 | Profil → Értesítések → Kihívások és heti összefoglaló | Alapból mind ki; a heti összefoglaló hétfő 8-kor csak akkor jön, ha volt fogásod; kikapcsolva semmi nem jön |
 
 ## 9. Automatikus frissítés (csak a tesztappnál)
 
