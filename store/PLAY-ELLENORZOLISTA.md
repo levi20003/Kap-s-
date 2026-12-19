@@ -1,0 +1,87 @@
+# Kapás – Google Play-kiadás: ellenőrzőlista (2026. december 19.)
+
+Ez a lap azt mutatja, mi **ellenőrzött** és mi **akadályozza még** a megjelenést. A lépések sorrendje: `store/KIADAS.md`;
+a bemásolható szövegek és a Play Console-válaszok: `store/play-aruhaz.md`; telefonos tesztlista: `store/TELEFONOS-TESZT.md`.
+
+Jelölés: ✅ ellenőrizve (és hogyan) · 🟡 kész, de a tulajdonosnak még át kell néznie · ❌ hiányzik · ⛔ blokkoló.
+**Semmi nincs feltöltve a Play Console-ba, és semmi nincs publikálva.** A publikálás a tulajdonos külön döntése.
+
+## 1. Android build
+
+| Pont | Állapot | Ellenőrzés |
+|---|---|---|
+| Csomagnév `hu.fogasnaplo.app` | ✅ | `build.sh` alapértéke; a kiadási workflow `aapt2 dump badging`-gel ellenőrzi. Nem változott, és nem is szabad megváltoztatni (a telepített app és az adatai ehhez kötődnek). |
+| targetSdk 36, minSdk 24, compileSdk 36 | ✅ | CI-napló, 2026. 12. 19. (`bbbe850`): `targetSdkVersion:'36'`, `compileSdkVersion='36'` az APK-ban és az AAB-ból készült universal APK-ban is. |
+| versionCode / versionName | 🟡 | A kiadási workflow bemenete (csak szám / betű, pont, kötőjel). Javaslat az első Play-kiadásra: **versionCode 10, versionName 2.0** (a telefonokon lévő saját aláírású app 9-es). Minden újabb feltöltésnél nagyobb versionCode kell. |
+| AAB build | ✅ | CI minden pushnál: `OK: out/Fogasnaplo.aab`, `bundletool validate`, universal APK-vá alakítva (CI-kulccsal). A valódi kulccsal aláírt AAB-t a „Kiadás (Play Áruház)” workflow adja – **ez még soha nem futott** (lásd ⛔ B1). |
+| Release-aláírás | 🟡 | `apksigner` (APK) és `jarsigner` SHA-256 (AAB) a `fogasnaplo.keystore`-ral, a jelszó a GitHub-secretből. A secretek meglétét innen nem lehet ellenőrizni (a GitHub nem adja ki). A kulcs nem változott. |
+| Play App Signing | ❌ | Döntés az első feltöltéskor: a **saját kulcs feltöltése (PEPK)** ajánlott, hogy a telefonodon lévő app adatostul ráfrissülhessen (`KIADAS.md` 4.). Egyszeri, nem visszavonható. |
+| Debug kizárva | ✅ | Nincs `android:debuggable`, nincs `setWebContentsDebuggingEnabled`, a `d8 --release` módban fordít. |
+| Teszt-részek kizárva | ✅ | A `<!--TESZT:…-->` sorokat (telepítési engedélyek, `UpdateReceiver`) a `build.sh` csak a tesztcsomagnévnél kapcsolja be; a kiadási workflow ellenőrzi, hogy nincs `REQUEST_INSTALL_PACKAGES`. Az önfrissítő kód futáskor `isTestBuild()`-del tiltva. |
+| 16 KB-os memórialap (Android 15+) | ✅ | Nincs natív könyvtár: a 32 rögzített függőség (play-services-auth 20.7.0 és társai) egyikében sincs `.so` (megszámolva 2026. 12. 19-én). |
+| Engedélyek | ✅ | INTERNET, hely (csak előtérben, nincs `ACCESS_BACKGROUND_LOCATION`), POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED. Nincs pontos riasztás-engedély (`setAndAllowWhileIdle`), nincs média-olvasási engedély (rendszer-kamera és -galéria), nincs foreground service. |
+| Build ebben a környezetben | ❌ nem futott | Itt nincs Android SDK; a fenti build-eredmények a GitHub Actions naplójából valók. |
+
+## 2. Google Play-követelmények
+
+| Követelmény | Állapot | Megjegyzés |
+|---|---|---|
+| Target API (2026. aug. 31-től új appnál és frissítésnél API 36) | ✅ | targetSdk 36. |
+| Alkalmazásadatok (név, leírás, kategória, kapcsolattartó e-mail) | 🟡 | Szövegek kész (`play-aruhaz.md`); a nyilvános kapcsolattartó e-mail-cím a tulajdonosé. |
+| Tartalombesorolás (IARC) | 🟡 | Válaszok kész; várhatóan PEGI 3. Csak a Közösség nélküli állapotra igaz („felhasználók közötti kommunikáció: nem”). |
+| Célközönség | 🟡 | 13 év felett, nem gyerekeknek szóló app. |
+| Data safety | 🟡 | Válaszok kész (Open-Meteo, OSM, Google Drive-mentés); 2026. 12. 19-én javítva: a hely nem „átmeneti”, mert a Drive-mentés is viszi. A Közösség bekapcsolásakor ki kell egészíteni. |
+| Adatvédelmi tájékoztató (nyilvános URL, a fejlesztő neve és elérhetősége) | ⛔ | `docs/adatvedelem.html` kész, de: **(a)** a GitHub Pages nem él (`…/Kap-s-/adatvedelem.html` → 404, 2026. 12. 19.), **(b)** helyőrző e-mail-cím, **(c)** helyőrző fejlesztőnév (2026. 12. 19-én felvéve, mert a Play az adatkezelő megnevezését kéri). A kiadási workflow a (b)–(c) helyőrzőnél megáll. A közösségi rész **jogászi átnézést** igényel, mielőtt a Közösség élesedik. |
+| Felhasználási feltételek | 🟡 nem kell az 1. kiadáshoz | A Play csak felhasználói tartalomnál (Közösség) követeli meg. Vázlat: `docs/FELHASZNALASI-FELTETELEK-VAZLAT.md` (jogász + szolgáltatói adatok kellenek). |
+| Hirdetési nyilatkozat | ✅ | Nincs hirdetés, nincs hirdetési SDK, nincs analitika (a függőséglista ellenőrizve). |
+| Fióktörlés | ✅ 1. kiadás / 🟡 Közösség | Az 1. kiadásban az app nem hoz létre fiókot a fejlesztőnél (a Google-belépés csak a saját Drive-hoz ad hozzáférést) → „nem teszi lehetővé fiók létrehozását”. A Közösséghez kész az appon belüli törlés és a `docs/fiok-torles.html` (helyőrző e-mail-cím). |
+| Alkalmazás-hozzáférés (bírálóknak) | ✅ | Minden funkció belépés nélkül elérhető; a Google-belépés választható. |
+| Zárt teszt (személyes fiók, 2023. nov. 13. után nyitva): 12 tesztelő, 14 egymást követő nap | ⛔ | Csak a Play Console-ban teljesíthető; 14 napnál hamarabb nem lehet éles. |
+| Fejlesztői fiók, személyazonosság-ellenőrzés | ❌ nem ellenőrizhető innen | A tulajdonos Play Console-fiókja. |
+| Google-bejelentkezés (OAuth-kliens a valódi app SHA-1-ével, és a Play aláíró kulcsáéval, ha más) | ⛔ a Drive-mentéshez | `store/GOOGLE-BEJELENTKEZES.md`. Nélküle a bejelentkezés gomb hibát ad (DEVELOPER_ERROR); a napló többi része működik. |
+| Felhasználói adatok / helymeghatározás irányelv | ✅ | Hely csak előtérben, a fogáshoz, az időjáráshoz soha magától; ki is kapcsolható (`fogasnaplo.autogps`). |
+| Eszköz- és hálózati visszaélés (önfrissítés tilalma) | 🟡 | A Play-buildben nincs telepítési engedély, és az önfrissítés futáskor tiltott, de a letöltő kód benne van a binárisban. Alacsony kockázat; ha a bírálat kifogásolná, a tesztbuildre szűkíthető. |
+| Minimális funkcionalitás | 🟡 kockázat | A **Közösség fül élő szerver nélkül egy egész „A Közösség hamarosan indul” oldal**. Ez a bírálatnál félkész funkciónak tűnhet. Javaslat: amíg nincs szerver, a fül ne látsszon (tulajdonosi döntés, kódváltozás). |
+
+## 3. Áruházi megjelenés
+
+| Elem | Állapot | Megjegyzés |
+|---|---|---|
+| Név (≤30) | ✅ | `Kapás – horgász fogásnapló` (26); alternatívák a `play-aruhaz.md`-ben. |
+| Rövid leírás (≤80) | ✅ | 72 karakter; két alternatíva. |
+| Hosszú leírás (≤4000) | ✅ | 2026. 12. 19-én a harmadik féltől származó márkanevek (Messenger, Instagram…) kikerültek. |
+| Keresőszavak | ✅ | Táblázat a `play-aruhaz.md`-ben (a Play a szövegből indexel; kulcsszóhalmozás tilos). |
+| Ikon 512×512, 32 bites PNG | ✅ | `store/kepek/ikon-512.png`, RGBA, 16 KB. |
+| Kiemelt grafika 1024×500, alfacsatorna nélkül | ✅ | `kiemelt-grafika.png`, RGB. |
+| Képernyőképek (2–8 db, 9:16, alfacsatorna nélkül) | 🟡 | 8 db 1080×1920 RGB, 2026. nov. 15-i felületről. A kivágásokon a fülsáv nem látszik, a tartalom a mostanival egyezik. Ha frissíted: `node tools/aruhaz-kepek.js <munkamappa> <csalitár.json>` **a saját csalitárad mentésével** (nélküle a 3. kép üres csalitárat mutat – 2026. 12. 19-én kipróbálva). |
+| Kategória | ✅ | Sport (címkék: Horgászat, Időjárás). |
+
+## 4. Tesztkiadás
+
+1. **Belső teszt (Internal testing)** – az első AAB ide menjen: legfeljebb 100 tesztelő, órákon belül elérhető, nem számít bele a 14 napba.
+   Cél: a Play által aláírt csomag települ-e, ráfrissül-e a meglévő appra (PEPK esetén), működik-e a Google-belépés a Play aláíró kulcsával.
+2. **Zárt teszt (Closed testing)** – kötelező: legalább 12 tesztelő, 14 egymást követő napig bent. A tesztelők Gmail-listával vagy Google-csoporttal kerülnek be.
+   Ha közben hibajavítás kell, új AAB nagyobb versionCode-dal **ugyanabba a sávba** – a sáv szüneteltetése kockázatos (a számlálás újraindulhat).
+3. **Valódi eszközökön**: `store/TELEFONOS-TESZT.md` 1–6. szakasz, legalább két telefonon (egy Android 13 alatti és egy Android 15/16), világos és sötét témában.
+4. **Visszajelzések**: a Play zárt teszt saját visszajelzési csatornája (Play Console → Értékelések → Tesztelői visszajelzés) és az app „Visszajelzés küldése” gombja
+   (ehhez kell a `FEEDBACK_EMAIL`). A levél technikai adatot és a hibanaplót tartalmazza, a naplót és a helyet nem. Feldolgozás: hibánként egy sor a
+   `RELEASE_READINESS.md`-ben (kritikus / magas / közepes), a kritikus hibák javítása új versionCode-dal még a 14 nap alatt.
+5. **Kritikusnak számít**: adatvesztés, összeomlás induláskor vagy mentéskor, sikertelen visszaállítás, hibás tilalmi dátum, engedélykérés utáni elakadás.
+
+## 5. Ami még akadályozza a megjelenést
+
+| # | Teendő | Ki | Blokkol? |
+|---|---|---|---|
+| B1 | A `fejlesztesek` ág beolvasztása a `main`-be (vagy az alapértelmezett ág átállítása): a `main` 87 committal le van maradva, és nincs rajta workflow, ezért a „Kiadás (Play Áruház)” nem indítható | tulajdonos (merge / push jóváhagyása) | ⛔ |
+| B2 | `FEEDBACK_EMAIL` az `index.html`-ben | tulajdonos | ⛔ (a workflow megáll) |
+| B3 | Helyőrző e-mail-cím: `docs/adatvedelem.html`, `docs/fiok-torles.html`; fejlesztőnév: `docs/adatvedelem.html` | tulajdonos | ⛔ (a workflow megáll) |
+| B4 | GitHub Pages bekapcsolása (Settings → Pages → ág + `/docs`), az URL ellenőrzése böngészőben | tulajdonos | ⛔ |
+| B5 | GitHub secretek: `FOGASNAPLO_KEYSTORE_B64`, `FOGASNAPLO_KEYSTORE_PASS` | tulajdonos | ⛔ |
+| B6 | Play Console-fiók, személyazonosság-ellenőrzés | tulajdonos | ⛔ |
+| B7 | Play App Signing döntés (PEPK ajánlott) | tulajdonos | ⛔ az első feltöltéskor |
+| B8 | Telefonos tesztlista végigvitele (`TELEFONOS-TESZT.md`) | tulajdonos | ⛔ |
+| B9 | Zárt teszt 12 tesztelővel, 14 nap | tulajdonos | ⛔ |
+| B10 | Google Cloud OAuth-kliens (valódi SHA-1 + Play aláíró SHA-1) | tulajdonos | ⛔ a Drive-mentéshez |
+| R1 | Közösség fül szerver nélkül („hamarosan indul”) – elrejtés? | döntés | kockázat |
+| R2 | A tesztapp (GitHubról telepítve) 2027-től: a Google fejlesztői ellenőrzése a nem Play-ből telepített appokra is kiterjed (2026. szept. 30-tól 4 országban, 2027-ben világszerte). A tesztapp CI-kulcsát akkor regisztrálni kell, vagy a tesztelés a Play belső tesztjére költözik | tulajdonos | később |
+| R3 | A közösségi adatvédelmi rész és a felhasználási feltételek jogászi átnézése – a Közösség élesítése előtt | tulajdonos | a Közösséghez |

@@ -1,6 +1,8 @@
 # Kapás – kiadási készültség (2026. december 19.)
 
-Ág: `fejlesztesek`. A `0239905`-ig pusholva; a mostani QA-kör (az elveszett közösségi rész újraépítése + minőségbiztosítás) **csak helyi commit, nincs pusholva és nincs kiadva**.
+> **Google Play-kiadás:** az ellenőrzött állapot és a megjelenést még akadályozó pontok (B1–B10) a `store/PLAY-ELLENORZOLISTA.md`-ben.
+
+Ág: `fejlesztesek`. A QA-kör (`bbbe850`) pusholva, a CI zöld (tesztek + APK + AAB). **Nincs kiadva.**
 A push és a kiadás a tulajdonos döntése.
 Jelölés: ✅ kész · 🟡 részben kész · ❌ nem kész · ⛔ blokkoló (nélküle nem adható ki).
 
@@ -96,7 +98,9 @@ Nyitott (nem blokkoló):
 | Adatkezelési tájékoztató (napló + Drive) | 🟡 | `docs/adatvedelem.html`; az e-mail-cím helyőrző ⛔ |
 | Adatkezelési tájékoztató – közösségi rész | 🟡 | vázlat a `docs/adatvedelem.html`-ben, **jogászi ellenőrzés kell** |
 | Felhasználási feltételek | 🟡 | `docs/FELHASZNALASI-FELTETELEK-VAZLAT.md`, **jogászi ellenőrzés kell** |
-| GitHub Pages (az adatvédelmi oldal URL-je) | ⛔ | Settings → Pages → `fejlesztesek` / `docs` |
+| GitHub Pages (az adatvédelmi oldal URL-je) | ⛔ | 2026. 12. 19-én még 404; Settings → Pages → `fejlesztesek` / `docs` |
+| Fejlesztő (adatkezelő) neve az adatvédelmi oldalon | ⛔ | helyőrző; a kiadási workflow ellenőrzi |
+| A kiadási workflow indíthatósága | ⛔ | a `main` (alapértelmezett ág) le van maradva, nincs rajta workflow – beolvasztás kell |
 | Data safety válaszok | ✅ | `store/play-aruhaz.md` (a közösségi rész csak bekapcsolás után kell) |
 | Áruházi leírás, képek, ikon | ✅ | `store/`; a közösség bekapcsolásakor érdemes egy képet a feedről |
 

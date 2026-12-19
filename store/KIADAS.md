@@ -8,7 +8,9 @@ A szövegek és válaszok a `play-aruhaz.md`-ben, a képek a `kepek/` mappában 
 2. **Visszajelzési cím:** `app/src/main/assets/index.html`, a `const FEEDBACK_EMAIL="";` sorba írd be a saját e-mail-címed. A Beállítások
    „Visszajelzés küldése” gombja erre küld, előre kitöltött levéllel (verzió, build-azonosító, képernyőméret, a telefon azonosítója; a naplód,
    a helyed és a fotóid nincsenek benne). A kiadási workflow **megáll**, ha ez üres.
-3. **Adatvédelmi oldal:** `docs/adatvedelem.html`, a `[ide jön a fejlesztői e-mail-cím]` helyére ugyanazt az e-mail-címet. A kiadási workflow ezt is ellenőrzi.
+3. **Adatvédelmi oldal:** `docs/adatvedelem.html`, a `[ide jön a fejlesztői e-mail-cím]` helyére ugyanazt az e-mail-címet, a
+   `[ide jön a fejlesztő neve, …]` helyére pedig a fejlesztő nevét pontosan úgy, ahogy a Play Console-ban szerepel (a Play ellenőrzi, hogy a tájékoztató
+   ugyanazt nevezi-e meg). `docs/fiok-torles.html`: ugyanaz az e-mail-cím. A kiadási workflow mindhármat ellenőrzi.
 4. A tesztek zöldek (`cd tests && npm test`), a CI is zöld az ágon.
 5. **Google-bejelentkezés:** `store/GOOGLE-BEJELENTKEZES.md` – Google Cloud-projekt, Drive API, hozzájárulási képernyő („In production”),
    Android OAuth-kliens a valódi app SHA-1-ével (és a Play app-aláíró kulcséval, ha az más). Enélkül a bejelentkezés gomb hibát ír.
@@ -55,6 +57,9 @@ A valódi app (`hu.fogasnaplo.app`) kulcsát ez nem érinti.
 
 ## 3. A Play-be feltölthető csomag (AAB)
 
+0. **A workflow-nak az alapértelmezett ágon (`main`) is ott kell lennie**, különben a GitHub nem kínálja fel a „Run workflow” gombot.
+   2026. 12. 19-én a `main` 87 committal le volt maradva, és egyetlen workflow sem volt rajta: előbb a `fejlesztesek` ágat be kell olvasztani a `main`-be
+   (vagy a repó alapértelmezett ágát `fejlesztesek`-re állítani: Settings → General → Default branch).
 1. GitHub → **Actions → „Kiadás (Play Áruház)” → Run workflow**.
 2. `versionCode`: **10** (minden kiadásnál nagyobb szám kell; a mostani valódi app 9-es), `versionName`: pl. **2.0**.
 3. A futás végén az **Artifacts** alatt: `Kapas-2.0.aab` (ezt töltöd fel a Play-be) és `Kapas-2.0.apk` (ugyanez, közvetlen telepítéshez).

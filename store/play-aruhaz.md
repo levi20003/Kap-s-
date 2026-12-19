@@ -1,5 +1,10 @@
 # Kapás – Play Áruház-adatlap
 
+> **Az első kiadás a Közösség nélkül megy** (`SUPABASE_URL` üres). Az alábbi leírás („nincs saját fiók, nincs közösségi hírfolyam”),
+> a Data safety, a tartalom-besorolás („felhasználók közötti kommunikáció: nem”) és a fióktörlési válasz erre az állapotra igaz.
+> A Közösség bekapcsolásakor ezeket **egyszerre** át kell írni (lásd a „Közösség – a Data safety kiegészítése” részt), különben az adatlap félrevezető.
+> Ellenőrzőlista a kiadás előtt: `store/PLAY-ELLENORZOLISTA.md`.
+
 Minden szöveg bemásolható a Play Console-ba (Áruházi jelenlét → Fő áruházi adatlap). A karakterkorlátok be vannak tartva.
 
 ## Alkalmazás neve (max. 30 karakter)
@@ -8,11 +13,33 @@ Minden szöveg bemásolható a Play Console-ba (Áruházi jelenlét → Fő áru
 Kapás – horgász fogásnapló
 ```
 
+Más lehetőségek (mind ≤ 30 karakter; a cím ne legyen kulcsszóhalmaz, emoji és „ingyenes / legjobb / #1” nem lehet benne):
+`Kapás – horgásznapló` (20) · `Kapás: fogásnapló, horgászidő` (29) · `Kapás – horgászat, fogásnapló` (29)
+
 ## Rövid leírás (max. 80 karakter)
 
 ```
 Fogásnapló, tilalmi idők, horgászidő és csaliajánló magyar horgászoknak.
 ```
+
+Más lehetőségek (≤ 80 karakter):
+- `Horgász fogásnapló tilalmi időkkel, horgászidővel és csaliajánlóval.` (68)
+- `Pergető horgászoknak: fogásnapló, tilalmi idők, horgászidő, vízállás.` (69)
+
+## Keresőszavak (magyar ASO)
+
+A Play nem ad külön kulcsszómezőt: a **cím**, a **rövid leírás** és a **teljes leírás** szövegéből indexel. A teljes leírásban ezek természetes
+mondatokban már szerepelnek; ne ismételd őket listaszerűen (a kulcsszóhalmozás irányelvsértés).
+
+| Fő kifejezés | Hol szerepel |
+|---|---|
+| horgász, horgászat, horgásznapló | cím, rövid és teljes leírás |
+| fogásnapló, fogási napló | cím, rövid és teljes leírás |
+| tilalmi idő, méretkorlát, halfajok | rövid és teljes leírás |
+| horgászidő, időjárás, légnyomás, vízállás | rövid és teljes leírás |
+| csali, csaliajánló, pergetés, pergető | rövid (2. változat) és teljes leírás |
+| balin, csuka, süllő, harcsa, sügér | teljes leírás – érdemes egy mondatba felvenni („Balin, csuka, süllő, harcsa és sügér a Tiszán, a Dunán és a Balatonon.”) |
+| Tisza, Duna, Balaton | teljes leírás |
 
 ## Teljes leírás (max. 4000 karakter)
 
@@ -30,7 +57,7 @@ Rögzítsd a fogásaidat egy koppintással, nézd meg, jó horgászidő van-e ma
 📸 MEGOSZTHATÓ FOGÁSKÁRTYÁK
 • Minden fogásból egy koppintással szép kártya: fotós, trófea (nagy méretszámmal) vagy napló stílusban.
 • Posztnak (4:5) vagy sztorinak (9:16), élő előnézettel; a rekordod „ÚJ REKORD” szalagot kap.
-• Megosztás bárhová: Messenger, Instagram, Facebook, WhatsApp.
+• Megosztás bárhová, a telefon saját megosztás-menüjéből.
 
 📍 HOVÁ MENJ MA?
 • A gyakori helyeid kártyákon: mai horgászidő, legjobb órák, a víz iránya, ott bevált csali.
@@ -127,7 +154,7 @@ Az app szerver nélkül működik: a napló, a fotók és a videók a telefonon 
 | Kérheti a felhasználó az adatai törlését? | Nincs szerveroldali adat; a telefonon a fogás vagy az app törlése mindent töröl. Válasz: **Igen**, a leírással: „Az adatok csak a készüléken vannak, az alkalmazásban vagy annak törlésével eltávolíthatók.” |
 | Adattípus | **Hely → Pontos hely** (és Hozzávetőleges hely) |
 | Gyűjtött? / Megosztott? | **Gyűjtött: igen.** Megosztott: **nem** (szolgáltató dolgozza fel az app működéséhez) |
-| Átmenetileg kezelt (ephemeral)? | **Igen** – az app nem tárolja szerveren, csak az időjárás lekéréséhez kerül ki |
+| Átmenetileg kezelt (ephemeral)? | **Nem** – az Open-Meteo felé csak átmenetileg megy ki, de a Google-fiókos mentés a fogások helyét a felhasználó Drive-jára is feltölti (lent), ezért a Play kérdőívében a helyre az óvatos válasz a „nem” |
 | Kötelező vagy választható? | **Választható** (hely nélkül is használható) |
 | Cél | **Alkalmazás funkciói** |
 | Fotók, videók, személyes adatok, pénzügyi adatok, névjegyek, alkalmazás-aktivitás | Lásd lent: a Google-fiókos mentés miatt a fotók, videók és a napló **gyűjtöttnek** számítanak |
@@ -181,6 +208,10 @@ ami az app révén elhagyja a telefont, az „gyűjtött”. Óvatos (ajánlott)
 ## Egyéb nyilatkozatok
 
 - Hirdetések: **Nincsenek**
-- Alkalmazás-hozzáférés: **Minden funkció elérhető különleges hozzáférés nélkül** (nincs bejelentkezés)
+- Alkalmazás-hozzáférés: **Minden funkció elérhető különleges hozzáférés nélkül** (a Google-bejelentkezés csak a választható Drive-mentéshez kell; ehhez nem kell tesztfiók)
+- Fióktörlés (Adatbiztonság → „Fiók létrehozása”): az első kiadásban **„Az alkalmazás nem teszi lehetővé fiók létrehozását”** – a Google-bejelentkezés
+  nem hoz létre fiókot a fejlesztőnél, csak a felhasználó saját Drive-jához ad hozzáférést. A Közösség bekapcsolásakor: igen, és a fióktörlési URL
+  `https://levi20003.github.io/Kap-s-/fiok-torles.html`.
+- Felhasználási feltételek: a Play csak felhasználói tartalomnál (Közösség) követeli meg; az első kiadáshoz nem kell.
 - Kormányzati app: Nem · Pénzügyi funkciók: Nem · Egészség: Nem · Hírek: Nem
 - Engedélyek: hely (csak használat közben, a fogás helyéhez), értesítések (tilalmi emlékeztető), indításkor futás (az emlékeztető újraélesítése). Fotó/videó a rendszer kamera- és galéria-alkalmazásán át megy, külön engedély nélkül.
