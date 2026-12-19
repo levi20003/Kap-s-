@@ -41,7 +41,7 @@ Jelölés: ✅ ellenőrizve (és hogyan) · 🟡 kész, de a tulajdonosnak még 
 | Google-bejelentkezés (OAuth-kliens a valódi app SHA-1-ével, és a Play aláíró kulcsáéval, ha más) | ⛔ a Drive-mentéshez | `store/GOOGLE-BEJELENTKEZES.md`. Nélküle a bejelentkezés gomb hibát ad (DEVELOPER_ERROR); a napló többi része működik. |
 | Felhasználói adatok / helymeghatározás irányelv | ✅ | Hely csak előtérben, a fogáshoz, az időjáráshoz soha magától; ki is kapcsolható (`fogasnaplo.autogps`). |
 | Eszköz- és hálózati visszaélés (önfrissítés tilalma) | 🟡 | A Play-buildben nincs telepítési engedély, és az önfrissítés futáskor tiltott, de a letöltő kód benne van a binárisban. Alacsony kockázat; ha a bírálat kifogásolná, a tesztbuildre szűkíthető. |
-| Minimális funkcionalitás | 🟡 kockázat | A **Közösség fül élő szerver nélkül egy egész „A Közösség hamarosan indul” oldal**. Ez a bírálatnál félkész funkciónak tűnhet. Javaslat: amíg nincs szerver, a fül ne látsszon (tulajdonosi döntés, kódváltozás). |
+| Minimális funkcionalitás | ✅ | 2026. 12. 19.: szerver nélkül a Közösség fül nem látszik (4 fül), nem nyitható meg, és a gyorselérésből is kimarad, így nincs „hamarosan indul” oldal. Tesztelve: `browser.test.js`, `community.test.js`. |
 
 ## 3. Áruházi megjelenés
 
@@ -82,6 +82,6 @@ Jelölés: ✅ ellenőrizve (és hogyan) · 🟡 kész, de a tulajdonosnak még 
 | B8 | Telefonos tesztlista végigvitele (`TELEFONOS-TESZT.md`) | tulajdonos | ⛔ |
 | B9 | Zárt teszt 12 tesztelővel, 14 nap | tulajdonos | ⛔ |
 | B10 | Google Cloud OAuth-kliens (valódi SHA-1 + Play aláíró SHA-1) | tulajdonos | ⛔ a Drive-mentéshez |
-| R1 | Közösség fül szerver nélkül („hamarosan indul”) – elrejtés? | döntés | kockázat |
+| R1 | ~~Közösség fül szerver nélkül~~ – elrejtve (2026. 12. 19.) | – | megoldva |
 | R2 | A tesztapp (GitHubról telepítve) 2027-től: a Google fejlesztői ellenőrzése a nem Play-ből telepített appokra is kiterjed (2026. szept. 30-tól 4 országban, 2027-ben világszerte). A tesztapp CI-kulcsát akkor regisztrálni kell, vagy a tesztelés a Play belső tesztjére költözik | tulajdonos | később |
 | R3 | A közösségi adatvédelmi rész és a felhasználási feltételek jogászi átnézése – a Közösség élesítése előtt | tulajdonos | a Közösséghez |

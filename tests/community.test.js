@@ -121,7 +121,8 @@ function backend() {
     await p.goto(PAGE); await p.waitForTimeout(500);
     await p.locator('.tabbar button[data-tab="list"]').click(); await p.locator('.citem').first().click(); await p.waitForTimeout(200);
     ok(await p.locator('#shareCommunity').count() === 0, 'beállítatlan szervernél nincs „Megosztás a Közösségben” gomb');
-    await p.evaluate(() => window.__fnBack()); await p.locator('.tabbar button[data-tab="community"]').click(); await p.waitForTimeout(400);
+    await p.evaluate(() => window.__fnBack()); await p.evaluate(() => window.__fnGo('community')); await p.waitForTimeout(400);
+    ok(await p.locator('.tabbar button[data-tab="community"]').isHidden() && await p.locator('#tab-community').isHidden(), 'beállítatlan szervernél a Közösség fül rejtve, és nem is nyitható meg');
     ok(!hits.some(h => h.includes('supabase')), 'a napló és a Közösség fül beállítás nélkül semmit nem küld a szerverre');
     await ctx.close();
   }
@@ -144,6 +145,8 @@ function backend() {
   const before = be.db.calls.length;
   await p.locator('.tabbar button[data-tab="list"]').click(); await p.waitForTimeout(200);
   ok(be.db.calls.length === before && before === 0, 'a napló használata közben semmi nem megy a szerverre (csak a Közösség fülön)');
+  ok(await p.locator('.tabbar button:visible').count() === 5 && (await p.locator('.tabbar').innerText()).replace(/\s+/g, ' ').trim() === 'Kezdőlap Napló Közösség Térkép Profil',
+    'beállított szerverrel öt fül, a Közösség is látszik');
 
   // sign-in with an e-mail code
   await p.locator('.tabbar button[data-tab="community"]').click(); await p.waitForTimeout(500);

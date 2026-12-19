@@ -54,7 +54,9 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 - Vissza gomb: API 33+ `OnBackInvokedCallback` (Android 16-tól csak ez működik), régebben `onBackPressed`; mindkettő `handleBack()` → `__fnBack`.
 - Térkép: a fogás helye `coordsOf(c)` (kézi `place`, ennek híján az automatikus `gps`); a csak GPS-es fogás kék (`.pin.gps`) jelölőt kap.
 - Helyválasztó: a fogás GPS-helyén nyílik, a jelölő előre ott van; 12-es nagyítás alatt a koppintás csak ránagyít (pontatlan jelölés ellen).
-- **Fülsáv (2026. nov.): Kezdőlap · Napló · Közösség · Térkép · Profil.** `TABS` = home, list, stats, community, map, more; `go(tab)` vált
+- **Fülsáv (2026. nov.): Kezdőlap · Napló · Közösség · Térkép · Profil.** A Közösség gombja csak beállított szervernél látszik (`communityOn()`:
+  `SUPABASE_URL` + kulcs, vagy a tesztek `__kapasCfg`-je); nélküle 4 fül, a `go("community")` a Kezdőlapra vált, a gyorselérésből is kimarad (`favActs`),
+  a jelzőpirula szélessége `--tn` (fülek száma). `TABS` = home, list, stats, community, map, more; `go(tab)` vált
   (`window.__fnGo` is), `render()` rajzolja az aktívat. A Statisztikának nincs gombja: a Napló tetején a „Fogások | Statisztika” váltó (`.seg`),
   és a `TAB_BTN` szerint ilyenkor is a Napló gomb világít. A Profil (`more`) tetején a közösségi fiók (`#meSec`), alatta a **beállításközpont**:
   ugrógombok (`#setNav`) és öt csoport (`.setgroup`): Megjelenés (`#lookSec`) · Horgászati preferenciák (Halfajaim, Vizeim `#waterPrefSec`, Csalitáram) ·
@@ -219,7 +221,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 - Séma, RLS, triggerek (rate limit, tiltott szavak, számlálók, értesítések), moderáció, export, fióktörlés: `supabase/migrations/0001_community.sql`.
   Új migráció új fájlba (`0002_…`), a meglévőt ne írd át, ha már élesben fut.
 - Kliens: `app/src/main/assets/community.js`, a Közösség fül első megnyitásakor töltődik (`withCommunity`); az app API-ját a `window.__kapas` adja.
-  Konfiguráció: `SUPABASE_URL`, `SUPABASE_ANON_KEY` az `index.html`-ben (a publikus kulcs; **a service_role kulcs soha**); üresen „hamarosan indul”.
+  Konfiguráció: `SUPABASE_URL`, `SUPABASE_ANON_KEY` az `index.html`-ben (a publikus kulcs; **a service_role kulcs soha**); üresen a Közösség fül rejtve van.
   A tesztek `window.__kapasCfg`-gel állítják be. Munkamenet: `fogasnaplo.kozosseg` (token, frissítő token), a napló kulcsaihoz nem nyúl.
 - Szabályok: más felhasználó szövege csak `textContent`-ként; a napló semmit nem tölt fel magától; fogásmegosztásnál csak a bepipált mezők,
   koordináta / helynév / megjegyzés soha (az adatbázis `catch_ok` CHECK-je is tiltja). Feed: kurzoros lapozás (`created_at`, `id`), 20-asával.

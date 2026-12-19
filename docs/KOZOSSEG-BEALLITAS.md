@@ -1,6 +1,6 @@
 # A Közösség bekapcsolása (a tulajdonos teendői)
 
-Amíg ez nincs meg, az app Közösség füle „hamarosan indul” üzenetet mutat, és semmit nem küld sehová. A napló mindkét esetben ugyanúgy működik.
+Amíg ez nincs meg, az appban a Közösség fül nem is látszik (4 fül van), és az app semmit nem küld sehová. A napló mindkét esetben ugyanúgy működik.
 Semmi nem fizetős ezekben a lépésekben; a Supabase ingyenes csomagja indulásnak elég. A keretek a supabase.com/pricing oldalon vannak, a regisztrációkor nézd meg.
 
 ## 1. Supabase-projekt

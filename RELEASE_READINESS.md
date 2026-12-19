@@ -83,7 +83,7 @@ Nyitott (nem blokkoló):
 | Backend-döntés (Supabase) és architektúra | ✅ | `docs/KOZOSSEG-ARCHITEKTURA.md` |
 | Adatbázis-séma, RLS, rate limit, tiltott szavak, értesítés-triggerek, moderáció, export, fióktörlés | ✅ | 186 teszt valódi PostgreSQL 16-on (Supabase-szerepkörökkel); saját csoportok (`0002`), saját víz (`0003`), képláthatóság (`0004`), adatvédelem és spam (`0005`), kihívások, ranglista, csoportkezelés (`0006`) |
 | Kliens: belépés, profil, feed (5 fül + halfajszűrő, lapozás), bejegyzés, fogásmegosztás, kedvelés, hozzászólás, mentés, követés, jelentés, letiltás, csoportok, ranglista, kihívások, csoportkezelés, értesítések, moderációs sor | ✅ | `community.test.js`, ál-Supabase ellen |
-| Élő Supabase-projekt | ❌ | a tulajdonos hozza létre és futtatja a 0001–0006 migrációt (`docs/KOZOSSEG-BEALLITAS.md`); addig a fül „hamarosan indul” |
+| Élő Supabase-projekt | ❌ | a tulajdonos hozza létre és futtatja a 0001–0006 migrációt (`docs/KOZOSSEG-BEALLITAS.md`); addig a Közösség fül nem látszik (4 fül) |
 | E-mail-kódos belépés élesben (SMTP, levélsablon `{{ .Token }}`) | ❌ | tulajdonosi beállítás |
 | Valódi végponttól végpontig próba (Auth + Storage + RLS egyszerre) | ❌ | csak élő projekten lehetséges |
 | Telefonos értesítés közösségi eseményekről | 🟡 | választható, natív ellenőrzés kb. 3 óránként, amikor az app zárva van (`CommunityPoll.java`); valódi push (FCM) nincs, telefonon még nem kipróbálva |

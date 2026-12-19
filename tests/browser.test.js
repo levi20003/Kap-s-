@@ -1523,10 +1523,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
     const cs = Array.from({ length: 9 }, (_, i) => ({ id: 't' + i, sp: i % 2 ? 's1' : 's2', at: new Date(Y, 3 + (i % 4), 2 + i, 9).toISOString(), y: Y, t: true, l: 40 + i * 3, lure: 'Wobbler' }));
     await q.addInitScript(cs => localStorage.setItem('fogasnaplo.v1', JSON.stringify({ species: [{ id: 's1', name: 'Csuka' }, { id: 's2', name: 'Süllő' }], catches: cs })), cs);
     await q.goto(PAGE); await q.waitForTimeout(300);
-    ok(await q.locator('.tabbar button').count() === 5 && (await q.locator('.tabbar').innerText()).replace(/\s+/g, ' ').trim() === 'Kezdőlap Napló Közösség Térkép Profil',
-      'öt fül: Kezdőlap, Napló, Közösség, Térkép, Profil');
+    ok(await q.locator('.tabbar button:visible').count() === 4 && (await q.locator('.tabbar').innerText()).replace(/\s+/g, ' ').trim() === 'Kezdőlap Napló Térkép Profil',
+      'szerver nélkül négy fül: Kezdőlap, Napló, Térkép, Profil (a Közösség rejtve)');
     const ALL = ['home', 'list', 'stats', 'community', 'map', 'more'];
-    for (const t of ['home', 'list', 'community', 'map', 'more']) {
+    for (const t of ['home', 'list', 'map', 'more']) {
       await q.locator(`.tabbar button[data-tab="${t}"]`).click(); await q.waitForTimeout(120);
       const vis = await q.evaluate(all => all.filter(x => !document.getElementById('tab-' + x).hidden), ALL);
       ok(vis.length === 1 && vis[0] === t, `„${t}” fül: csak az az egy tartalom látszik`);
@@ -1537,9 +1537,16 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
       (await q.locator('#tab-stats .seg button[data-go="stats"]').getAttribute('aria-pressed')) === 'true', 'Napló → Statisztika váltó; a Napló gomb marad kijelölve');
     await q.locator('#tab-stats .seg button[data-go="list"]').click(); await q.waitForTimeout(120);
     ok(await q.locator('#tab-list').isVisible(), 'Statisztika → vissza a fogásokhoz');
-    await q.locator('.tabbar button[data-tab="community"]').click(); await q.waitForTimeout(400);
-    ok((await q.locator('#community').innerText()).includes('hamarosan indul') && await q.locator('#community input').count() === 0,
-      'Közösség beállítás nélkül: „hamarosan indul”, nincs bemutató adat és nincs belépés');
+    await q.evaluate(() => window.__fnGo('community')); await q.waitForTimeout(200);
+    ok(await q.locator('#tab-home').isVisible() && await q.locator('#tab-community').isHidden() && await q.locator('#community input').count() === 0,
+      'Közösség szerver nélkül: a fül nem nyitható meg (a Kezdőlapra vált), nincs belépés');
+    await q.evaluate(() => window.__fnCommunityNotes()); await q.waitForTimeout(100);
+    ok(await q.locator('#tab-community').isHidden(), 'szerver nélkül a közösségi értesítés sem nyitja meg a fület');
+    await q.locator('#homeEditBtn').click(); await q.waitForTimeout(100);
+    ok(!(await q.locator('#pref .quick-pills').innerText()).includes('Közösség'), 'szerver nélkül a gyorselérés választói között nincs Közösség');
+    await q.locator('#pref .btn-main', { hasText: 'Kész' }).click(); await q.waitForTimeout(100);
+    await q.evaluate(() => window.__fnGo('map')); await q.waitForTimeout(100);
+    ok((await q.locator('#tabind').getAttribute('style')).replace(/\s/g, '').includes('--ti:2;--tn:4'), '4 fülnél a jelző a Térképnél a 3. helyre és negyed szélességgel áll');
     await q.locator('.tabbar button[data-tab="more"]').click(); await q.waitForTimeout(120);
     ok(await q.locator('#yearbar').isHidden(), 'a Beállítások fülön nincs évválasztó');
     await q.locator('.tabbar button[data-tab="home"]').click();
@@ -1624,8 +1631,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
     ok(await q.locator('#tab-home.enter').count() === 0 && (await q.locator('#totalN').innerText()) === '12', 'az animáció lefut, a szám megáll a végértéken (12)');
     await q.evaluate(() => window.__fnGo('stats'));
     ok(await q.locator('#tab-stats.enter').count() === 1 && (await q.locator('#tabind').getAttribute('style')).includes('--ti: 1'), 'fülváltáskor belépő animáció; a Statisztikánál a jelző a Napló alatt marad');
-    await q.locator('.tabbar button[data-tab="community"]').click(); await q.waitForTimeout(100);
-    ok((await q.locator('#tabind').getAttribute('style')).includes('--ti: 2'), 'a Közösségnél a jelző a 3. fülre csúszik');
+    await q.locator('.tabbar button[data-tab="map"]').click(); await q.waitForTimeout(100);
+    ok((await q.locator('#tabind').getAttribute('style')).includes('--ti: 2'), 'a Térképnél (szerver nélkül a 3. fül) a jelző a 3. helyre csúszik');
     await q.evaluate(() => window.__fnGo('stats')); await q.waitForTimeout(100);
     await q.waitForTimeout(1700);
     ok(await q.evaluate(() => getComputedStyle(document.querySelector('#tab-stats section')).opacity) === '1', 'animáció után minden kártya teljesen látszik');

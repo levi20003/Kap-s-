@@ -1,6 +1,6 @@
 # Kapás – Play Áruház-adatlap
 
-> **Az első kiadás a Közösség nélkül megy** (`SUPABASE_URL` üres). Az alábbi leírás („nincs saját fiók, nincs közösségi hírfolyam”),
+> **Az első kiadás a Közösség nélkül megy** (`SUPABASE_URL` üres; ilyenkor a Közösség fül nem is látszik, 4 fül van). Az alábbi leírás („nincs saját fiók, nincs közösségi hírfolyam”),
 > a Data safety, a tartalom-besorolás („felhasználók közötti kommunikáció: nem”) és a fióktörlési válasz erre az állapotra igaz.
 > A Közösség bekapcsolásakor ezeket **egyszerre** át kell írni (lásd a „Közösség – a Data safety kiegészítése” részt), különben az adatlap félrevezető.
 > Ellenőrzőlista a kiadás előtt: `store/PLAY-ELLENORZOLISTA.md`.

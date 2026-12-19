@@ -385,7 +385,8 @@ select,.inp{font:inherit;color:var(--fg);background:var(--surface);border:1px so
 .tabbar button svg{width:22px;height:22px}
 .tabbar button[aria-selected="true"]{color:var(--water);font-weight:700}
 .tabbar button[aria-selected="true"] svg{animation:pop .5s cubic-bezier(.3,1.6,.5,1)}
-.tabind{position:absolute;top:10px;left:0;width:20%;height:32px;pointer-events:none;transform:translateX(calc(var(--ti,0)*100%));transition:transform .5s cubic-bezier(.3,1.35,.5,1)}
+.tabbar button[hidden]{display:none}
+.tabind{position:absolute;top:10px;left:0;width:calc(100% / var(--tn,5));height:32px;pointer-events:none;transform:translateX(calc(var(--ti,0)*100%));transition:transform .5s cubic-bezier(.3,1.35,.5,1)}
 .tabind::after{content:"";display:block;margin:0 auto;width:56px;height:32px;border-radius:999px;background:var(--water-soft)}
 @keyframes pop{0%{transform:scale(.7) translateY(3px)}55%{transform:scale(1.2) translateY(-2px)}100%{transform:none}}
 
@@ -1333,7 +1334,11 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   const TAB_BTN={home:"home",list:"list",stats:"list",community:"community",map:"map",more:"more"},TAB_POS=["home","list","community","map","more"];
   const reduced=reducedMotion;
   let enterNext=true; // the first paint animates too
+  // without a configured server the Közösség tab is not shown at all (a whole "coming soon" page looks unfinished in review)
+  function communityOn(){const c=window.__kapas.cfg();return !!(c.url&&c.key)}
+  const tabPos=()=>communityOn()?TAB_POS:TAB_POS.filter(t=>t!=="community");
   function go(tab){
+    if(tab==="community"&&!communityOn())tab="home";
     const changed=state.tab!==tab;state.tab=tab;state.confirmId=null;
     if(changed){enterNext=true;if(tab==="home")$("totalN").dataset.v="0"}
     render();if(changed)window.scrollTo(0,0);
@@ -1360,9 +1365,12 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     $("yearLabel").textContent=y;
     $("prevYear").disabled=y<=Math.min(ys[0],NOW_Y-5);
     $("nextYear").disabled=y>=NOW_Y;
+    if(!communityOn()&&state.tab==="community")state.tab="home";
     $("yearbar").hidden=state.tab==="more"||state.tab==="community";
     document.querySelectorAll(".tabbar button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===TAB_BTN[state.tab])));
-    $("tabind").style.setProperty("--ti",TAB_POS.indexOf(TAB_BTN[state.tab]));
+    const cOn=communityOn(),pos=tabPos();
+    document.querySelector('.tabbar button[data-tab="community"]').hidden=!cOn;
+    $("tabind").style.setProperty("--ti",pos.indexOf(TAB_BTN[state.tab]));$("tabind").style.setProperty("--tn",pos.length);
     document.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.go===state.tab)));
     TABS.forEach(t=>{$("tab-"+t).hidden=state.tab!==t});
     const st=stats(y);
@@ -1796,7 +1804,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     box.append(el("p","hint","A widget felvétele: tartsd nyomva a kezdőképernyőt → Modulok (Widgetek) → Kapás. Rákoppintva megnyílik az app; hosszan nyomva a ceruzával ide jutsz."));
   }
   // a community notification was tapped: the Közösség tab, its notifications
-  window.__fnCommunityNotes=function(){if(ed||view)return;go("community");withCommunity(C=>{if(C.openNotes)C.openNotes()})};
+  window.__fnCommunityNotes=function(){if(ed||view||!communityOn())return;go("community");withCommunity(C=>{if(C.openNotes)C.openNotes()})};
   window.__fnWidgetSettings=function(){if(ed||view)return;go("more");setTimeout(()=>{const s=$("widgetSec");if(s)s.scrollIntoView({block:"start"})},50)};
   window.__fnTripEnd=function(){go("home")};
 
@@ -4118,6 +4126,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     ["lures","Csalitár","bolt",()=>goSettings("lureBoxSec")],
     ["backup","Mentés","shield",()=>goSettings("backupSec")],
     ["community","Közösség","users",()=>go("community")]];
+  const favActs=()=>FAV_ACTS.filter(a=>a[0]!=="community"||communityOn());
   const FAV_DEFAULT=["later","mire","plan","stats"],FAV_MAX=6;
   function homePref(){
     let v=null;try{v=JSON.parse(pget(LAYOUT_KEY)||"null")}catch(e){}
@@ -4127,7 +4136,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     // a card added in a later version lands after its default neighbour
     ids.forEach((k,i)=>{if(order.includes(k))return;const prev=ids.slice(0,i).reverse().find(x=>order.includes(x));order.splice(prev?order.indexOf(prev)+1:0,0,k)});
     const off=v&&Array.isArray(v.off)?v.off.filter(k=>ids.includes(k)):[];
-    const fav=v&&Array.isArray(v.fav)?v.fav.filter((k,i,a)=>FAV_ACTS.some(x=>x[0]===k)&&a.indexOf(k)===i).slice(0,FAV_MAX):FAV_DEFAULT.slice();
+    const fav=v&&Array.isArray(v.fav)?v.fav.filter((k,i,a)=>favActs().some(x=>x[0]===k)&&a.indexOf(k)===i).slice(0,FAV_MAX):FAV_DEFAULT.slice();
     return {order,off,fav,custom:!!v};
   }
   function setHomePref(p){pset(LAYOUT_KEY,JSON.stringify({v:1,order:p.order,off:p.off,fav:p.fav}));applyHomeLayout();renderFavBar()}
@@ -4168,7 +4177,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     });
     g.append(ol);box.append(g);
     const f=el("div","fgroup");f.append(el("div","flabel","Gyorselérés (legfeljebb "+FAV_MAX+")"));const fc=el("div","chips quick-pills");
-    FAV_ACTS.forEach(([k,l])=>{const on=p.fav.includes(k),b=el("button","pill"+(on?" on":""),l);b.type="button";b.setAttribute("aria-pressed",on?"true":"false");
+    favActs().forEach(([k,l])=>{const on=p.fav.includes(k),b=el("button","pill"+(on?" on":""),l);b.type="button";b.setAttribute("aria-pressed",on?"true":"false");
       b.onclick=()=>{if(!on&&p.fav.length>=FAV_MAX){toast("Legfeljebb "+FAV_MAX+" gyorselérés fér el. Előbb vegyél ki egyet.");return}
         setHomePref({...p,fav:on?p.fav.filter(x=>x!==k):p.fav.concat(k)});buzz("tap");renderHomeEdit({fav:k})};fc.append(b)});
     f.append(fc,el("p","hint","A gombok a Kezdőlap tetején jelennek meg, a választott sorrendben."));box.append(f);
@@ -4178,7 +4187,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const ok=el("button","btn-main","Kész");ok.type="button";ok.onclick=closeHomeEdit;act.append(rs,ok);box.append(act);
     if(focus){let n=null;
       if(focus.card){const li=box.querySelector('.herow[data-card="'+focus.card+'"]');if(li)n=focus.sw?li.querySelector(".switch"):li.querySelector('.hmove[data-dir="'+focus.dir+'"]')}
-      if(focus.fav)n=[...fc.children][FAV_ACTS.findIndex(x=>x[0]===focus.fav)];
+      if(focus.fav)n=[...fc.children][favActs().findIndex(x=>x[0]===focus.fav)];
       if(n)n.focus()}
   }
   $("homeEditBtn").onclick=openHomeEdit;$("homeEditBtn2").onclick=openHomeEdit;
