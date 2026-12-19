@@ -1481,8 +1481,9 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       else if(state.year===NOW_Y)emptyCard("Idén még nincs fogás.","A + gombbal két koppintás egy fogás; a régebbieket utólag is beírhatod.",[["Fogás most",()=>$("fab").click(),true],["Fogás utólag",()=>openEditor({mode:"create"})]]);
       else emptyCard("Ebben az évben nincs fogás.","Ha volt, utólag is beírhatod, a dátummal együtt.",[["Fogás utólag",()=>openEditor({mode:"create"}),true]]);
       return}
-    let lastMonth="";
-    shown.forEach(c=>{
+    // a long list: the first rows at once, the rest in slices after the first paint (a new render cancels the pending slices)
+    let lastMonth="";const gen=++listGen;
+    const row=c=>{
       const d=new Date(c.at),mkey=d.getFullYear()+"-"+d.getMonth();
       if(mkey!==lastMonth){lastMonth=mkey;box.append(el("div","month",d.toLocaleDateString("hu-HU",{year:"numeric",month:"long"})))}
       const it=el("button","citem");it.onclick=()=>openViewer(c.id);
@@ -1500,8 +1501,12 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       // swipe: right = edit, left = delete (6 s undo); the card keeps its tap
       const sw=el("div","swipe"),under=el("div","swipe-under");under.append(el("span","sw-edit","Szerkesztés"),el("span","sw-del","Törlés"));
       sw.append(under,it);box.append(sw);swipeable(it,sw,{right:()=>openEditor({mode:"edit",id:c.id}),left:()=>deleteWithUndo(c.id,spName(c.sp)+": fogás törölve")});
-    });
+    };
+    const FIRST=100,SLICE=150;shown.slice(0,FIRST).forEach(row);
+    const more=i=>{if(gen!==listGen||i>=shown.length)return;shown.slice(i,i+SLICE).forEach(row);setTimeout(()=>more(i+SLICE),16)};
+    if(shown.length>FIRST)setTimeout(()=>more(FIRST),16);
   }
+  let listGen=0;
   function swipeable(card,wrap,act){
     let x0=null,y0=0,dx=0,lock=null,id=null;const TH=84;
     const set=v=>{card.style.transform=v?"translateX("+v+"px)":"";wrap.classList.toggle("to-right",v>0);wrap.classList.toggle("to-left",v<0);wrap.classList.toggle("armed",Math.abs(v)>=TH)};
@@ -1986,6 +1991,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     catches:()=>state.catches.slice(),species:()=>state.species.slice(),spName:id=>spName(id),fmtDate:d=>fmtDate(d),fmtTime:d=>fmtTime(d),
     mediaData:c=>mediaData(c),loadImg:u=>loadImg(u),shareDataUrl:(u,t,n)=>shareDataUrl(u,t,n),closeViewer:()=>closeViewer(),
     lockScroll:on=>{document.body.style.overflow=on?"hidden":""},android:()=>ANDROID,
+    lures:()=>lureBox().map(l=>({id:l.id,name:l.name})),norm:t=>norm(t),
     // the waters of "Mire menj?": the community profile shows and sets the same one (chosen: the user picked one on this phone)
     waters:()=>({list:WATERS.map(w=>({id:w.id,name:w.name})),cur:curWater().id,chosen:(()=>{try{return!!localStorage.getItem(VIZ_KEY)}catch(e){return false}})(),set:id=>setWater(id)})};
   function withLeaflet(cb){
@@ -4687,7 +4693,8 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   $("nextYear").onclick=()=>{if(state.year<NOW_Y){state.year++;state.month=null;render()}};
   $("regionSel").onchange=e=>{state.region=e.target.value;try{localStorage.setItem("fogasnaplo.region",state.region)}catch(_){}render();pushReminders()};
   $("addLater").onclick=()=>openEditor({mode:"create"});
-  $("catchSearch").oninput=e=>{state.q=e.target.value;render()};
+  // typing: one redraw after a short pause, not one per letter (a long log takes a moment to filter)
+  let searchT=null;$("catchSearch").oninput=e=>{state.q=e.target.value;clearTimeout(searchT);searchT=setTimeout(render,180)};
   document.querySelectorAll(".tabbar button").forEach(b=>b.onclick=()=>go(b.dataset.tab));
   document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>go(b.dataset.go));
   window.__fnGo=t=>{if(TABS.includes(t))go(t)};

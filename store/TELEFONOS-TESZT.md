@@ -105,6 +105,7 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 | 8.3 | Statisztika → Kap-ás Kihívások | XP, szint, heti sorozat, jelvények; új fogás után értesítés („+XP”) |
 | 8.4 | Statisztika → Kihívások | Heti kihívás, a hónap hala, az évszak kihívása („Új” jelzés 3 napig), egyéni céljaid, heti összefoglaló, szezonális események, mérföldkő- és ritka fogás jelvények; az XP-szám nem változott a frissítés előtti állapothoz képest |
 | 8.5 | Profil → Értesítések → Kihívások és heti összefoglaló | Alapból mind ki; a heti összefoglaló hétfő 8-kor csak akkor jön, ha volt fogásod; kikapcsolva semmi nem jön |
+| 8.6 | Napló → Fogások, sok fogással (vagy egy nagy mentés visszaállítása után): görgetés végig, keresés gépelése | Az első sorok azonnal látszanak, a lista végig görgethető (a többi sor a háttérben töltődik), a keresés gépelés közben nem akad, kis szünet után szűr |
 
 ## 9. Automatikus frissítés (csak a tesztappnál)
 

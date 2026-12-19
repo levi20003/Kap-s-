@@ -2,6 +2,7 @@
   "name": "fogasnaplo-tests",
   "private": true,
   "scripts": {
+    "perf": "node perf.test.js",
     "test": "node rules.test.js && node browser.test.js && node login.test.js && node community.test.js"
   },
   "devDependencies": {

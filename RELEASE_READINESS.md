@@ -1,7 +1,63 @@
-# Kapás – kiadási készültség (2026. december 18.)
+# Kapás – kiadási készültség (2026. december 19.)
 
-Ág: `fejlesztesek` (a `main` a régi 1.4-es állapot). A `725aa7c`-ig pusholva, a CI zöld; az utána következő javítások helyben vannak. A push és a kiadás a tulajdonos döntése.
+Ág: `fejlesztesek`. A `0239905`-ig pusholva; a mostani QA-kör (az elveszett közösségi rész újraépítése + minőségbiztosítás) **csak helyi commit, nincs pusholva és nincs kiadva**.
+A push és a kiadás a tulajdonos döntése.
 Jelölés: ✅ kész · 🟡 részben kész · ❌ nem kész · ⛔ blokkoló (nélküle nem adható ki).
+
+## QA- és teljesítménykör – jelentés (2026. 12. 19.)
+
+### Kritikus hibák
+- **Kódban nyitott kritikus hiba nincs.** A kiadást a lenti ⛔ tételek blokkolják (valódi telefonos próba, helyőrző e-mail, Pages, aláírókulcs, zárt teszt), nem programhiba.
+- Az előző környezetváltáskor elveszett közösségi munka (szerver: 0005, 0006; kliens) újraépítve és tesztelve.
+
+### Magas prioritású hibák (mind javítva)
+| # | Hiba | Javítás | Teszt |
+|---|---|---|---|
+| H1 | Fióktörléskor a profilkép és a félbemaradt feltöltések a tárhelyen maradtak; tárhelyhiba esetén a kliens csendben továbblépett, és a fiókot törölte (gazdátlan képek) | a saját mappa minden fájlja listázással törlődik; ha nem sikerül, a fiók marad, és érthető üzenet jön (üres `catch` megszüntetve) | `community.test.js` (2 eset) |
+| H2 | Bármely belépett felhasználó olvashatta mások értesítési beállítását és tiltási idejét (`profiles` select *) | oszloponkénti `select` jog, a sajátot a `my_settings()` adja; a kliens `PCOLS` listával kér | `social.test.sql`, `community.test.js` |
+| H3 | A `security definer` segédfüggvényekkel (`is_blocked`, `can_see_*`) mások letiltásai, láthatósága kifürkészhető volt | `asks_self`: csak a hívóról válaszolnak | `social.test.sql` |
+| H4 | A követési lista privát vagy letiltó horgász kapcsolatait is mutatta | mindkét félnek láthatónak kell lennie | `social.test.sql` |
+| H5 | Feed: töltés közbeni fülváltásnál a régi fül oldala az új listába keveredett, az új fül nem töltődött be | generációszámláló, a késve érkező oldal eldobva | `perf.test.js` |
+| H6 | A Profil fülön a közösségi profil félig kitöltött űrlapját az app gyakori újrarajzolása törölte | `box.__dirty` őr | `community.test.js` |
+| H7 | A tárhelyre felhasználónként korlátlan számú kép volt feltölthető | 500 fájl / felhasználó (`own_file_count`, csak a hívóról válaszol) | `social.test.sql` |
+
+### Közepes hibák
+Javítva:
+- Más profilján a profilkép soha nem jelent meg (az `avatar_path` nem volt lekérve); hozzászólásnál és értesítésnél sem.
+- A tiltólistán a letiltott neve „@?” volt (a szerver a letiltónak sem adta ki) → a letiltó látja, fordítva nem.
+- Elutasított bejegyzés (pl. tiltott szó) feltöltött képe árván maradt → törlődik (`postWithImages`).
+- Ugyanazt többször lehetett jelenteni → egyszer, érthető üzenettel; 3 különböző jelentőnél a tartalom a moderátori döntésig rejtve; összevont moderációs sor.
+- Spam: legfeljebb 2 link, ismételt szöveg 10 percen belül nem, kedvelés–visszavonás nem árasztja el a szerzőt értesítéssel.
+- A fogás szöveges mezőiben (víz, csali, módszer) koordináta szerveroldalon nem volt tiltva → `catch_values_ok`.
+- Hosszú napló: a Fogások lista minden sort egyszerre rajzolt, a keresés minden betűre → első 100 sor azonnal, a többi darabokban; a keresés 180 ms szünet után fut (2000 fogás, 4× lassított CPU: listanyitás 1,6 s → 0,7 s).
+- Lassú hálózat: a közösségi profil 3 kérése egymás után ment → párhuzamosan (1,5 s/kérés mellett az első bejegyzések 8,0 s → 4,9 s alatt).
+
+Nyitott (nem blokkoló):
+- Keresés 2000 fogásnál 4× lassított CPU-n ~2,3 s (a JS ~60 ms, a többi a nagy lista újrarajzolása; valódi telefonon kb. 0,6 s). Javaslat később: virtuális lista.
+- Az `index.html`-ben ~89 üres `catch(e){}` maradt: átnézve ezek a nem kötelező híd-hívások és a `localStorage` olvasása; a mentés útja (`save`, tükörfájl) jelzi a hibát. Nem írtam át mindet.
+- A „Neked” feed lekérdezése soronként RLS-függvényt hív; 10 000+ bejegyzésnél élő projekten `EXPLAIN`-nel mérni kell. A Népszerű fül offset-lapozású (kedvelés közben ismétlődhet egy bejegyzés).
+- Android 16 nagy képernyőn (sw600dp+) figyelmen kívül hagyja a `portrait` rögzítést: az elrendezés 560 px-re korlátozott, táblagépen nincs kipróbálva.
+
+### Sikeres tesztek (ebben a környezetben ténylegesen lefuttatva)
+| Teszt | Eredmény |
+|---|---|
+| `tests/rules.test.js` (tilalmi számítás) | 20 ellenőrzés, mind rendben |
+| `tests/browser.test.js` (fogásrögzítés, kép/videó, mentés, Drive-felület, térkép, időjárás, beállítások, offline, navigáció, widget, értesítések, kihívások, hosszú lista; 320–412 px) | 444 ellenőrzés, mind rendben |
+| `tests/login.test.js` (Google-bejelentkezés és Drive-mentés minden állapota, 5 szélesség × 2 téma) | 1115 ellenőrzés, 0 hiba |
+| `tests/community.test.js` (belépés, profil, feed, lapozás, XSS, posztolás, fogásmegosztás GPS nélkül, kedvelés, hozzászólás, jelentés, Mentett, halfajszűrő, profiloldal, csoportok, tagok, kihívások, ranglista, moderációs sor, fióktörlés, offline, telefonos értesítés, kedvenc csalik) | 88 ellenőrzés, mind rendben |
+| `tests/db/run.sh` (0001–0006 valódi PostgreSQL 16-on: RLS, auth, tárhely-jogosultság, rate limit, spam, jelentés, moderáció, fióktörlés, export, kihívások, ranglista) | 186 ellenőrzés, mind rendben |
+| `tests/perf.test.js` (új, `npm run perf`: 2000 fogás 4× lassított CPU-n, memória, lassú és akadozó hálózat) | 11 ellenőrzés, mind rendben (indulás 1,1 s, fülváltás 0,2–0,8 s, JS-memória ~25 MB) |
+| Titokkeresés a repóban (keystore, jelszó, service_role, JWT, API-kulcs) | semmi nincs a repóban; a kliensben csak az üres publikus kulcs-helyőrző |
+
+### Sikertelen tesztek
+- A végső futásban **nincs**. Közben elbukott és javítás után zöld lett: a teljesítményteszt (feed-verseny, H5; lista- és keresési idő), és a közösségi teszt egyszer, mert az ál-szerver a profil nélküli `my_settings` hívásnál összeomlott (a valódi SQL-függvény ilyenkor `null`-t ad; az ál-szervert igazítottam, a klienst nem kellett).
+- **Nem futott, ezért nem tekintem sikeresnek:** APK/AAB build (ebben a konténerben nincs Android SDK; a CI push után építi), valódi telefon vagy emulátor (engedélykérések, háttérbe tétel és visszatérés, értesítés, kamera, videó, Drive, Google-belépés, frissítés), élő Supabase (Auth e-mail-kód, Storage, RLS együtt).
+
+### Nyitott kockázatok
+- A natív réteg (engedélyek, életciklus, vissza gomb, frissítő, widget) csak kódszinten és ál-híddal ellenőrzött; a `store/TELEFONOS-TESZT.md` végigvitele ⛔.
+- A 0005–0006 migráció csak helyi PostgreSQL-en, Supabase-stubokkal futott: élő projekten futtatás előtt mentés, utána a `docs/KOZOSSEG-BEALLITAS.md` ellenőrzései. A 0005 után a régi kliens (`select=*` a profilokra) nem működik: szerver és app együtt frissüljön (a Közösség még nincs élesben, ezért most ez nem érint felhasználót).
+- Tárhely: a fióktörlés a képeket kliensből törli; ha a telefon közben elveszti a netet, a fiók megmarad (újrapróbálható), gazdátlan fájl nem keletkezik.
+- A tiltottszó-szűrő egyszerű szólista; a ranglista hitelessége a moderátori ellenőrzésen múlik.
 
 ## Napló (offline app)
 
@@ -23,9 +79,9 @@ Jelölés: ✅ kész · 🟡 részben kész · ❌ nem kész · ⛔ blokkoló (n
 | Terület | Állapot | Megjegyzés |
 |---|---|---|
 | Backend-döntés (Supabase) és architektúra | ✅ | `docs/KOZOSSEG-ARCHITEKTURA.md` |
-| Adatbázis-séma, RLS, rate limit, tiltott szavak, értesítés-triggerek, moderáció, export, fióktörlés | ✅ | 88 teszt valódi PostgreSQL 16-on (Supabase-szerepkörökkel); saját csoportok (`0002`), saját víz a profilban (`0003`), képek csak láthatóság szerint olvashatók (`0004`) |
-| Kliens: belépés, profil, feed (4 fül, lapozás), bejegyzés, fogásmegosztás, kedvelés, hozzászólás, mentés, követés, jelentés, letiltás, csoportok, ranglista, értesítések, moderálás | ✅ | `community.test.js`, ál-Supabase ellen |
-| Élő Supabase-projekt | ❌ | a tulajdonos hozza létre és futtatja a 0001–0004 migrációt (`docs/KOZOSSEG-BEALLITAS.md`); addig a fül „hamarosan indul” |
+| Adatbázis-séma, RLS, rate limit, tiltott szavak, értesítés-triggerek, moderáció, export, fióktörlés | ✅ | 186 teszt valódi PostgreSQL 16-on (Supabase-szerepkörökkel); saját csoportok (`0002`), saját víz (`0003`), képláthatóság (`0004`), adatvédelem és spam (`0005`), kihívások, ranglista, csoportkezelés (`0006`) |
+| Kliens: belépés, profil, feed (5 fül + halfajszűrő, lapozás), bejegyzés, fogásmegosztás, kedvelés, hozzászólás, mentés, követés, jelentés, letiltás, csoportok, ranglista, kihívások, csoportkezelés, értesítések, moderációs sor | ✅ | `community.test.js`, ál-Supabase ellen |
+| Élő Supabase-projekt | ❌ | a tulajdonos hozza létre és futtatja a 0001–0006 migrációt (`docs/KOZOSSEG-BEALLITAS.md`); addig a fül „hamarosan indul” |
 | E-mail-kódos belépés élesben (SMTP, levélsablon `{{ .Token }}`) | ❌ | tulajdonosi beállítás |
 | Valódi végponttól végpontig próba (Auth + Storage + RLS egyszerre) | ❌ | csak élő projekten lehetséges |
 | Telefonos értesítés közösségi eseményekről | 🟡 | választható, natív ellenőrzés kb. 3 óránként, amikor az app zárva van (`CommunityPoll.java`); valódi push (FCM) nincs, telefonon még nem kipróbálva |
@@ -49,7 +105,7 @@ Jelölés: ✅ kész · 🟡 részben kész · ❌ nem kész · ⛔ blokkoló (n
 | Terület | Állapot | Megjegyzés |
 |---|---|---|
 | Csomagnév `hu.fogasnaplo.app`, targetSdk 36, minSdk 24 | ✅ | a Play 2026. aug. 31-i követelménye teljesül |
-| `build.sh` (APK) | ✅ | itt is lefordult eldobható kulccsal, 1,4 MB |
+| `build.sh` (APK) | 🟡 | korábban lefordult; a mostani konténerben nincs Android SDK, a CI a push után építi |
 | AAB, kiadási workflow | ✅ | a CI-ban ellenőrizve |
 | R8 / ProGuard | ✅ nem szükséges | WebView-app, kis méret; a Play-szolgáltatás könyvtárai miatt később szűkíthető |
 | Splash screen | ✅ | Android 12+ rendszer-splash az ikonnal |
@@ -58,18 +114,9 @@ Jelölés: ✅ kész · 🟡 részben kész · ❌ nem kész · ⛔ blokkoló (n
 | Valódi aláírókulcs a GitHubon, Google Cloud OAuth-kliens a valódi apphoz | ⛔ | `store/KIADAS.md`, `store/GOOGLE-BEJELENTKEZES.md` |
 | Zárt teszt: 12 tesztelő × 14 nap | ⛔ | új személyes Play-fióknál kötelező |
 
-## Lefuttatott tesztek (2026. 12. 18., ebben a környezetben)
+## Lefuttatott tesztek
 
-| Teszt | Eredmény |
-|---|---|
-| `tests/rules.test.js` (tilalmi számítás) | 20 ellenőrzés, mind rendben |
-| `tests/browser.test.js` (napló, mentés, navigáció, widget, értesítés-ütemezés, csaliajánló, Mire menj?, a nap legjobbja, közös napválasztás, vízválasztás, szél, személyre szabás, első indítás, horgászprofil, magyarázat, visszajelzés, kihívások, heti összefoglaló, mérföldkő-jelvények XP nélkül, választható értesítések, 320–412 px) | 441 ellenőrzés, mind rendben |
-| `tests/login.test.js` (Google-fiók felülete, 5 szélesség × 2 téma) | 1115 ellenőrzés, 0 hiba |
-| `tests/community.test.js` (közösségi kliens, ál-Supabase, csoportok, profilkép, telefonos értesítés hídja, saját víz) | 55 ellenőrzés, mind rendben |
-| `tests/db/run.sh` (séma + RLS, PostgreSQL 16) | 88 ellenőrzés, mind rendben |
-| `build.sh` | sikeres APK |
-
-**Nem futott** (és nem tekintem sikeresnek): valódi telefon / emulátor; élő Supabase (Auth, Storage); az AAB a mostani változásokkal (a CI a push után építi meg).
+Lásd fent: „QA- és teljesítménykör – jelentés” → Sikeres / Sikertelen tesztek.
 
 ## Megmaradt kockázatok
 

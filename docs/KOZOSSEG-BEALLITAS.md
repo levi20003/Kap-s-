@@ -8,7 +8,8 @@ Semmi nem fizetős ezekben a lépésekben; a Supabase ingyenes csomagja indulás
    - Név: `kapas`. Régió: **Central EU (Frankfurt)**, az EU-s adatkezelés miatt.
    - Erős adatbázis-jelszó: jelszókezelőbe, ne a repóba.
 2. **SQL Editor** → New query → futtasd sorban, egyenként a `supabase/migrations/` fájljait (teljes tartalom → Run):
-   `0001_community.sql`, `0002_groups_avatars.sql`, `0003_home_water.sql`, `0004_image_visibility.sql`.
+   `0001_community.sql`, `0002_groups_avatars.sql`, `0003_home_water.sql`, `0004_image_visibility.sql`,
+   `0005_community_social.sql`, `0006_community_engagement.sql`. Az app ehhez a hat migrációhoz készült: a 0005 nélkül a profil betöltése hibát ad.
    Ez létrehozza a táblákat, a jogosultsági szabályokat (RLS), a 10 alap-közösséget és a képtárolót; a 0004 nélkül
    minden bejelentkezett felhasználó minden képet olvashatna, ezért **egyik se maradjon ki**. Később új migrációt csak a még nem futtatottakból kell.
 3. Ellenőrzés: **Table Editor** → minden tábla mellett „RLS enabled”.

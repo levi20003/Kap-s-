@@ -62,7 +62,11 @@ Telefon (WebView)                                   Supabase (EU-régió)
 - **Kitiltott felhasználó** (`banned_until` a jövőben) nem írhat semmit, a tartalma rejtve.
 - **Moderáció**: moderátor/admin elrejthet bejegyzést és hozzászólást, lezárhat jelentést, kitilthat, ellenőrzöttnek jelölhet rekordot
   (`moderate_*` függvények, szerep-ellenőrzéssel). Csoport-moderátor a saját csoportjában rejthet.
-- **Fióktörlés**: `delete_my_account()` – a profil és minden tartalom törlődik (kaszkád); a képeket a kliens előtte törli a Storage-ból. Ha ez elmarad, a megmaradt fájlt a 0004 óta senki más nem olvashatja (semmi nem hivatkozik rá).
+- **Fióktörlés**: `delete_my_account()` – a profil és minden tartalom törlődik (kaszkád); a kliens előtte a saját tárhelymappája **minden** fájlját törli (listázással: bejegyzésképek, profilképek, félbemaradt feltöltések), és ha ez nem sikerül, a fiókot sem törli. Ha mégis maradna fájl, a megmaradt fájlt a 0004 óta senki más nem olvashatja (semmi nem hivatkozik rá).
+- **Adatvédelem és visszaélés (0005)**: a profil privát oszlopai (értesítési beállítás, tiltás) másnak nem olvashatók (oszloponkénti `select` jog, a sajátot a `my_settings()` adja);
+  a `security definer` segédfüggvények (`is_blocked`, `can_see_author`, `can_see_post`, `can_see_image`) csak a hívóról válaszolnak (`asks_self`); a követési lista csak akkor látszik, ha mindkét fél látható;
+  a fogás szöveges mezőiben sincs koordináta (`catch_values_ok`); legfeljebb 2 link, ismételt szöveg 10 percen belül nem, kedvelés-értesítés naponta egyszer; egy ember egyszer jelenthet egy tartalmat,
+  3 különböző jelentőnél a tartalom a moderátori döntésig rejtve (`mod_queue()`, `review_target()`).
 - **Adatexport**: `export_my_data()` – a saját profil, bejegyzések, hozzászólások, kedvelések, követések JSON-ban.
 - **Session**: Supabase JWT (1 óra) + frissítő token, a WebView app-privát tárolójában; kijelentkezéskor a szerveren is visszavonva.
 

@@ -110,6 +110,23 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
   await p.locator('#sheet button', { hasText: 'Hely megadása' }).click(); await p.waitForTimeout(500);
   ok(await p.locator('#picker').isVisible() && await p.locator('#pickMap.leaflet-container').count() === 1, 'helyválasztó térkép megnyílt');
   await p.locator('#pickCancel').click();
+  // a long list: the first 100 rows at once, the rest in slices; a new search cancels the pending slices
+  {
+    const cx = await b.newContext(); const q = await cx.newPage(); q.on('pageerror', e => errs.push(e.message));
+    const Y = new Date().getFullYear(), many = [];
+    for (let i = 0; i < 420; i++) many.push({ id: 'm' + i, sp: i % 3 ? 's1' : 's2', at: new Date(Y, 0, 1, 6, 0).getTime() + i * 3600e3, y: Y, l: 40 + i % 30, lure: i % 2 ? 'Wobbler' : 'Gumihal' });
+    many.forEach(c => c.at = new Date(Math.min(c.at, Date.now() - 60000)).toISOString());
+    await q.addInitScript(d => localStorage.setItem('fogasnaplo.v1', JSON.stringify(d)), { species: [{ id: 's1', name: 'Csuka' }, { id: 's2', name: 'Süllő' }], catches: many });
+    await q.goto(PAGE); await q.waitForTimeout(400);
+    await q.evaluate(() => window.__fnGo('list'));
+    const at0 = await q.locator('#catchList .citem').count(); await q.waitForTimeout(600);
+    ok(at0 >= 100 && at0 < 420 && await q.locator('#catchList .citem').count() === 420, 'hosszú lista: először 100 sor, utána darabokban mind (' + at0 + ' → 420)');
+    await q.locator('#catchSearch').fill('Süllő'); await q.waitForTimeout(80);
+    ok((await q.locator('#listTitle').textContent()) === 'Idei fogások (420)', 'keresés: gépelés közben nem rajzol újra minden betűre');
+    await q.waitForTimeout(700);
+    ok((await q.locator('#listTitle').textContent()) === 'Idei fogások (140)' && await q.locator('#catchList .citem').count() === 140, 'keresés: a szünet után szűr, a régi lista maradéka nem kerül vissza');
+    await cx.close();
+  }
   // kept / released and the daily limit (fresh page, normal storage)
   {
     const ctx2 = await b.newContext(); const q = await ctx2.newPage(); q.on('pageerror', e => errs.push(e.message));
@@ -200,9 +217,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
     await q.locator('.months button').nth(8).click();
     ok(await q.locator('#tab-list').isVisible() && (await q.locator('#listTitle').textContent()) === 'Idei fogások (5)', 'hónapra koppintva a Fogások fülre ugrik, szeptemberre szűrve (5)');
     ok((await q.locator('#activeFilters').innerText()).includes('Szeptember'), 'látszik az aktív hónap-szűrő');
-    await q.locator('#catchSearch').fill('hidegfront');
+    await q.locator('#catchSearch').fill('hidegfront'); await q.waitForTimeout(250); // the search redraws after a short pause
     ok((await q.locator('#listTitle').textContent()) === 'Idei fogások (1)', 'keresés a megjegyzésben');
-    await q.locator('#catchSearch').fill('holt-tisza');
+    await q.locator('#catchSearch').fill('holt-tisza'); await q.waitForTimeout(250);
     ok(await q.locator('#catchList .empty-act').count() === 1 && (await q.locator('#catchList').innerText()).includes('Nincs a szűrésnek megfelelő fogás'),
       'nincs találat: üzenet (szeptemberben nem volt Holt-Tisza)');
     ok(await q.locator('#catchList .empty-act .btn-main', { hasText: 'Szűrők törlése' }).count() === 1, 'nincs találat: „Szűrők törlése” gomb ott, ahol kell');

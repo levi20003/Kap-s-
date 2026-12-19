@@ -228,6 +228,18 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   tiltott szó és névütközés ellen, a létrehozó moderátor, hivatalos nem törölhető); a táblába közvetlenül csak a staff ír. Kliens: „Új csoport” (`newGroupSheet`),
   saját csoportnál „Csoport törlése” (`confirmSheet`). **Profilkép**: 400 px-es négyzet (`toJpeg(src, true)`) a `post-images/<uid>/avatar-….jpg`-be,
   a régi fájl törlődik; a `profiles_avatar_own` CHECK csak a saját mappát engedi; `avatar()` aláírt url-lel rajzolja.
+- **Adatvédelem, spam, moderációs sor** (`0005_community_social.sql`, teszt: `tests/db/social.test.sql`): a `profiles` táblán oszloponkénti `select` jog, ezért a kliens
+  **soha nem kér `select=*`-ot a profilokra**, hanem a `PCOLS` listát (community.js); a saját `notify`/`banned_until` a `my_settings()` RPC-ből jön. A segédfüggvények csak a hívóról
+  válaszolnak (`asks_self`). `fav_lures` (≤5×40), fogás-szövegmezők koordináta nélkül (`catch_values_ok` + `posts_catch_values` trigger), ≤2 link, ismétlés 10 percen belül nem, kedvelés-értesítés
+  naponta egyszer, `reports_once_idx`, 3 jelentőnél automatikus elrejtés (`on_report`), `mod_queue()` / `review_target()`, `profile_stats(uid)` (security invoker), a feed `hidden` oszlopa
+  (a szerző a saját rejtett bejegyzését jelölve látja), `set_role` csak admin és nem a sajátját. A letiltó a tiltólistáján látja a letiltott nevét (fordítva nem).
+  Kliens: Mentett fül, halfajszűrő (`ui.sp`), profiloldal statisztikával és jelvényekkel, kedvenc csalik a Csalitárból (`K.lures`), összevont moderációs sor; a `renderMe` nem törli a félig
+  kitöltött űrlapot (`box.__dirty`); elutasított bejegyzés feltöltött képe törlődik (`postWithImages`); fióktörlés előtt a saját mappa minden fájlja (`ownFiles` listázással), hiba esetén a fiók marad.
+- **Kihívások, ranglista, csoportkezelés** (`0006_community_engagement.sql`, teszt: `tests/db/engage.test.sql`): globális (staff) és csoportos (csoportmoderátor) kihívások (`create_challenge`,
+  `challenge_board`: fotós, nem rejtett, a kihívás alatt feltöltött fogás, naponta max. 3/horgász, a leghosszabbnál csak ellenőrzött), `rank_board` (horgászonként egy legjobb, holtverseny, saját sor),
+  csoport: víz, leírás (`update_community`; a név nem változik), szerepek (`set_member_role`, csak az alapító), eltávolítás/kitiltás (`remove_member`, `community_bans`), `challenge` értesítés alapból ki.
+  Kliens: Ranglista → Ranglista | Kihívások, csoportoldal (`#cGroupHead`, `drawGroupHead`), tagok lapja, csoportkereső. XP a szerveren nincs.
+- `tests/db/run.sh` sorban futtatja: `rls`, `social`, `engage` (ugyanabban az adatbázisban, mindegyik saját felhasználókkal).
 - **Képek láthatósága** (`0004_image_visibility.sql`): a `post-images` tárolóból (listázás, aláírt url) csak az olvasható, ami a néző saját mappájában van,
   egy általa látható bejegyzés `images` listájában (`can_see_post`, staff), vagy egy általa látható profil `avatar_path`-ja (`can_see_image`).
   Elrejtett, privát, letiltó szerzőtől származó, törölt bejegyzéshez vagy törölt fiókhoz tartozó kép így másnak nem olvasható.
@@ -251,7 +263,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   A túlcsordulás-teszt 320 px-en is fut (a fejléc 340 px alatt összébb húzódik).
 - `community.test.js` (az `npm test` része): a közösségi kliens egy ál-Supabase ellen (belépés, profil, feed + lapozás, XSS, kedvelés, hozzászólás,
   jelentés, fogásmegosztás koordináta nélkül, csoport, ranglista, profil, export, fióktörlés, offline). `SHOTS=<mappa>` képernyőképet is ment.
-- `tests/db/run.sh`: a migrációk és 88 jogosultsági teszt valódi PostgreSQL-en (helyben `runuser -u postgres`, CI-ban `PSQL="sudo -u postgres psql"`).
+- `tests/db/run.sh`: a migrációk és 181 jogosultsági teszt (rls + social + engage) valódi PostgreSQL-en (helyben `runuser -u postgres`, CI-ban `PSQL="sudo -u postgres psql"`).
 - `PW_CHROMIUM=/opt/pw-browsers/chromium`: egy előre telepített Chromiummal futnak a böngészős tesztek (ha a rögzített Playwright-böngésző nincs meg).
 - Új funkcióhoz tegyél tesztet a `browser.test.js`-be. A GitHub Actions (`.github/workflows/ci.yml`) minden pushnál lefuttatja, és a `build.sh`-val egy eldobható CI-kulccsal megépíti az APK-t.
 
