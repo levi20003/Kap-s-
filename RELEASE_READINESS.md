@@ -114,7 +114,7 @@ Nyitott (nem blokkoló):
 | R8 / ProGuard | ✅ nem szükséges | WebView-app, kis méret; a Play-szolgáltatás könyvtárai miatt később szűkíthető |
 | Splash screen | ✅ | Android 12+ rendszer-splash az ikonnal |
 | Összeomlás-naplózás | ✅ | helyi hibanapló a visszajelző levélben + Play Console Vitals; harmadik fél nélkül |
-| Visszajelzési e-mail (`FEEDBACK_EMAIL`) | ⛔ | a kiadási workflow nélküle megáll |
+| Visszajelzési e-mail (`FEEDBACK_EMAIL`) | ✅ | kitöltve (2026. 12. 20.) |
 | Valódi aláírókulcs a GitHubon, Google Cloud OAuth-kliens a valódi apphoz | ⛔ | `store/KIADAS.md`, `store/GOOGLE-BEJELENTKEZES.md` |
 | Zárt teszt: 12 tesztelő × 14 nap | ⛔ | új személyes Play-fióknál kötelező |
 

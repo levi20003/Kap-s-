@@ -64,7 +64,7 @@ Jelölés: ✅ ellenőrizve (és hogyan) · 🟡 kész, de a tulajdonosnak még 
    Ha közben hibajavítás kell, új AAB nagyobb versionCode-dal **ugyanabba a sávba** – a sáv szüneteltetése kockázatos (a számlálás újraindulhat).
 3. **Valódi eszközökön**: `store/TELEFONOS-TESZT.md` 1–6. szakasz, legalább két telefonon (egy Android 13 alatti és egy Android 15/16), világos és sötét témában.
 4. **Visszajelzések**: a Play zárt teszt saját visszajelzési csatornája (Play Console → Értékelések → Tesztelői visszajelzés) és az app „Visszajelzés küldése” gombja
-   (ehhez kell a `FEEDBACK_EMAIL`). A levél technikai adatot és a hibanaplót tartalmazza, a naplót és a helyet nem. Feldolgozás: hibánként egy sor a
+   (a `FEEDBACK_EMAIL` kitöltve). A levél technikai adatot és a hibanaplót tartalmazza, a naplót és a helyet nem. Feldolgozás: hibánként egy sor a
    `RELEASE_READINESS.md`-ben (kritikus / magas / közepes), a kritikus hibák javítása új versionCode-dal még a 14 nap alatt.
 5. **Kritikusnak számít**: adatvesztés, összeomlás induláskor vagy mentéskor, sikertelen visszaállítás, hibás tilalmi dátum, engedélykérés utáni elakadás.
 
@@ -73,7 +73,7 @@ Jelölés: ✅ ellenőrizve (és hogyan) · 🟡 kész, de a tulajdonosnak még 
 | # | Teendő | Ki | Blokkol? |
 |---|---|---|---|
 | B1 | A `fejlesztesek` ág beolvasztása a `main`-be (vagy az alapértelmezett ág átállítása): a `main` 87 committal le van maradva, és nincs rajta workflow, ezért a „Kiadás (Play Áruház)” nem indítható | tulajdonos (merge / push jóváhagyása) | ⛔ |
-| B2 | `FEEDBACK_EMAIL` az `index.html`-ben | tulajdonos | ⛔ (a workflow megáll) |
+| B2 | `FEEDBACK_EMAIL` az `index.html`-ben | – | ✅ kész (2026. 12. 20.): kitöltve, a visszajelzés címzettje; teszt ellenőrzi, hogy ki van töltve, valós formátumban |
 | B3 | Helyőrző e-mail-cím: `docs/adatvedelem.html`, `docs/fiok-torles.html`; fejlesztőnév: `docs/adatvedelem.html` | tulajdonos | ⛔ (a workflow megáll) |
 | B4 | GitHub Pages bekapcsolása (Settings → Pages → ág + `/docs`), az URL ellenőrzése böngészőben | tulajdonos | ⛔ |
 | B5 | GitHub secretek: `FOGASNAPLO_KEYSTORE_B64`, `FOGASNAPLO_KEYSTORE_PASS` | tulajdonos | ⛔ |

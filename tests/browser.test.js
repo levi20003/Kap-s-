@@ -603,6 +603,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
     ok(fb && /Verzió: 1\.8-abc1234 \(1042\) \(tesztverzió\)/.test(fb.body) && fb.body.includes('Képernyő: ') && fb.body.includes('ablak 412×915') && fb.body.includes('TestAgent/1.0') && fb.body.includes('Telefon: '),
       'visszajelzés: verzió, képernyőméret, felbontás és a telefon azonosítója a levélben');
     ok(fb && fb.body.includes('1 fogás, 1 halfaj') && !fb.body.includes('TITOKHELY') && !fb.body.includes('Titkos') && !fb.body.includes('46.123'), 'visszajelzés: csak darabszám megy ki, a napló, a hely és a megjegyzés nem');
+    ok(fb && /^[\w.+-]+@[\w-]+\.[\w.]+$/.test(fb.to), 'visszajelzés: a címzett ki van töltve, valós e-mail-formátumban');
     await ctx.close();
   }
   // error log in the feedback e-mail: JS errors and native crash notes, last 20, no log data (this page's errors are on purpose)

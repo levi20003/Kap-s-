@@ -25,7 +25,7 @@ Sorrendben. Ami pipát kap, az kész. A részletek a hivatkozott fájlokban vann
 
 ## B. A kiadás feltételei (csak te tudod)
 
-- [ ] **Visszajelzési e-mail:** `app/src/main/assets/index.html` → `const FEEDBACK_EMAIL="";` közé a címed.
+- [x] **Visszajelzési e-mail:** `FEEDBACK_EMAIL` kitöltve (2026. 12. 20.).
 - [ ] **Adatvédelmi oldal:** `docs/adatvedelem.html` végén a `[ide jön a fejlesztői e-mail-cím]` helyére ugyanaz.
   (A kiadási workflow megáll, amíg ez a kettő hiányzik.)
 - [ ] **GitHub Pages:** repó → Settings → Pages → Branch: `fejlesztesek` (vagy `main`), mappa `/docs` → Save.

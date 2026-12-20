@@ -132,7 +132,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   heti összefoglaló hétfő 8:00 (csak ha volt fogás; benne az új kihívás), új kihívás hétfő/hónap/évszak elején 9:00, szezonális esemény kezdete 9:00.
 - **Visszajelzés** (Beállítások → Az appról, `#feedbackBtn`): `sendFeedback` előre kitöltött levelet nyit (`ANDROID.sendFeedback` → `ACTION_SENDTO`; levelező nélkül
   vágólapra másol). A levélben csak technikai adat van (`feedbackInfo`: verzió, képernyő, UA, téma, nyelv, fogás/halfaj darabszám), a napló, a hely és a fotók nincsenek;
-  ezt teszt védi. Címzett: `FEEDBACK_EMAIL` az `index.html`-ben (üresen a felhasználó írja be); a kiadási workflow megáll, ha üres vagy ha az adatvédelmi oldalon
+  ezt teszt védi. Címzett: `FEEDBACK_EMAIL` az `index.html`-ben (2026. dec. óta kitöltve); a kiadási workflow megáll, ha üres vagy ha az adatvédelmi oldalon
   helyőrző e-mail maradt. A tesztapp versionName-je a CI-ban `1.8-<commit>`, így a levélben a build-azonosító is ott van.
 - **Horgászat-mód: 2026. nov. óta nincs a felületen** (a felhasználó kérésére: túl bonyolult). A `data.trips` adat marad (mentés, visszaállítás `newT`,
   a helyek `spotsOf` még olvassa); induláskor `closeOldTrip` lezárja a régi verzióból futva maradtat (utolsó fogás + 30 perc), `pushTripNotif` csak

@@ -5,7 +5,7 @@ A szövegek és válaszok a `play-aruhaz.md`-ben, a képek a `kepek/` mappában 
 ## 0a. Mielőtt bármit kiadsz (egyszer, ellenőrző lista)
 
 1. **Tesztelés valódi telefonon:** `store/TELEFONOS-TESZT.md`, az 1–6. szakasz minden pontja rendben, legalább két telefonon.
-2. **Visszajelzési cím:** `app/src/main/assets/index.html`, a `const FEEDBACK_EMAIL="";` sorba írd be a saját e-mail-címed. A Beállítások
+2. ✅ **Visszajelzési cím** (2026. 12. 20.): `app/src/main/assets/index.html`, `FEEDBACK_EMAIL` kitöltve. A Beállítások
    „Visszajelzés küldése” gombja erre küld, előre kitöltött levéllel (verzió, build-azonosító, képernyőméret, a telefon azonosítója; a naplód,
    a helyed és a fotóid nincsenek benne). A kiadási workflow **megáll**, ha ez üres.
 3. **Adatvédelmi oldal:** `docs/adatvedelem.html`, a `[ide jön a fejlesztői e-mail-cím]` helyére ugyanazt az e-mail-címet, a
