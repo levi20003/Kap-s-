@@ -24,7 +24,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   `jarsigner`). Kell hozzá `bundletool.jar` (alapból a projekt gyökerében, vagy `BUNDLETOOL=…`). A CI minden pushnál megépíti és ellenőrzi (universal APK-vá alakítja).
 - **Kiadás**: a „Kiadás (Play Áruház)” workflow (`.github/workflows/kiadas.yml`, kézzel indítva, versionCode/versionName bemenettel) a valódi kulccsal
   (secrets: `FOGASNAPLO_KEYSTORE_B64`, `FOGASNAPLO_KEYSTORE_PASS`) aláírt AAB-t és APK-t ad artifactként. Lépések, Play Console-válaszok, képek:
-  `store/KIADAS.md`, `store/play-aruhaz.md`, `store/kepek/`. Adatvédelmi oldal: `docs/adatvedelem.html`, fióktörlés: `docs/fiok-torles.html` (GitHub Pages, `docs/` mappa, `.nojekyll`; a kiadási workflow mindkettőben a helyőrző e-mailt, az adatvédelmiben a helyőrző fejlesztőnevet is keresi).
+  `store/KIADAS.md`, `store/play-aruhaz.md`, `store/kepek/`. Adatvédelmi oldal: `docs/adatvedelem.html`, fióktörlés: `docs/fiok-torles.html` (GitHub Pages, `docs/` mappa, `.nojekyll`; a kapcsolattartó cím mindkettőben ugyanaz, mint a `FEEDBACK_EMAIL` – teszt védi; a kiadási workflow megáll, ha helyőrző vagy üres cím kerülne vissza).
   Telefonos tesztlista a kiadás előtt: `store/TELEFONOS-TESZT.md`. A Play-követelmények ellenőrzött állapota és a nyitott akadályok: `store/PLAY-ELLENORZOLISTA.md`.
   A „Kiadás” workflow csak akkor indítható kézzel, ha az alapértelmezett ágon (`main`) is ott van.
 - Tesztapp a valódi mellé: `APP_ID=hu.fogasnaplo.app.teszt LABEL="Kapás" ./build.sh …` (külön csomagnév, külön adatok).
@@ -132,8 +132,8 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   heti összefoglaló hétfő 8:00 (csak ha volt fogás; benne az új kihívás), új kihívás hétfő/hónap/évszak elején 9:00, szezonális esemény kezdete 9:00.
 - **Visszajelzés** (Beállítások → Az appról, `#feedbackBtn`): `sendFeedback` előre kitöltött levelet nyit (`ANDROID.sendFeedback` → `ACTION_SENDTO`; levelező nélkül
   vágólapra másol). A levélben csak technikai adat van (`feedbackInfo`: verzió, képernyő, UA, téma, nyelv, fogás/halfaj darabszám), a napló, a hely és a fotók nincsenek;
-  ezt teszt védi. Címzett: `FEEDBACK_EMAIL` az `index.html`-ben (2026. dec. óta kitöltve); a kiadási workflow megáll, ha üres vagy ha az adatvédelmi oldalon
-  helyőrző e-mail maradt. A tesztapp versionName-je a CI-ban `1.8-<commit>`, így a levélben a build-azonosító is ott van.
+  ezt teszt védi. Címzett: `FEEDBACK_EMAIL` az `index.html`-ben (2026. dec. óta kitöltve; ugyanaz, mint az adatvédelmi és a fióktörlési oldal
+  kapcsolattartó címe, ezt teszt védi); a kiadási workflow megáll, ha üres lenne vagy helyőrző kerülne vissza a két oldalra. A tesztapp versionName-je a CI-ban `1.8-<commit>`, így a levélben a build-azonosító is ott van.
 - **Horgászat-mód: 2026. nov. óta nincs a felületen** (a felhasználó kérésére: túl bonyolult). A `data.trips` adat marad (mentés, visszaállítás `newT`,
   a helyek `spotsOf` még olvassa); induláskor `closeOldTrip` lezárja a régi verzióból futva maradtat (utolsó fogás + 30 perc), `pushTripNotif` csak
   eltünteti a régi stopperes értesítést, `__fnTripStart`/`__fnTripEnd` (régi widget-gomb) csak megnyitja az appot. A felületi kód (`tripSheet`, élő kártya, statisztika) törölve.

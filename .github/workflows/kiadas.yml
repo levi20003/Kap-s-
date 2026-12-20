@@ -33,9 +33,8 @@ jobs:
           java-version: 17
       - name: Pre-release checks (placeholders that must not ship)
         run: |
-          for f in docs/adatvedelem.html docs/fiok-torles.html; do if grep -q 'ide jön a fejlesztői e-mail-cím' "$f"; then echo "A $f még a helyőrző e-mail-címet tartalmazza."; exit 1; fi; done
-          if grep -q 'ide jön a fejlesztő neve' docs/adatvedelem.html; then echo "A docs/adatvedelem.html-ben még helyőrző a fejlesztő (adatkezelő) neve."; exit 1; fi
-          if grep -q 'const FEEDBACK_EMAIL="";' app/src/main/assets/index.html; then echo "A FEEDBACK_EMAIL üres az index.html-ben (visszajelzési cím)."; exit 1; fi
+          # the contact details are filled in (B2/B3, 2026-12); this only guards against a placeholder or an empty address coming back
+          if grep -q 'ide jön' docs/adatvedelem.html docs/fiok-torles.html || grep -q 'const FEEDBACK_EMAIL="";' app/src/main/assets/index.html; then echo "Helyőrző vagy üres kapcsolattartási cím maradt (docs/adatvedelem.html, docs/fiok-torles.html, FEEDBACK_EMAIL)."; exit 1; fi
       - name: SDK (platform 36, build-tools 36.0.0)
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
       - name: bundletool

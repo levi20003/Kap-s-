@@ -131,7 +131,8 @@ A kész képek: `store/kepek/kepernyo-1.png` … `kepernyo-8.png` (1080×1920). 
 - Alkalmazás vagy játék: **Alkalmazás**
 - Kategória: **Sport**
 - Címkék (ha kéri): Horgászat, Sport, Időjárás
-- Kapcsolattartási e-mail: a saját fejlesztői e-mail-címed (kötelező, nyilvános lesz)
+- Fejlesztői megjelenítési név: **Kapás** (az adatvédelmi tájékoztató ezt a nevet is megnevezi)
+- Kapcsolattartási e-mail: ugyanaz a cím, ami a `docs/adatvedelem.html`-ben és a `FEEDBACK_EMAIL`-ben szerepel (kötelező, nyilvános lesz)
 - Webhely: nem kötelező
 - Adatvédelmi irányelvek URL: `https://levi20003.github.io/Kap-s-/adatvedelem.html` (lásd a KIADAS.md 2. lépését)
 

@@ -8,9 +8,9 @@ A szövegek és válaszok a `play-aruhaz.md`-ben, a képek a `kepek/` mappában 
 2. ✅ **Visszajelzési cím** (2026. 12. 20.): `app/src/main/assets/index.html`, `FEEDBACK_EMAIL` kitöltve. A Beállítások
    „Visszajelzés küldése” gombja erre küld, előre kitöltött levéllel (verzió, build-azonosító, képernyőméret, a telefon azonosítója; a naplód,
    a helyed és a fotóid nincsenek benne). A kiadási workflow **megáll**, ha ez üres.
-3. **Adatvédelmi oldal:** `docs/adatvedelem.html`, a `[ide jön a fejlesztői e-mail-cím]` helyére ugyanazt az e-mail-címet, a
-   `[ide jön a fejlesztő neve, …]` helyére pedig a fejlesztő nevét pontosan úgy, ahogy a Play Console-ban szerepel (a Play ellenőrzi, hogy a tájékoztató
-   ugyanazt nevezi-e meg). `docs/fiok-torles.html`: ugyanaz az e-mail-cím. A kiadási workflow mindhármat ellenőrzi.
+3. ✅ **Adatvédelmi oldal** (2026. 12. 20.): a kapcsolattartó e-mail-cím a `docs/adatvedelem.html`-ben és a `docs/fiok-torles.html`-ben kitöltve
+   (ugyanaz, mint a visszajelzési cím), az adatkezelő teljes névvel (Paulik Levente), az áruházi név „Kapás”. A Play Console-ban a fejlesztői
+   megjelenítési név legyen **Kapás**, a nyilvános kapcsolattartó e-mail ugyanaz a cím.
 4. A tesztek zöldek (`cd tests && npm test`), a CI is zöld az ágon.
 5. **Google-bejelentkezés:** `store/GOOGLE-BEJELENTKEZES.md` – Google Cloud-projekt, Drive API, hozzájárulási képernyő („In production”),
    Android OAuth-kliens a valódi app SHA-1-ével (és a Play app-aláíró kulcséval, ha az más). Enélkül a bejelentkezés gomb hibát ír.
@@ -50,8 +50,7 @@ A valódi app (`hu.fogasnaplo.app`) kulcsát ez nem érinti.
 
 ## 2. Adatvédelmi oldal (a Play kötelezően kéri)
 
-1. A `docs/adatvedelem.html` végén a `[ide jön a fejlesztői e-mail-cím]` helyére írd be azt az e-mail-címet, amit a Play Console-ban is
-   kapcsolattartónak adsz meg.
+1. ✅ A `docs/adatvedelem.html` kapcsolattartó e-mail-címe kitöltve; a Play Console-ban ugyanezt add meg kapcsolattartónak.
 2. GitHub → a repó → **Settings → Pages** → Source: **Deploy from a branch**, Branch: `fejlesztesek` (vagy `main`), mappa: **/docs** → Save.
 3. Pár perc múlva él: `https://levi20003.github.io/Kap-s-/adatvedelem.html`. Ezt add meg a Play Console-ban adatvédelmi URL-nek.
 

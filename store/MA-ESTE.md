@@ -26,8 +26,8 @@ Sorrendben. Ami pipát kap, az kész. A részletek a hivatkozott fájlokban vann
 ## B. A kiadás feltételei (csak te tudod)
 
 - [x] **Visszajelzési e-mail:** `FEEDBACK_EMAIL` kitöltve (2026. 12. 20.).
-- [ ] **Adatvédelmi oldal:** `docs/adatvedelem.html` végén a `[ide jön a fejlesztői e-mail-cím]` helyére ugyanaz.
-  (A kiadási workflow megáll, amíg ez a kettő hiányzik.)
+- [x] **Adatvédelmi oldal:** a kapcsolattartó e-mail-cím kitöltve, a fióktörlési oldalon is (2026. 12. 20.).
+- [x] **Adatkezelő neve:** teljes névvel az adatvédelmi oldalon (2026. 12. 20.).
 - [ ] **GitHub Pages:** repó → Settings → Pages → Branch: `fejlesztesek` (vagy `main`), mappa `/docs` → Save.
   Ellenőrzés: `https://levi20003.github.io/Kap-s-/adatvedelem.html` megnyílik.
 - [ ] **Play fejlesztői fiók:** a személyazonosság-ellenőrzés kész (KIADAS.md 0.).

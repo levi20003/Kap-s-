@@ -603,7 +603,13 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
     ok(fb && /Verzió: 1\.8-abc1234 \(1042\) \(tesztverzió\)/.test(fb.body) && fb.body.includes('Képernyő: ') && fb.body.includes('ablak 412×915') && fb.body.includes('TestAgent/1.0') && fb.body.includes('Telefon: '),
       'visszajelzés: verzió, képernyőméret, felbontás és a telefon azonosítója a levélben');
     ok(fb && fb.body.includes('1 fogás, 1 halfaj') && !fb.body.includes('TITOKHELY') && !fb.body.includes('Titkos') && !fb.body.includes('46.123'), 'visszajelzés: csak darabszám megy ki, a napló, a hely és a megjegyzés nem');
-    ok(fb && /^[\w.+-]+@[\w-]+\.[\w.]+$/.test(fb.to), 'visszajelzés: a címzett ki van töltve, valós e-mail-formátumban');
+    {
+      const doc = f => require('fs').readFileSync(require('path').join(__dirname, '..', 'docs', f), 'utf8');
+      const mails = f => [...new Set(doc(f).match(/[\w.+-]+@[\w-]+\.[\w.]+/g) || [])];
+      const priv = mails('adatvedelem.html'), del = mails('fiok-torles.html');
+      ok(fb && /^[\w.+-]+@[\w-]+\.[\w.]+$/.test(fb.to) && priv.length === 1 && priv[0] === fb.to && del.length === 1 && del[0] === fb.to,
+        'visszajelzés: a címzett valós formátumú, és ugyanaz, mint az adatvédelmi és a fióktörlési oldal kapcsolattartó címe');
+    }
     await ctx.close();
   }
   // error log in the feedback e-mail: JS errors and native crash notes, last 20, no log data (this page's errors are on purpose)

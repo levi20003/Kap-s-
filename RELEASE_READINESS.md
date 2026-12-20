@@ -9,7 +9,7 @@ Jelölés: ✅ kész · 🟡 részben kész · ❌ nem kész · ⛔ blokkoló (n
 ## QA- és teljesítménykör – jelentés (2026. 12. 19.)
 
 ### Kritikus hibák
-- **Kódban nyitott kritikus hiba nincs.** A kiadást a lenti ⛔ tételek blokkolják (valódi telefonos próba, helyőrző e-mail, Pages, aláírókulcs, zárt teszt), nem programhiba.
+- **Kódban nyitott kritikus hiba nincs.** A kiadást a lenti ⛔ tételek blokkolják (valódi telefonos próba, Pages, aláírókulcs, zárt teszt), nem programhiba.
 - Az előző környezetváltáskor elveszett közösségi munka (szerver: 0005, 0006; kliens) újraépítve és tesztelve.
 
 ### Magas prioritású hibák (mind javítva)
@@ -89,7 +89,7 @@ Nyitott (nem blokkoló):
 | Telefonos értesítés közösségi eseményekről | 🟡 | választható, natív ellenőrzés kb. 3 óránként, amikor az app zárva van (`CommunityPoll.java`); valódi push (FCM) nincs, telefonon még nem kipróbálva |
 | Saját közösség létrehozása felhasználóknak | ✅ | „Új csoport” (legfeljebb 3 saját), törlés megerősítéssel (`0002_groups_avatars.sql`) |
 | Profilkép feltöltése | ✅ | 400 px-es négyzet a saját tárhelymappába (`0002` migráció: csak a saját mappára mutathat) |
-| Fióktörlés weboldalon (Play-követelmény) | 🟡 | `docs/fiok-torles.html` kész (belinkelve az adatvédelmi oldalról); a helyőrző e-mail-címet ki kell cserélni, a kiadási workflow addig megáll |
+| Fióktörlés weboldalon (Play-követelmény) | 🟡 | `docs/fiok-torles.html` kész (belinkelve az adatvédelmi oldalról); a kapcsolattartó e-mail-cím kitöltve (2026. 12. 20.) |
 
 ## Jog és áruház
 
@@ -99,7 +99,7 @@ Nyitott (nem blokkoló):
 | Adatkezelési tájékoztató – közösségi rész | 🟡 | vázlat a `docs/adatvedelem.html`-ben, **jogászi ellenőrzés kell** |
 | Felhasználási feltételek | 🟡 | `docs/FELHASZNALASI-FELTETELEK-VAZLAT.md`, **jogászi ellenőrzés kell** |
 | GitHub Pages (az adatvédelmi oldal URL-je) | ⛔ | 2026. 12. 19-én még 404; Settings → Pages → `fejlesztesek` / `docs` |
-| Fejlesztő (adatkezelő) neve az adatvédelmi oldalon | ⛔ | helyőrző; a kiadási workflow ellenőrzi |
+| Fejlesztő (adatkezelő) neve az adatvédelmi oldalon | ✅ | teljes név (Paulik Levente) + áruházi név „Kapás” (2026. 12. 20.) |
 | A kiadási workflow indíthatósága | ⛔ | a `main` (alapértelmezett ág) le van maradva, nincs rajta workflow – beolvasztás kell |
 | Data safety válaszok | ✅ | `store/play-aruhaz.md` (a közösségi rész csak bekapcsolás után kell) |
 | Áruházi leírás, képek, ikon | ✅ | `store/`; a közösség bekapcsolásakor érdemes egy képet a feedről |
@@ -114,7 +114,7 @@ Nyitott (nem blokkoló):
 | R8 / ProGuard | ✅ nem szükséges | WebView-app, kis méret; a Play-szolgáltatás könyvtárai miatt később szűkíthető |
 | Splash screen | ✅ | Android 12+ rendszer-splash az ikonnal |
 | Összeomlás-naplózás | ✅ | helyi hibanapló a visszajelző levélben + Play Console Vitals; harmadik fél nélkül |
-| Visszajelzési e-mail (`FEEDBACK_EMAIL`) | ✅ | kitöltve (2026. 12. 20.) |
+| Visszajelzési e-mail (`FEEDBACK_EMAIL`) | ✅ | kitöltve (2026. 12. 20.), teszt: egyezik az adatvédelmi oldal címével |
 | Valódi aláírókulcs a GitHubon, Google Cloud OAuth-kliens a valódi apphoz | ⛔ | `store/KIADAS.md`, `store/GOOGLE-BEJELENTKEZES.md` |
 | Zárt teszt: 12 tesztelő × 14 nap | ⛔ | új személyes Play-fióknál kötelező |
 

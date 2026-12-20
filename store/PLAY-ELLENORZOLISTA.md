@@ -27,11 +27,11 @@ Jelölés: ✅ ellenőrizve (és hogyan) · 🟡 kész, de a tulajdonosnak még 
 | Követelmény | Állapot | Megjegyzés |
 |---|---|---|
 | Target API (2026. aug. 31-től új appnál és frissítésnél API 36) | ✅ | targetSdk 36. |
-| Alkalmazásadatok (név, leírás, kategória, kapcsolattartó e-mail) | 🟡 | Szövegek kész (`play-aruhaz.md`); a nyilvános kapcsolattartó e-mail-cím a tulajdonosé. |
+| Alkalmazásadatok (név, leírás, kategória, kapcsolattartó e-mail) | 🟡 | Szövegek kész (`play-aruhaz.md`); fejlesztői név: Kapás; kapcsolattartó e-mail: ugyanaz, mint az adatvédelmi oldalon (2026. 12. 20.). A Play Console-ba a tulajdonos viszi be. |
 | Tartalombesorolás (IARC) | 🟡 | Válaszok kész; várhatóan PEGI 3. Csak a Közösség nélküli állapotra igaz („felhasználók közötti kommunikáció: nem”). |
 | Célközönség | 🟡 | 13 év felett, nem gyerekeknek szóló app. |
 | Data safety | 🟡 | Válaszok kész (Open-Meteo, OSM, Google Drive-mentés); 2026. 12. 19-én javítva: a hely nem „átmeneti”, mert a Drive-mentés is viszi. A Közösség bekapcsolásakor ki kell egészíteni. |
-| Adatvédelmi tájékoztató (nyilvános URL, a fejlesztő neve és elérhetősége) | ⛔ | `docs/adatvedelem.html` kész, de: **(a)** a GitHub Pages nem él (`…/Kap-s-/adatvedelem.html` → 404, 2026. 12. 19.), **(b)** helyőrző e-mail-cím, **(c)** helyőrző fejlesztőnév (2026. 12. 19-én felvéve, mert a Play az adatkezelő megnevezését kéri). A kiadási workflow a (b)–(c) helyőrzőnél megáll. A közösségi rész **jogászi átnézést** igényel, mielőtt a Közösség élesedik. |
+| Adatvédelmi tájékoztató (nyilvános URL, a fejlesztő neve és elérhetősége) | ⛔ | `docs/adatvedelem.html` kész. 2026. 12. 20.: a kapcsolattartó e-mail-cím és az áruházi név („Kapás”) szerepel, a Play feltétele (az áruházi név + kapcsolattartó) ezzel teljesül; az adatkezelő teljes nevén szerepel (Paulik Levente), így a GDPR 13. cikk (1) a) pontja szerinti azonosítás (kilét + elérhetőség) is megvan. **Nyitott:** a GitHub Pages nem él (B4). A közösségi rész **jogászi átnézést** igényel, mielőtt a Közösség élesedik. |
 | Felhasználási feltételek | 🟡 nem kell az 1. kiadáshoz | A Play csak felhasználói tartalomnál (Közösség) követeli meg. Vázlat: `docs/FELHASZNALASI-FELTETELEK-VAZLAT.md` (jogász + szolgáltatói adatok kellenek). |
 | Hirdetési nyilatkozat | ✅ | Nincs hirdetés, nincs hirdetési SDK, nincs analitika (a függőséglista ellenőrizve). |
 | Fióktörlés | ✅ 1. kiadás / 🟡 Közösség | Az 1. kiadásban az app nem hoz létre fiókot a fejlesztőnél (a Google-belépés csak a saját Drive-hoz ad hozzáférést) → „nem teszi lehetővé fiók létrehozását”. A Közösséghez kész az appon belüli törlés és a `docs/fiok-torles.html` (helyőrző e-mail-cím). |
@@ -73,8 +73,8 @@ Jelölés: ✅ ellenőrizve (és hogyan) · 🟡 kész, de a tulajdonosnak még 
 | # | Teendő | Ki | Blokkol? |
 |---|---|---|---|
 | B1 | A `fejlesztesek` ág beolvasztása a `main`-be (vagy az alapértelmezett ág átállítása): a `main` 87 committal le van maradva, és nincs rajta workflow, ezért a „Kiadás (Play Áruház)” nem indítható | tulajdonos (merge / push jóváhagyása) | ⛔ |
-| B2 | `FEEDBACK_EMAIL` az `index.html`-ben | – | ✅ kész (2026. 12. 20.): kitöltve, a visszajelzés címzettje; teszt ellenőrzi, hogy ki van töltve, valós formátumban |
-| B3 | Helyőrző e-mail-cím: `docs/adatvedelem.html`, `docs/fiok-torles.html`; fejlesztőnév: `docs/adatvedelem.html` | tulajdonos | ⛔ (a workflow megáll) |
+| B2 | `FEEDBACK_EMAIL` az `index.html`-ben | – | ✅ kész (2026. 12. 20.): kitöltve, a visszajelzés címzettje; teszt ellenőrzi, hogy egyezik az adatvédelmi és a fióktörlési oldal címével |
+| B3 | Kapcsolattartó e-mail és adatkezelő neve a `docs/adatvedelem.html`-ben, e-mail a `docs/fiok-torles.html`-ben | – | ✅ kész (2026. 12. 20.): adatkezelő teljes névvel (Paulik Levente), áruházi név „Kapás”, a kapcsolattartó e-mail mindkét oldalon kitöltve és egyezik a `FEEDBACK_EMAIL`-lel (teszt ellenőrzi); a kiadási workflow megáll, ha helyőrző vagy üres cím kerülne vissza. |
 | B4 | GitHub Pages bekapcsolása (Settings → Pages → ág + `/docs`), az URL ellenőrzése böngészőben | tulajdonos | ⛔ |
 | B5 | GitHub secretek: `FOGASNAPLO_KEYSTORE_B64`, `FOGASNAPLO_KEYSTORE_PASS` | tulajdonos | ⛔ |
 | B6 | Play Console-fiók, személyazonosság-ellenőrzés | tulajdonos | ⛔ |
