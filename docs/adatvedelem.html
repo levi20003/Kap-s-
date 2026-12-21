@@ -24,7 +24,10 @@ a{color:var(--water)}
 <section>
 <h2>Röviden</h2>
 <p>A Kapás horgász fogásnapló. <b>Nincs saját fiók, nincs reklám, nincs analitika.</b> A naplód, a fotóid és a videóid
-a telefonodon vannak, és ha bejelentkezel a Google-fiókoddal, a saját Google Drive-odon is. A fejlesztő semmilyen adatodat nem kapja meg és nem tárolja.</p>
+a telefonodon vannak, és ha bejelentkezel a Google-fiókoddal, a saját Google Drive-odon is. Az app normál használata közben
+semmilyen adatodat nem küldi el a fejlesztőnek, és a fejlesztő nem is tárol rólad semmit: a naplóhoz nincs szerver. A fejlesztő csak azt kapja meg, amit te magad küldesz neki
+(<a href="#visszajelzes">visszajelző levél</a>), illetve a Közösségben megadott adataidat, ha a Közösség elindul és használod. A Google Play saját statisztikáiról
+<a href="#play">lásd lent</a>.</p>
 </section>
 
 <section>
@@ -46,9 +49,13 @@ soha nem kér helyet magától; ott te választod a települést (vagy egyszer, 
 <li><b>Open-Meteo</b> (<a href="https://open-meteo.com/">open-meteo.com</a>): az időjárás és a folyó vízhozamának lekéréséhez a választott település vagy a fogás helyének
 koordinátái és dátuma, valamint a településkereső szövege. Titkosított (HTTPS) kapcsolaton, azonosító nélkül.</li>
 <li><b>OpenStreetMap</b> (<a href="https://www.openstreetmap.org/">openstreetmap.org</a>): a térkép megjelenítéséhez a megnézett térképrészlet csempéi.</li>
+<li><b>Visszajelző levél</b> (csak ha te elküldöd): a fejlesztőnek, a saját levelező alkalmazásodból (<a href="#visszajelzes">lásd lent</a>).</li>
 </ul>
 <p>Ezek a szolgáltatások a saját adatvédelmi szabályaik szerint működnek. A Kapás nem küld nekik nevet, e-mail-címet vagy más azonosítót,
 és a fogásnaplódat sem.</p>
+<p id="play"><b>Google Play:</b> ha az appot a Google Play-ből telepíted, a Google a saját <a href="https://policies.google.com/privacy">adatvédelmi szabályai</a> szerint
+a fejlesztőnek a Play Console-ban összesített statisztikákat mutat (például a telepítések számát), és ha a telefonodon engedélyezted a diagnosztikai adatok megosztását,
+összeomlás-jelentéseket is (a telefon típusával és Android-verziójával, neved és e-mail-címed nélkül). Ezeket a Google gyűjti, nem az app küldi.</p>
 </section>
 
 <section>
@@ -100,12 +107,17 @@ a hozzáférést a <a href="https://myaccount.google.com/permissions">myaccount.
 </ul>
 </section>
 
-<section>
+<section id="visszajelzes">
 <h2>Visszajelzés küldése</h2>
 <p>A Beállítások „Visszajelzés küldése” gombja megnyitja a levelező alkalmazásodat egy előre kitöltött levéllel. A levélben technikai adatok
-szerepelnek (az app verziója, a képernyő mérete, a telefon típusa és a rendszer neve, a téma, a fogások és halfajok <b>darabszáma</b>,
-és ha voltak, az app utolsó legfeljebb 20 hibaüzenete: a hiba szövege és a programkód helye, amit az app csak a telefonon tárol).
-A naplód tartalma, a helyed és a fotóid <b>nincsenek benne</b>. A levelet te látod és te küldöd el; amíg nem nyomod meg a küldést, semmi nem hagyja el a telefonodat.</p>
+szerepelnek: az app verziója, a képernyő és az ablak mérete, a telefon böngészőmotorjának azonosító szövege (ebből látszik a telefon típusa és az Android-verzió),
+a téma, a nyelv, hogy volt-e internet, az időpont, a fogások és halfajok <b>darabszáma</b>,
+és ha voltak, az app utolsó legfeljebb 20 hibaüzenete (a hiba szövege és a programkód helye, amit az app csak a telefonon tárol).
+A naplód tartalma, a helyed és a fotóid <b>nincsenek benne</b>. A levelet te látod és te küldöd el; amíg nem nyomod meg a küldést, semmi nem hagyja el a telefonodat,
+és a technikai részt küldés előtt törölheted vagy átírhatod.</p>
+<p>Ha elküldöd, a fejlesztő megkapja a levelet: a szövegét, a technikai adatokat, az e-mail-címedet és azt a nevet, amit a levelező alkalmazásod feladóként mutat.
+A levél a te és a fejlesztő levelezőszolgáltatóján keresztül érkezik. Ezeket az adatokat a fejlesztő csak a kérdésed megválaszolására és a hiba kijavítására
+használja, másnak nem adja tovább, és csak addig őrzi meg, amíg ehhez szükséges. Ha szeretnéd, hogy a leveled törlődjön, írd meg a lenti címre.</p>
 </section>
 
 <section>
