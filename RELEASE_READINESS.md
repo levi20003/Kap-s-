@@ -9,7 +9,7 @@ Jelölés: ✅ kész · 🟡 részben kész · ❌ nem kész · ⛔ blokkoló (n
 ## QA- és teljesítménykör – jelentés (2026. 12. 19.)
 
 ### Kritikus hibák
-- **Kódban nyitott kritikus hiba nincs.** A kiadást a lenti ⛔ tételek blokkolják (valódi telefonos próba, `main` ág, aláírókulcs, zárt teszt), nem programhiba.
+- **Kódban nyitott kritikus hiba nincs.** A kiadást a lenti ⛔ tételek blokkolják (valódi telefonos próba, aláírókulcs, zárt teszt), nem programhiba.
 - Az előző környezetváltáskor elveszett közösségi munka (szerver: 0005, 0006; kliens) újraépítve és tesztelve.
 
 ### Magas prioritású hibák (mind javítva)
@@ -100,7 +100,7 @@ Nyitott (nem blokkoló):
 | Felhasználási feltételek | 🟡 | `docs/FELHASZNALASI-FELTETELEK-VAZLAT.md`, **jogászi ellenőrzés kell** |
 | GitHub Pages (az adatvédelmi oldal URL-je) | ✅ | 2026. 12. 22. óta él a `fejlesztesek` / `docs` forrásból: `https://levi20003.github.io/Kap-s-/adatvedelem.html`, `https://levi20003.github.io/Kap-s-/fiok-torles.html` (HTTPS, 200, tartalom = `559b4ab`) |
 | Fejlesztő (adatkezelő) neve az adatvédelmi oldalon | ✅ | teljes név (Paulik Levente) + áruházi név „Kapás” (2026. 12. 20.) |
-| A kiadási workflow indíthatósága | ⛔ | a `main` (alapértelmezett ág) le van maradva, nincs rajta workflow – beolvasztás kell |
+| A kiadási workflow indíthatósága | ✅ | 2026. 12. 22. óta az alapértelmezett ág a `fejlesztesek`; a „Kiadás (Play Áruház)” indítható (még nem futott, a valódi kulcshoz secretek kellenek) |
 | Data safety válaszok | ✅ | `store/play-aruhaz.md` (a közösségi rész csak bekapcsolás után kell) |
 | Áruházi leírás, képek, ikon | ✅ | `store/`; a közösség bekapcsolásakor érdemes egy képet a feedről |
 

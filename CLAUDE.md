@@ -26,7 +26,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   (secrets: `FOGASNAPLO_KEYSTORE_B64`, `FOGASNAPLO_KEYSTORE_PASS`) aláírt AAB-t és APK-t ad artifactként. Lépések, Play Console-válaszok, képek:
   `store/KIADAS.md`, `store/play-aruhaz.md`, `store/kepek/`. Adatvédelmi oldal: `docs/adatvedelem.html`, fióktörlés: `docs/fiok-torles.html` (GitHub Pages, `docs/` mappa, `.nojekyll`; a kapcsolattartó cím mindkettőben ugyanaz, mint a `FEEDBACK_EMAIL` – teszt védi; a kiadási workflow megáll, ha helyőrző vagy üres cím kerülne vissza).
   Telefonos tesztlista a kiadás előtt: `store/TELEFONOS-TESZT.md`. A Play-követelmények ellenőrzött állapota és a nyitott akadályok: `store/PLAY-ELLENORZOLISTA.md`.
-  A „Kiadás” workflow csak akkor indítható kézzel, ha az alapértelmezett ágon (`main`) is ott van.
+  A „Kiadás” workflow csak az alapértelmezett ágon lévő fájlból indítható kézzel; 2026. 12. 22. óta az alapértelmezett ág a `fejlesztesek` (a `main` a régi 1.4, archívum).
 - Tesztapp a valódi mellé: `APP_ID=hu.fogasnaplo.app.teszt LABEL="Kapás" ./build.sh …` (külön csomagnév, külön adatok).
   A CI minden pushnál ezt is megépíti („Fogasnaplo-TESZT-telefonra” artifact), egy csak CI-s kulccsal. A kamera-provider authority a csomagnévből jön.
   A CI-kulcs a `FOGASNAPLO_TESZT_SEED` secret jelmondatából determinisztikusan készül (`tools/ci-teszt-kulcs.py`: mindig ugyanaz a tanúsítvány);
