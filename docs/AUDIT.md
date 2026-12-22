@@ -27,7 +27,7 @@ a Drive-fiókválasztó megszakítása miatti kijelentkezés, a 320 px-es túlcs
 | # | Prio | Leírás | Állapot |
 |---|---|---|---|
 | B1 | P1 | `FEEDBACK_EMAIL` üres az `index.html`-ben és helyőrző e-mail van a `docs/adatvedelem.html`-ben; a kiadási workflow ezért megáll | ✅ kitöltve, az adatkezelő teljes névvel (2026. 12. 20.) |
-| B2 | P1 | GitHub Pages nincs bekapcsolva: az adatvédelmi oldal URL-je 404 (a Play kötelezően kéri) | 👤 |
+| B2 | P1 | GitHub Pages nincs bekapcsolva: az adatvédelmi oldal URL-je 404 (a Play kötelezően kéri) | ✅ bekapcsolva, mindkét oldal él (2026. 12. 22.) |
 | B3 | P1 | A natív részek (értesítés, widget, állandó kártya, kamera, videó, Drive, bejelentkezés) valódi telefonon nincsenek kipróbálva | 👤 `store/TELEFONOS-TESZT.md` |
 | B4 | P1 | A `main` ág elavult (1.4); a kiadás a `fejlesztesek` ágról menjen, vagy azt kell a `main`-be olvasztani | 👤 |
 | B5 | P1 | Google Cloud: a valódi app OAuth-kliense (release SHA-1) és a hozzájárulási képernyő „In production” állapota | 👤 `store/GOOGLE-BEJELENTKEZES.md` |

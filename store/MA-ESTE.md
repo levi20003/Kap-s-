@@ -28,8 +28,7 @@ Sorrendben. Ami pipát kap, az kész. A részletek a hivatkozott fájlokban vann
 - [x] **Visszajelzési e-mail:** `FEEDBACK_EMAIL` kitöltve (2026. 12. 20.).
 - [x] **Adatvédelmi oldal:** a kapcsolattartó e-mail-cím kitöltve, a fióktörlési oldalon is (2026. 12. 20.).
 - [x] **Adatkezelő neve:** teljes névvel az adatvédelmi oldalon (2026. 12. 20.).
-- [ ] **GitHub Pages:** repó → Settings → Pages → Branch: `fejlesztesek` (vagy `main`), mappa `/docs` → Save.
-  Ellenőrzés: `https://levi20003.github.io/Kap-s-/adatvedelem.html` megnyílik.
+- [x] **GitHub Pages:** a `fejlesztesek` ág `/docs` mappájából publikál (2026. 12. 22.); `https://levi20003.github.io/Kap-s-/adatvedelem.html` megnyílik.
 - [ ] **Play fejlesztői fiók:** a személyazonosság-ellenőrzés kész (KIADAS.md 0.).
 - [ ] **Aláíró kulcs a GitHubon:** `FOGASNAPLO_KEYSTORE_B64`, `FOGASNAPLO_KEYSTORE_PASS` (KIADAS.md 1.).
 

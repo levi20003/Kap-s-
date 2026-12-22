@@ -51,8 +51,8 @@ A valódi app (`hu.fogasnaplo.app`) kulcsát ez nem érinti.
 ## 2. Adatvédelmi oldal (a Play kötelezően kéri)
 
 1. ✅ A `docs/adatvedelem.html` kapcsolattartó e-mail-címe kitöltve; a Play Console-ban ugyanezt add meg kapcsolattartónak.
-2. GitHub → a repó → **Settings → Pages** → Source: **Deploy from a branch**, Branch: `fejlesztesek` (vagy `main`), mappa: **/docs** → Save.
-3. Pár perc múlva él: `https://levi20003.github.io/Kap-s-/adatvedelem.html`. Ezt add meg a Play Console-ban adatvédelmi URL-nek.
+2. ✅ (2026. 12. 22., forrás: `fejlesztesek` / `/docs`) GitHub → a repó → **Settings → Pages** → Source: **Deploy from a branch**, Branch: `fejlesztesek` (vagy `main`), mappa: **/docs** → Save.
+3. ✅ Él: `https://levi20003.github.io/Kap-s-/adatvedelem.html`. Ezt add meg a Play Console-ban adatvédelmi URL-nek.
 
 ## 3. A Play-be feltölthető csomag (AAB)
 
