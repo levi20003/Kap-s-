@@ -1129,7 +1129,7 @@ public class MainActivity extends Activity {
        The sign-in is Google's own account picker and consent screen: the app never sees a password. Without an OAuth client
        for this package + signing key in the developer's Google Cloud project, Google answers DEVELOPER_ERROR (10). */
     private final Object driveLock = new Object();
-    private volatile boolean driveBusy, driveAgain, driveVideosOnMobile;
+    private volatile boolean driveBusy, driveAgain, driveVideosOnMobile, driveKeepBoth;
     private String lastToken;
     private final Object driveRun = new Object(); // a sync and a restore never run at the same time
     private String prevEmail; // the account before "sign in again": a cancelled picker must not sign the user out
@@ -1238,7 +1238,9 @@ public class MainActivity extends Activity {
             try {
                 do {
                     driveAgain = false;
-                    try { synchronized (driveRun) { drive.sync(driveVideosOnMobile); } } catch (Exception e) { driveFail(e); break; }
+                    boolean both = driveKeepBoth;
+                    driveKeepBoth = false;
+                    try { synchronized (driveRun) { drive.sync(driveVideosOnMobile, both); } } catch (Exception e) { driveFail(e); break; }
                 } while (driveAgain);
             } finally { synchronized (driveLock) { driveBusy = false; } }
         }).start();
@@ -1760,6 +1762,14 @@ public class MainActivity extends Activity {
         /** Backs up what is new (videos only on Wi-Fi unless videosOnMobile). Answers through __fnDrive. */
         @JavascriptInterface
         public void driveSync(boolean videosOnMobile) { driveVideosOnMobile = videosOnMobile; MainActivity.this.driveSync(); }
+
+        /** The user chose to back up this phone's log although Drive's is damaged or fuller: that one stays there, renamed. */
+        @JavascriptInterface
+        public void driveKeepBoth(boolean videosOnMobile) { driveKeepBoth = true; driveSync(videosOnMobile); }
+
+        /** The page merged (and saved) the logs of the last restore; false: not all of it is in the saved log, nothing changes. */
+        @JavascriptInterface
+        public boolean driveMerged(String json) { return drive.merged(json); }
 
         /** Downloads the Drive backup and hands it to the page's merge (__fnZipIn), like a ZIP restore. */
         @JavascriptInterface

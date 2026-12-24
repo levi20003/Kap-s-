@@ -17,9 +17,14 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -27,9 +32,14 @@ import java.util.UUID;
  * folder of the user's own Drive. Scope drive.file: the app sees only the files it created there, nothing else.
  *
  * Safety rules, so a backup never destroys a backup:
- *  - an empty log never overwrites the log on Drive, and never trashes anything there (a new phone restores first);
- *  - a newer log written by another phone is not overwritten: the page offers to merge it first;
- *  - files gone from the log are moved to Drive's trash (30 days to undo), not deleted;
+ *  - the log on Drive is never overwritten in place: every backup is a new file, checked (size + MD5) after the upload, and
+ *    only then does the one before it go to the trash. An interrupted upload leaves the old backup as it was;
+ *  - only logs whose content is already in this phone's log are replaced ("known": this phone wrote or merged them). Any other
+ *    log stops the backup until the page has merged it, whatever its date or number of catches. Two phones saving at the same
+ *    moment leave two logs side by side, and both get merged;
+ *  - an empty log, or one that suddenly lost most of its catches, never replaces the backup on its own;
+ *  - a photo on Drive is never replaced by a smaller one of the same name (a phone restored by Google has small copies);
+ *  - only files this phone's own last backup used and its log no longer does go to Drive's trash (30 days to undo);
  *  - videos wait for Wi-Fi unless the user allows mobile data.
  * Everything here runs on a background thread; results go to the page through Host.js.
  */
@@ -109,45 +119,190 @@ final class DriveSync {
     private static String q(String s) throws Exception { return URLEncoder.encode(s, "UTF-8"); }
 
     /* ---------- the folder and what is in it ---------- */
-    private String folder(boolean create) throws Exception {
+    /** The backup folder to write into first, then any other of the same name (two phones may have created one each). */
+    private List<String> folders(boolean create) throws Exception {
+        Set<String> ids = new LinkedHashSet<>();
         String id = prefs().getString("driveFolder", null);
         if (id != null) {
             try {
                 JSONObject f = call("GET", API + "files/" + id + "?fields=id,trashed", null);
-                if (!f.optBoolean("trashed")) return id;
+                if (!f.optBoolean("trashed")) ids.add(id);
             } catch (Exception ignored) {}
         }
-        JSONArray found = call("GET", API + "files?spaces=drive&fields=files(id)&q=" +
+        JSONArray found = call("GET", API + "files?spaces=drive&orderBy=createdTime&fields=files(id)&q=" +
                 q("name='" + FOLDER + "' and mimeType='application/vnd.google-apps.folder' and trashed=false"), null).optJSONArray("files");
-        if (found != null && found.length() > 0) id = found.getJSONObject(0).getString("id");
-        else if (!create) return null;
-        else id = call("POST", API + "files?fields=id", new JSONObject().put("name", FOLDER)
-                .put("mimeType", "application/vnd.google-apps.folder")).getString("id");
-        prefs().edit().putString("driveFolder", id).apply();
-        return id;
+        if (found != null) for (int i = 0; i < found.length(); i++) ids.add(found.getJSONObject(i).getString("id"));
+        if (ids.isEmpty() && create) ids.add(call("POST", API + "files?fields=id", new JSONObject().put("name", FOLDER)
+                .put("mimeType", "application/vnd.google-apps.folder")).getString("id"));
+        List<String> l = new ArrayList<>(ids);
+        if (!l.isEmpty()) prefs().edit().putString("driveFolder", l.get(0)).apply();
+        return l;
     }
 
-    /** name -> {id, size, appProperties} of the folder's files */
-    private Map<String, JSONObject> list(String folder) throws Exception {
+    /** Photos, videos: name -> {id, size}; the logs (there can be more than one) go into logs, oldest first. */
+    private Map<String, JSONObject> list(List<String> folders, List<JSONObject> logs) throws Exception {
         Map<String, JSONObject> m = new HashMap<>();
-        String page = null;
-        do {
-            JSONObject r = call("GET", API + "files?spaces=drive&pageSize=1000&fields=nextPageToken,files(id,name,size,appProperties)&q=" +
-                    q("'" + folder + "' in parents and trashed=false") + (page != null ? "&pageToken=" + q(page) : ""), null);
-            JSONArray fs = r.optJSONArray("files");
-            if (fs != null) for (int i = 0; i < fs.length(); i++) { JSONObject f = fs.getJSONObject(i); m.put(f.getString("name"), f); }
-            page = r.optString("nextPageToken", null);
-        } while (page != null && !page.isEmpty());
+        for (String folder : folders) {
+            String page = null;
+            do {
+                JSONObject r = call("GET", API + "files?spaces=drive&pageSize=1000&orderBy=createdTime&fields=nextPageToken,files(id,name,size,md5Checksum,appProperties)&q=" +
+                        q("'" + folder + "' in parents and trashed=false") + (page != null ? "&pageToken=" + q(page) : ""), null);
+                JSONArray fs = r.optJSONArray("files");
+                if (fs != null) for (int i = 0; i < fs.length(); i++) {
+                    JSONObject f = fs.getJSONObject(i);
+                    String n = f.getString("name");
+                    if (n.equals(LOG)) { logs.add(f); continue; }
+                    JSONObject had = m.get(n);
+                    if (had == null || had.optLong("size", -1) < f.optLong("size", -1)) m.put(n, f);
+                }
+                page = r.optString("nextPageToken", null);
+            } while (page != null && !page.isEmpty());
+        }
         return m;
     }
 
+    /* ---------- what this phone knows about the logs on Drive (no_backup/: a restored phone starts knowing nothing) ----------
+       known: MD5s of logs whose content is in this phone's log; aside: known, but to be kept under another name;
+       bad: logs that cannot be read. drive-base.json: the log of this phone's last finished backup. */
+    private final Object stLock = new Object();
+    private final Map<String, Set<String>> offered = new HashMap<>(); // MD5 -> catch ids of the logs handed to the page for merging
+
+    private File own(String n) { return new File(host.ctx().getNoBackupFilesDir(), n); }
+
+    private JSONObject st() {
+        try { return new JSONObject(new String(read(own("drive-state.json")), StandardCharsets.UTF_8)); } catch (Exception e) { return new JSONObject(); }
+    }
+
+    private Set<String> set(String key) {
+        synchronized (stLock) {
+            Set<String> s = new LinkedHashSet<>();
+            JSONArray a = st().optJSONArray(key);
+            if (a != null) for (int i = 0; i < a.length(); i++) s.add(a.optString(i));
+            return s;
+        }
+    }
+
+    private void mark(String key, String md5, boolean on) throws Exception {
+        synchronized (stLock) {
+            Set<String> s = set(key);
+            if (on ? !s.add(md5) : !s.remove(md5)) return;
+            JSONArray a = new JSONArray();
+            int old = s.size() - 100; // the newest 100 are plenty
+            for (String x : s) if (old-- <= 0) a.put(x);
+            write(own("drive-state.json"), st().put(key, a).toString());
+        }
+    }
+
+    private void forget() {
+        synchronized (stLock) { own("drive-state.json").delete(); own("drive-base.json").delete(); offered.clear(); }
+    }
+
+    /** What was learnt with one Google account says nothing about another one's Drive. */
+    private void checkAccount() throws Exception {
+        String a = prefs().getString("gEmail", "");
+        synchronized (stLock) {
+            if (st().optString("account", "").equals(a)) return;
+            forget();
+            write(own("drive-state.json"), new JSONObject().put("account", a).toString());
+        }
+    }
+
+    private static byte[] read(File f) throws Exception {
+        try (InputStream in = new FileInputStream(f)) {
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] b = new byte[65536]; int n; while ((n = in.read(b)) > 0) bo.write(b, 0, n);
+            return bo.toByteArray();
+        }
+    }
+
+    private static void write(File f, String s) throws Exception {
+        File tmp = new File(f.getPath() + ".tmp");
+        try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(s.getBytes(StandardCharsets.UTF_8)); o.getFD().sync(); }
+        if (!tmp.renameTo(f)) { tmp.delete(); throw new Exception("rename"); }
+    }
+
+    private static String md5(byte[] b) throws Exception {
+        StringBuilder sb = new StringBuilder();
+        for (byte x : java.security.MessageDigest.getInstance("MD5").digest(b)) sb.append(String.format("%02x", x & 255));
+        return sb.toString();
+    }
+
+    /** A log, or null when the text is not one. */
+    private static JSONObject parse(String s) {
+        try { JSONObject o = new JSONObject(s); return o.optJSONArray("catches") != null && o.optJSONArray("species") != null ? o : null; }
+        catch (Exception e) { return null; }
+    }
+
+    private JSONObject base() {
+        try { return parse(new String(read(own("drive-base.json")), StandardCharsets.UTF_8)); } catch (Exception e) { return null; }
+    }
+
+    private static Set<String> ids(JSONObject log) {
+        Set<String> s = new HashSet<>();
+        JSONArray a = log.optJSONArray("catches");
+        if (a != null) for (int i = 0; i < a.length(); i++) {
+            JSONObject c = a.optJSONObject(i);
+            if (c != null && !c.optString("id", "").isEmpty()) s.add(c.optString("id"));
+        }
+        return s;
+    }
+
+    /** A log file's text; a download that differs from what Drive holds is an error, not a damaged backup. */
+    private String fetch(JSONObject f) throws Exception {
+        File tmp = new File(host.ctx().getCacheDir(), "drive-log.json");
+        try {
+            download(f.getString("id"), tmp, -1);
+            byte[] b = read(tmp);
+            String sum = f.optString("md5Checksum", "");
+            if (!sum.isEmpty() && !sum.equals(md5(b))) throw new Exception("incomplete download");
+            return new String(b, StandardCharsets.UTF_8);
+        } finally { tmp.delete(); }
+    }
+
+    /** Versions before this one kept no "known" list: this phone's own log on Drive, not newer than the one here, counts as known. */
+    private boolean adoptOwn(JSONObject f, long rev) throws Exception {
+        JSONObject p = f.optJSONObject("appProperties");
+        String dev = deviceId();
+        if (own("drive-base.json").exists() || !set("known").isEmpty() || p == null || dev.equals("unknown")
+                || !dev.equals(p.optString("device", "")) || p.optLong("rev", Long.MAX_VALUE) > rev) return false;
+        String s = fetch(f);
+        if (parse(s) == null) { mark("bad", f.optString("md5Checksum", ""), true); return false; }
+        write(own("drive-base.json"), s);
+        mark("known", f.optString("md5Checksum", ""), true);
+        return true;
+    }
+
+    /** The page has merged the logs of the last restore: they are known now, if this phone's saved log really has them.
+        arg: {md5: [...], skipped: [catch ids the merge could not take], same}; a log with skipped catches is kept on Drive.
+        same: the merged log says nothing the one on Drive does not, so it need not go up (two phones would keep asking each other). */
+    boolean merged(String arg) {
+        try {
+            JSONObject o = new JSONObject(arg);
+            JSONArray sums = o.getJSONArray("md5"), skip = o.optJSONArray("skipped");
+            String raw = host.log();
+            Set<String> have = ids(new JSONObject(raw));
+            if (skip != null) for (int i = 0; i < skip.length(); i++) have.add(skip.optString(i));
+            for (int i = 0; i < sums.length(); i++) {
+                Set<String> want;
+                synchronized (stLock) { want = offered.get(sums.getString(i)); }
+                if (want == null || !have.containsAll(want)) return false;
+            }
+            for (int i = 0; i < sums.length(); i++) {
+                if (skip != null && skip.length() > 0) mark("aside", sums.getString(i), true);
+                mark("known", sums.getString(i), true);
+            }
+            if (o.optBoolean("same") && sums.length() == 1) mark("same", md5(raw.getBytes(StandardCharsets.UTF_8)) + ":" + sums.getString(0), true);
+            return true;
+        } catch (Exception e) { return false; }
+    }
+
     /** Resumable upload (works for 200 MB videos): a new file, or new content for fileId. */
-    private void upload(String folder, String fileId, String name, String mime, InputStream data, long len, JSONObject props) throws Exception {
+    private JSONObject upload(String folder, String fileId, String name, String mime, InputStream data, long len, JSONObject props) throws Exception {
         for (int attempt = 0; ; attempt++) {
             JSONObject meta = new JSONObject();
             if (fileId == null) meta.put("name", name).put("parents", new JSONArray().put(folder));
             if (props != null) meta.put("appProperties", props);
-            HttpURLConnection c = open(fileId == null ? "POST" : "PATCH", UPLOAD + (fileId == null ? "" : "/" + fileId) + "?uploadType=resumable");
+            HttpURLConnection c = open(fileId == null ? "POST" : "PATCH", UPLOAD + (fileId == null ? "" : "/" + fileId) + "?uploadType=resumable&fields=id,size,md5Checksum");
             byte[] mb = meta.toString().getBytes(StandardCharsets.UTF_8);
             c.setDoOutput(true);
             c.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
@@ -174,11 +329,17 @@ final class DriveSync {
             int uc = u.getResponseCode();
             String ub = body(u);
             if (uc >= 400) throw new Exception("Drive upload " + uc + ": " + ub);
-            return;
+            JSONObject f = new JSONObject(ub);
+            if (!f.has("size")) f = call("GET", API + "files/" + f.getString("id") + "?fields=id,size,md5Checksum", null);
+            if (f.optLong("size", -1) != len) {
+                if (fileId == null) try { trash(f.getString("id")); } catch (Exception ignored) {} // only the damaged new one
+                throw new Exception("incomplete upload");
+            }
+            return f;
         }
     }
 
-    private void download(String id, File to) throws Exception {
+    private void download(String id, File to, long size) throws Exception {
         for (int attempt = 0; ; attempt++) {
             HttpURLConnection c = open("GET", API + "files/" + id + "?alt=media");
             int code = c.getResponseCode();
@@ -188,6 +349,7 @@ final class DriveSync {
             try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(tmp)) {
                 byte[] b = new byte[65536]; int n; while ((n = in.read(b)) > 0) out.write(b, 0, n);
             }
+            if (size >= 0 && tmp.length() != size) { tmp.delete(); throw new Exception("incomplete download"); }
             if (!tmp.renameTo(to)) { tmp.delete(); throw new Exception("rename"); }
             return;
         }
@@ -262,94 +424,192 @@ final class DriveSync {
         return u != null ? u : new JSONObject();
     }
 
-    /** Uploads what is missing. videosOnMobile: send videos over mobile data too. */
-    void sync(boolean videosOnMobile) throws Exception {
+    /** Uploads what is missing. videosOnMobile: send videos over mobile data too. keepBoth: the user chose to back this phone's log
+        up although Drive's is damaged or has far more catches; that one stays there under another name. */
+    void sync(boolean videosOnMobile, boolean keepBoth) throws Exception {
         token = host.token(false);
         if (token == null) throw new NeedsLogin();
+        checkAccount();
+        Set<String> known = set("known"); // before the log is read: whatever is known by now is in it
         String raw = host.log();
-        if (raw.isEmpty()) { state("synced", new JSONObject().put("up", 0).put("total", 0)); return; }
-        JSONObject log = new JSONObject(raw);
+        JSONObject log = raw.isEmpty() ? null : new JSONObject(raw);
+        if (log == null) { state("idle", null); return; } // no saved log to back up yet
         int catches = log.optJSONArray("catches") != null ? log.getJSONArray("catches").length() : 0;
         long rev = log.optLong("rev", 0);
-        String folder = folder(true);
-        Map<String, JSONObject> remote = list(folder);
-        JSONObject rlog = remote.get(LOG);
-        JSONObject rp = rlog != null ? rlog.optJSONObject("appProperties") : null;
-        int rCatches = rp != null ? rp.optInt("catches", 0) : 0;
-        long rRev = rp != null ? rp.optLong("rev", 0) : 0;
-        String rDev = rp != null ? rp.optString("device", "") : "";
-        // never let an empty or older log replace what is on Drive: the page offers the restore / merge instead
-        if (rlog != null && catches == 0 && rCatches > 0) { state("remote", new JSONObject().put("catches", rCatches)); return; }
-        if (rlog != null && !rDev.equals(deviceId()) && rRev > rev && !rDev.isEmpty()) {
-            state("remote", new JSONObject().put("catches", rCatches).put("newer", true)); return;
+        byte[] lb = raw.getBytes(StandardCharsets.UTF_8);
+        String sum = md5(lb);
+        List<String> folders = folders(true);
+        List<JSONObject> logs = new ArrayList<>();
+        Map<String, JSONObject> remote = list(folders, logs);
+
+        // never let a log replace one it does not contain: the page offers the merge instead
+        List<JSONObject> strange = new ArrayList<>();
+        int most = 0;
+        for (JSONObject f : logs) {
+            String m = f.optString("md5Checksum", "");
+            JSONObject p = f.optJSONObject("appProperties");
+            if (stillListed(f)) continue;
+            most = Math.max(most, p != null ? p.optInt("catches", 1) : 1);
+            if (m.equals(sum) || known.contains(m)) continue;
+            if (adoptOwn(f, rev)) known.add(m); else strange.add(f);
         }
+        if (catches == 0 && most > 0) { remoteState(logs, rev, false); return; }
+        if (!strange.isEmpty() && !(keepBoth && allBad(strange))) { remoteState(strange, rev, false); return; }
+        JSONObject base = base();
+        if (base != null && !logs.isEmpty() && !keepBoth) {
+            Set<String> gone = ids(base);
+            int before = gone.size();
+            gone.removeAll(ids(log));
+            if (gone.size() >= 5 && gone.size() * 2 > before) { remoteState(logs, rev, true); return; }
+        }
+
         Map<String, File> want = filesOf(log);
         boolean metered = metered();
         int total = want.size(), done = 0, waiting = 0, uploaded = 0;
         for (Map.Entry<String, File> e : want.entrySet()) {
             File f = e.getValue();
             JSONObject r = remote.get(e.getKey());
-            if (!f.exists() || (r != null && r.optLong("size", -1) == f.length())) { done++; continue; }
+            if (!f.exists() || (r != null && r.optLong("size", -1) >= f.length())) { done++; continue; }
             boolean video = f.getName().endsWith(".mp4");
             if (video && metered && !videosOnMobile) { waiting++; continue; }
             state("syncing", new JSONObject().put("done", done).put("total", total));
             try (InputStream in = new FileInputStream(f)) { // closed even when the upload fails before reading it
-                upload(folder, r != null ? r.getString("id") : null, e.getKey(), video ? "video/mp4" : "image/jpeg", in, f.length(), null);
+                upload(folders.get(0), r != null ? r.getString("id") : null, e.getKey(), video ? "video/mp4" : "image/jpeg", in, f.length(), null);
             }
             done++;
             uploaded++;
         }
-        byte[] lb = raw.getBytes(StandardCharsets.UTF_8);
-        JSONObject props = new JSONObject().put("catches", String.valueOf(catches)).put("rev", String.valueOf(rev)).put("device", deviceId());
-        upload(folder, rlog != null ? rlog.getString("id") : null, LOG, "application/json", new java.io.ByteArrayInputStream(lb), lb.length, props);
-        // files no longer in the log go to Drive's trash (not deleted), but only from a log that has catches
+
+        // the log: a new file next to the old one
+        String mine = null, up = sum; // up: the MD5 this log has on Drive
+        Set<String> same = set("same");
+        for (JSONObject f : logs) {
+            String m = f.optString("md5Checksum", "");
+            if (mine == null && known.contains(m) && same.contains(sum + ":" + m)) { mine = f.getString("id"); up = m; }
+            if (sum.equals(m)) { mine = f.getString("id"); up = m; break; }
+        }
+        if (mine == null) {
+            mark("known", sum, true); // first: if the answer gets lost, the next run still recognises its own file
+            JSONObject props = new JSONObject().put("catches", String.valueOf(catches)).put("rev", String.valueOf(rev)).put("device", deviceId());
+            JSONObject f = upload(folders.get(0), null, LOG, "application/json", new java.io.ByteArrayInputStream(lb), lb.length, props);
+            if (!sum.equals(f.optString("md5Checksum", ""))) {
+                try { trash(f.getString("id")); } catch (Exception ignored) {}
+                throw new Exception("the uploaded log differs");
+            }
+            mine = f.getString("id");
+        }
+        JSONObject check = call("GET", API + "files/" + mine + "?fields=id,md5Checksum,trashed", null);
+        if (check.optBoolean("trashed") || !up.equals(check.optString("md5Checksum", ""))) throw new Exception("the new log is not there");
+        // the new one is up and checked: look again (another phone may have saved meanwhile), then retire the logs it replaces
+        List<JSONObject> now = new ArrayList<>(), others = new ArrayList<>();
+        list(folders, now);
+        boolean aside = keepBoth;
+        write(own("drive-base.json"), raw);
+        mark("known", up, true);
+        Set<String> keep = set("aside");
+        Set<String> bad = new HashSet<>();
+        for (JSONObject f : strange) bad.add(f.optString("md5Checksum", ""));
+        for (JSONObject f : now) {
+            String m = f.optString("md5Checksum", "");
+            if (m.equals(up) || stillListed(f)) continue;
+            if (!known.contains(m) && !bad.contains(m)) { others.add(f); continue; }
+            try {
+                if (keepBoth || keep.contains(m)) {
+                    aside = true;
+                    call("PATCH", API + "files/" + f.getString("id"), new JSONObject().put("name", "fogasnaplo-regi-" +
+                            new java.text.SimpleDateFormat("yyyy-MM-dd-HHmmss", java.util.Locale.US).format(new java.util.Date()) + ".json"));
+                } else {
+                    trash(f.getString("id"));
+                    mark("retired", f.getString("id"), true);
+                }
+                mark("known", m, false); // brought back from the trash later, it is offered for merging, not trashed again
+                mark("aside", m, false);
+            } catch (Exception ignored) {} // still known: retired next time
+        }
+        // photos the last backup had and the log dropped since; anything else on Drive is not ours to judge
         int trashed = 0;
-        if (catches > 0) for (Map.Entry<String, JSONObject> e : remote.entrySet()) {
-            String n = e.getKey();
-            if (n.equals(LOG) || want.containsKey(n) || !n.matches("(thumb-)?[A-Za-z0-9-]+\\.(jpg|mp4)")) continue;
-            try { call("PATCH", API + "files/" + e.getValue().getString("id"), new JSONObject().put("trashed", true)); trashed++; } catch (Exception ignored) {}
+        if (base != null && !aside && others.isEmpty()) for (String n : filesOf(base).keySet()) {
+            JSONObject r = remote.get(n);
+            if (r == null || want.containsKey(n)) continue;
+            try { trash(r.getString("id")); trashed++; } catch (Exception ignored) {}
         }
         prefs().edit().putLong("driveSynced", System.currentTimeMillis()).apply();
+        if (!others.isEmpty()) { remoteState(others, rev, false); return; }
         state("synced", new JSONObject().put("up", done).put("total", total).put("uploaded", uploaded).put("waiting", waiting)
                 .put("trashed", trashed).put("ts", System.currentTimeMillis()));
     }
 
-    /** Downloads the log and every file it points at that this phone lacks, then hands the log to the page's merge (__fnZipIn). */
+    /** A log this phone has just trashed can stay in Drive's listing for a moment. One the user took back from the trash counts again. */
+    private boolean stillListed(JSONObject f) throws Exception {
+        if (!set("retired").contains(f.getString("id"))) return false;
+        if (call("GET", API + "files/" + f.getString("id") + "?fields=id,trashed", null).optBoolean("trashed")) return true;
+        mark("retired", f.getString("id"), false);
+        return false;
+    }
+
+    private void trash(String id) throws Exception { call("PATCH", API + "files/" + id, new JSONObject().put("trashed", true)); }
+
+    private boolean allBad(List<JSONObject> logs) {
+        Set<String> bad = set("bad");
+        for (JSONObject f : logs) if (!bad.contains(f.optString("md5Checksum", ""))) return false;
+        return !logs.isEmpty();
+    }
+
+    /** Nothing was replaced: the page tells what is on Drive and offers the choice. */
+    private void remoteState(List<JSONObject> logs, long rev, boolean shrunk) throws Exception {
+        int most = 0;
+        boolean newer = false;
+        for (JSONObject f : logs) {
+            JSONObject p = f.optJSONObject("appProperties");
+            if (p == null) continue;
+            most = Math.max(most, p.optInt("catches", 0));
+            newer |= p.optLong("rev", 0) > rev;
+        }
+        state("remote", new JSONObject().put("catches", most).put("newer", newer).put("shrunk", shrunk).put("bad", allBad(logs)));
+    }
+
+    /** Downloads every log and every file they point at that this phone lacks, then hands the logs to the page's merge (__fnZipIn). */
     void restore() throws Exception {
         token = host.token(false);
         if (token == null) throw new NeedsLogin();
-        String folder = folder(false);
-        Map<String, JSONObject> remote = folder != null ? list(folder) : new HashMap<>();
-        JSONObject rlog = remote.get(LOG);
-        if (rlog == null) { state("empty", null); return; }
-        File tmp = new File(host.ctx().getCacheDir(), "drive-log.json");
-        download(rlog.getString("id"), tmp);
-        String json;
-        try (InputStream in = new FileInputStream(tmp)) {
-            ByteArrayOutputStream bo = new ByteArrayOutputStream();
-            byte[] b = new byte[65536]; int n; while ((n = in.read(b)) > 0) bo.write(b, 0, n);
-            json = new String(bo.toByteArray(), StandardCharsets.UTF_8);
+        checkAccount();
+        List<JSONObject> logs = new ArrayList<>();
+        Map<String, JSONObject> remote = list(folders(false), logs);
+        if (logs.isEmpty()) { state("empty", null); return; }
+        JSONArray texts = new JSONArray(), sums = new JSONArray();
+        Map<String, Set<String>> offer = new HashMap<>();
+        Map<String, File> want = new LinkedHashMap<>();
+        for (JSONObject f : logs) {
+            String s = fetch(f), m = f.optString("md5Checksum", "");
+            JSONObject l = parse(s);
+            if (l == null) { mark("bad", m, true); continue; }
+            texts.put(s);
+            sums.put(m);
+            offer.put(m, ids(l));
+            want.putAll(filesOf(l));
         }
-        tmp.delete();
-        Map<String, File> want = filesOf(new JSONObject(json));
+        if (texts.length() == 0) { remoteState(logs, 0, false); return; }
         int total = want.size(), done = 0, missing = 0;
         for (Map.Entry<String, File> e : want.entrySet()) {
             File f = e.getValue();
             JSONObject r = remote.get(e.getKey());
-            if (f.exists()) { done++; continue; }
+            if (f.exists() && (r == null || f.length() >= r.optLong("size", -1))) { done++; continue; }
             if (r == null) { missing++; continue; }
             state("restoring", new JSONObject().put("done", done).put("total", total));
-            download(r.getString("id"), f);
+            download(r.getString("id"), f, r.optLong("size", -1));
             done++;
         }
-        JSONObject o = new JSONObject();
-        o.put("json", json);
+        synchronized (stLock) { offered.clear(); offered.putAll(offer); }
+        JSONObject o = new JSONObject(), base = base();
+        o.put("logs", texts);
+        o.put("md5", sums);
+        if (base != null) o.put("base", base.toString());
         o.put("photos", Uri.fromFile(dir("photos")) + "/");
         o.put("thumbs", Uri.fromFile(dir("thumbs")) + "/");
         o.put("drive", true);
         o.put("missing", missing);
-        host.js("__fnZipIn", o);
         state("restored", new JSONObject().put("files", done).put("missing", missing));
+        host.js("__fnZipIn", o);
     }
 
     /** Signs out: the grant is revoked at Google, the local state is forgotten. The files on Drive stay. */
@@ -363,5 +623,6 @@ final class DriveSync {
             c.getResponseCode();
         } catch (Exception ignored) {}
         prefs().edit().remove("driveFolder").remove("gEmail").remove("gName").remove("driveSynced").apply();
+        forget();
     }
 }

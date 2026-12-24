@@ -4460,21 +4460,27 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     $("backupMsg").textContent="Mentés letöltve: "+name;lsSet(LASTBK_KEY,Date.now());renderBkNudge();
   }
   // what a backup file would add: species matched by id or name, catches by id; nothing already here is overwritten
-  function planImport(d){
+  // drive: a Drive merge ({base: this phone's last backup}). There the log on Drive gets replaced afterwards, so nothing it has may be
+  // dropped in silence: missing details are filled in, and where both phones changed the same record the user decides (plan.conflicts).
+  function planImport(d,drive){
     const byId=new Map(data.species.map(s=>[s.id,s])),byName=new Map(data.species.map(s=>[norm(s.name),s]));
     const spMap=new Map(),newSp=[];
     d.species.forEach(s=>{if(!s||!s.id||!s.name)return;const hit=byId.get(s.id)||byName.get(norm(s.name));
       if(hit){spMap.set(s.id,hit.id);return}
       const ns={id:String(s.id),name:String(s.name).slice(0,40),created:s.created||new Date().toISOString()};newSp.push(ns);spMap.set(s.id,ns.id);byName.set(norm(ns.name),ns)});
-    const have=new Set(data.catches.map(c=>c.id)),newC=[];
-    d.catches.forEach(c=>{if(!c||!c.id||have.has(c.id)||!spMap.has(c.sp)||!c.at||isNaN(new Date(c.at)))return;
-      have.add(c.id);newC.push({...c,sp:spMap.get(c.sp),y:c.y||new Date(c.at).getFullYear()})});
+    const have=new Set(data.catches.map(c=>c.id)),newC=[],skipped=[];
+    const mg=drive?driveMerger(d,drive.base,id=>(data.species.concat(newSp).find(s=>s.id===id)||{}).name||id):null;
+    d.catches.forEach(c=>{if(!c||!c.id||!spMap.has(c.sp)||!c.at||isNaN(new Date(c.at))){skipped.push(c&&c.id?String(c.id):"");return}
+      const r={...c,sp:spMap.get(c.sp),y:c.y||new Date(c.at).getFullYear()};
+      if(have.has(c.id)){if(mg)mg.catch(r,newC);return}
+      have.add(c.id);newC.push(r)});
     // lures: by id or by name; the lure box is optional in older backups
     const lIds=new Set(lureBox().map(l=>l.id)),lNames=new Set(lureBox().map(l=>norm(l.name))),newL=[],enrichL=[];
     const fishOf=l=>Array.isArray(l.fish)?l.fish.filter(x=>typeof x==="string"&&x.trim()).map(x=>x.trim().slice(0,30)).slice(0,8):[];
     (Array.isArray(d.lures)?d.lures:[]).forEach(l=>{if(!l||!l.name)return;
       // a lure the box already has: only fill in what it lacks ("Mire jó?", the form), nothing is overwritten
-      if(lIds.has(l.id)||lNames.has(norm(l.name))){const ex=lureBox().find(x=>x.id===l.id)||lureBox().find(x=>norm(x.name)===norm(l.name));if(!ex)return;
+      if(lIds.has(l.id)||lNames.has(norm(l.name))){const ex=lureBox().find(x=>x.id===l.id)||lureBox().find(x=>norm(x.name)===norm(l.name));if(!ex){if(mg)mg.newLure(l,newL);return}
+        if(mg){mg.lure(ex,l);return}
         const add={},fl=fishOf(l);if(fl.length&&!(ex.fish&&ex.fish.length))add.fish=fl;
         if(!ex.form&&FORM_TYPES.includes(ex.type)&&LURE_FORMS.some(f=>f[0]===l.form))add.form=l.form;
         if(Object.keys(add).length&&!enrichL.some(e=>e.id===ex.id))enrichL.push({id:ex.id,...add});return}
@@ -4492,37 +4498,122 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       if(t.place&&t.place.lat!=null)nt.place={name:String(t.place.name||"").slice(0,60),lat:+t.place.lat,lng:+t.place.lng};
       if(Array.isArray(t.sp))nt.sp=t.sp.map(x=>spMap.get(x)).filter(Boolean);if(t.wx&&typeof t.wx==="object")nt.wx=t.wx;if(t.note)nt.note=String(t.note).slice(0,300);
       tIds.add(nt.id);newT.push(nt)});
-    return{newSp,newC,newL,newT,enrichL};
+    return{newSp,newC,newL,newT,enrichL,skipped,upC:mg?mg.upC:new Map(),upL:mg?mg.upL:new Map(),conflicts:mg?mg.conflicts:[]};
+  }
+  /* Merging a log from Drive, record by record (same id on both sides). Compared: what the user entered, and the pictures by file name;
+     weather and river data are fetched by each phone, so a difference there is none. With the last common state (base) an edit made on
+     one phone only is simply taken over; without it, or when both changed the same detail, it is a conflict. Pictures are never dropped. */
+  const MG_AUTO=new Set(["id","y","wx","water","media","photo"]);
+  const MG_LABEL={l:"hossz",w:"súly",lure:"csali",kept:"elvitt / visszaengedett",place:"hely",gps:"GPS-hely",at:"időpont",t:"időpont",sp:"halfaj",note:"megjegyzés",
+    name:"név",type:"típus",color:"szín",size:"méret",fish:"mire jó",form:"forma",photo:"fotó"};
+  const mgBlank=v=>v==null||v===""||(Array.isArray(v)&&!v.length);
+  const mgStable=v=>Array.isArray(v)?"["+v.map(mgStable).join()+"]":v&&typeof v==="object"?"{"+Object.keys(v).sort().filter(k=>!mgBlank(v[k])).map(k=>k+":"+mgStable(v[k])).join()+"}":JSON.stringify(v);
+  const mgFile=u=>typeof u!=="string"?"":u.startsWith("data:")?u:u.slice(u.lastIndexOf("/")+1);
+  const mgPics=c=>mediaOf(c).map(m=>mgFile(m.src||m.thumb));
+  function mgHash(s){let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}
+    a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);
+    return(4294967296*(2097151&b)+(a>>>0)).toString(36)}
+  const mgVal=(k,v,nm)=>k==="sp"?norm(nm(v)):k==="fish"?mgStable(v.slice().sort()):k==="photo"?mgFile(v.src||v.thumb):mgStable(v);
+  const mgText=(x,ks,nm)=>ks.filter(k=>!mgBlank(x[k])).map(k=>k+"="+mgVal(k,x[k],nm)).join("|");
+  const mgKeys=(...xs)=>[...new Set(xs.flatMap(x=>x?Object.keys(x):[]))].sort();
+  const mgCKeys=(...xs)=>mgKeys(...xs).filter(k=>!MG_AUTO.has(k)),mgLKeys=(...xs)=>mgKeys(...xs).filter(k=>k!=="id");
+  const mgCatch=(c,nm)=>mgText(c,mgCKeys(c),nm)+"#"+mgPics(c).sort().join();
+  const mgName=sp=>{const m=new Map(sp.filter(Boolean).map(s=>[s.id,s.name]));return id=>m.get(id)||id};
+  // does the log here say the same as d, apart from what each phone fetches or numbers for itself?
+  function driveSame(d){
+    const say=x=>{const nm=mgName(x.species);return JSON.stringify([x.species.map(s=>norm(s.name)),x.catches.map(c=>c.id+mgCatch(c,nm)),(x.lures||[]).map(l=>mgText(l,mgLKeys(l),nm)),(x.trips||[]).map(t=>t.id)].map(a=>[...new Set(a)].sort()))};
+    try{return say(d)===say(data)}catch(e){return false}
+  }
+  function driveMerger(d,base,spNm){
+    const upC=new Map(),upL=new Map(),conflicts=[];
+    const local=new Map(data.catches.map(c=>[c.id,c])),bC=new Map(((base&&base.catches)||[]).filter(Boolean).map(c=>[c.id,c])),bL=new Map(((base&&base.lures)||[]).filter(Boolean).map(l=>[l.id,l]));
+    const theirIds=new Set(d.catches.concat(Array.isArray(d.lures)?d.lures:[]).filter(Boolean).map(x=>x.id));
+    const cText=c=>mgCatch(c,spNm),lText=l=>mgText(l,mgLKeys(l),spNm);
+    const differ=(a,b,ks)=>ks.filter(k=>!mgBlank(a[k])&&!mgBlank(b[k])&&mgVal(k,a[k],spNm)!==mgVal(k,b[k],spNm));
+    const over=(low,top)=>{const o={...low};Object.keys(top).forEach(k=>{if(!mgBlank(top[k]))o[k]=top[k]});return o};
+    const withPics=(c,...from)=>{const seen=new Set(),list=[];from.flatMap(mediaOf).forEach(m=>{const f=mgFile(m.src||m.thumb);if(!seen.has(f)){seen.add(f);list.push(m)}});
+      const o={...c};if(list.length)setMedia(o,list);return o};
+    const copyId=(id,t)=>id+"-"+mgHash(t);
+    return{upC,upL,conflicts,
+      catch(r,newC){
+        const at=newC.findIndex(c=>c.id===r.id),l=at>=0?newC[at]:upC.get(r.id)||local.get(r.id),b=bC.get(r.id),lt=cText(l),rt=cText(r);
+        const put=c=>{if(at>=0)newC[at]=c;else upC.set(r.id,c)};
+        if(lt===rt||theirsKept(copyId(r.id,rt)))return;             // the same, or already kept as a copy here
+        if(b&&cText(b)===rt)return;                                    // only this phone changed it
+        if((b&&cText(b)===lt)||theirIds.has(copyId(r.id,lt))){put(withPics({...over({wx:l.wx,water:l.water},r)},r,l));return} // only the other one did
+        const df=differ(l,r,mgCKeys(l,r)),mine=withPics(over(r,l),l,r);
+        if(!df.length){if(cText(mine)!==lt)put(mine);return}           // one side just knows more
+        const copy={...r,id:copyId(r.id,rt)};delete copy.media;delete copy.photo; // its pictures are all with the first one
+        conflicts.push({kind:"catch",id:r.id,keys:df,l,r,mine,theirs:withPics(over(l,r),r,l),copy,put});
+      },
+      lure(ex,x){
+        const l=upL.get(ex.id)||ex,r={...x,id:ex.id},b=bL.get(ex.id),lt=lText(l),rt=lText(r);
+        if(lt===rt||lureBox().some(y=>y.id===copyId(ex.id,rt))||(b&&lText(b)===rt))return;
+        const put=y=>upL.set(ex.id,y);
+        if((b&&lText(b)===lt)||theirIds.has(copyId(ex.id,lt))){put(over(l,r));return}
+        const df=differ(l,r,mgLKeys(l,r)),mine=over(r,l);
+        if(!df.length){if(lText(mine)!==lt)put(mine);return}
+        const copy={...r,id:copyId(ex.id,rt),name:String(r.name).slice(0,46)+" (2)"};if(!df.includes("photo"))delete copy.photo; // one file, one owner
+        conflicts.push({kind:"lure",id:ex.id,keys:df,l,r,mine,theirs:over(l,r),copy,put});
+      },
+      newLure(l,newL){const i=newL.findIndex(y=>y.id===l.id||norm(y.name)===norm(l.name));if(i<0)return;
+        const df=differ(newL[i],l,mgLKeys(newL[i],l));if(!df.length){newL[i]=over(l,newL[i]);return}
+        newL.push({...l,id:copyId(newL[i].id,lText(l)),name:String(l.name).slice(0,46)+" (2)"})}
+    };
+    function theirsKept(id){return local.has(id)}
+  }
+  // how: "both" keeps the version on Drive as a second record, "mine" / "theirs" keeps one of them
+  function settle(plan,how){
+    plan.conflicts.forEach(x=>{x.put(how==="theirs"?x.theirs:x.mine);
+      if(how==="both"){if(x.kind==="lure")plan.newL.push(x.copy);else plan.newC.push(x.copy)}});
   }
   function applyImport(plan){
     const keepTh=m=>{const th=m&&m.thumb;if(th&&th.startsWith("data:")&&ANDROID&&ANDROID.saveThumb){try{const u=ANDROID.saveThumb(th);if(u)return{...m,thumb:u}}catch(e){}}return m};
     plan.newC.forEach(c=>{if(c.photo)c.photo=keepTh(c.photo);if(Array.isArray(c.media))c.media=c.media.map(keepTh)});
-    data.species.push(...plan.newSp);data.catches.push(...plan.newC);
+    data.species.push(...plan.newSp);
+    if(plan.upC.size)data.catches=data.catches.map(c=>plan.upC.get(c.id)||c);
+    if(plan.upL.size)data.lures=lureBox().map(l=>plan.upL.get(l.id)||l);
+    data.catches.push(...plan.newC);
     if(plan.newL&&plan.newL.length){plan.newL.forEach(l=>{if(l.photo)l.photo=keepTh(l.photo)});data.lures=lureBox().concat(plan.newL)}
     if(plan.enrichL&&plan.enrichL.length)data.lures=lureBox().map(l=>{const e=plan.enrichL.find(x=>x.id===l.id);if(!e)return l;const{id,...add}=e;return{...l,...add}});
     if(plan.newT&&plan.newT.length)data.trips=tripList().concat(plan.newT);save();
   }
   $("importFile").onchange=async e=>{
-    const f=e.target.files[0];e.target.value="";if(!f)return;
+    const f=e.target.files[0];e.target.value="";if(!f)return;fromDrive=null;
     const ask=$("importAsk");ask.hidden=true;ask.replaceChildren();
     let d;try{d=JSON.parse(await f.text());if(!Array.isArray(d.species)||!Array.isArray(d.catches))throw new Error()}
     catch(err){$("backupMsg").textContent="Ez a fájl nem Kapás mentés.";return}
     askImport(d);
   };
-  // a Drive restore was merged (or had nothing new): the log is now newer than Drive's, so this phone may back up again
-  function afterDriveMerge(){const i=gInfo();if(i.state==="remote")setGInfo({...i,state:"merged"});renderGAcct();setTimeout(driveSyncNow,1500)}
-  let fromDrive=false;
+  // a Drive restore was merged (or had nothing new) and saved: only now may this phone's log take the place of the one on Drive
+  let fromDrive=null; // {md5, base} of the Drive logs being merged
+  function afterDriveMerge(d,skipped){
+    if(ANDROID.driveMerged){let ok=false;try{ok=mirrorNow()&&!!ANDROID.driveMerged(JSON.stringify({md5:(fromDrive&&fromDrive.md5)||[],skipped,same:!skipped.length&&driveSame(d)}))}catch(e){}
+      if(!ok){$("backupMsg").textContent="Az összefésült naplót nem sikerült biztonságosan elmenteni, ezért a Drive-on lévő mentés változatlan maradt. Próbáld újra a visszaállítást.";return}}
+    const i=gInfo();if(i.state==="remote")setGInfo({...i,state:"merged"});renderGAcct();setTimeout(driveSyncNow,1500)}
+  const conflictText=x=>{const v=(o,k)=>k==="l"?o.l+" cm":k==="w"?kg(o.w):k==="lure"||k==="note"||k==="name"?"„"+String(o[k]).slice(0,30)+"”":k==="kept"?(o.kept?"elvitt":"visszaengedett"):null;
+    const nm=id=>(data.species.find(s=>s.id===id)||{}).name||"Fogás";
+    return(x.kind==="lure"?"Csali: "+x.l.name:nm(x.l.sp)+", "+fmtDate(x.l.at))+" – "+x.keys.map(k=>{const a=v(x.l,k),b=v(x.r,k);return(MG_LABEL[k]||k)+(a!=null&&b!=null?": itt "+a+", a Drive-on "+b:"")}).join("; ")};
   function askImport(d){
     const ask=$("importAsk");ask.hidden=true;ask.replaceChildren();
-    const plan=planImport(d);
-    if(!plan.newC.length&&!plan.newSp.length&&!plan.newL.length&&!plan.newT.length&&!plan.enrichL.length){$("backupMsg").textContent=(fromDrive?"A Drive-on":"Ebben a fájlban")+" nincs új fogás vagy csali, a naplód már mindent tartalmaz.";
-      if(fromDrive){save();afterDriveMerge()}return}
-    const what=[plan.newC.length?plan.newC.length+" új fogás":"",plan.newSp.length?plan.newSp.length+" új halfaj":"",plan.newL.length?plan.newL.length+" új csali":"",plan.newT.length?plan.newT.length+" horgászat":"",plan.enrichL.length?plan.enrichL.length+" csali kiegészítése (Mire jó?, forma)":""].filter(Boolean).join(", ");
-    ask.append(el("span",null,`A fájlból ${what} kerül a naplóba. A meglévő fogásaid nem változnak.`));
-    const yes=el("button","btn-main","Betöltés");yes.type="button";
-    yes.onclick=()=>{ask.hidden=true;applyImport(plan);$("backupMsg").textContent="Visszatöltve: "+what+".";toast("Visszatöltve");if(fromDrive)afterDriveMerge()};
-    const no=el("button","no","Mégse");no.type="button";no.onclick=()=>{ask.hidden=true};
-    ask.append(yes,no);ask.hidden=false;
+    const drive=fromDrive,mk=()=>planImport(d,drive),plan=mk(),nUp=plan.upC.size+plan.upL.size,nCf=plan.conflicts.length;
+    if(!plan.newC.length&&!plan.newSp.length&&!plan.newL.length&&!plan.newT.length&&!plan.enrichL.length&&!nUp&&!nCf){$("backupMsg").textContent=(drive?"A Drive-on":"Ebben a fájlban")+" nincs új fogás vagy csali, a naplód már mindent tartalmaz.";
+      if(drive){save();afterDriveMerge(d,plan.skipped)}return}
+    const what=[plan.newC.length?plan.newC.length+" új fogás":"",plan.newSp.length?plan.newSp.length+" új halfaj":"",plan.newL.length?plan.newL.length+" új csali":"",plan.newT.length?plan.newT.length+" horgászat":"",plan.enrichL.length?plan.enrichL.length+" csali kiegészítése (Mire jó?, forma)":"",
+      nUp?nUp+" máshol módosított vagy kiegészített adat":""].filter(Boolean).join(", ");
+    if(what)ask.append(el("span",null,drive?`A Drive-ról ${what} kerül a naplóba.${nUp?"":" A meglévő fogásaid nem változnak."}`:`A fájlból ${what} kerül a naplóba. A meglévő fogásaid nem változnak.`));
+    // the plan is made again at the tap: the log may have changed while the question was open
+    const run=how=>{ask.hidden=true;const p=mk();if(p.conflicts.length&&!how){askImport(d);return}
+      settle(p,how);applyImport(p);$("backupMsg").textContent="Visszatöltve"+(what?": "+what:"")+".";toast("Visszatöltve");if(drive)afterDriveMerge(d,p.skipped)};
+    const row=nCf?el("div","btnrow"):ask;
+    const btn=(cls,label,fn)=>{const b=el("button",cls,label);b.type="button";b.onclick=fn;row.append(b)};
+    if(nCf){
+      ask.append(el("span",null,`${nCf} adat eltér ezen a telefonon és a Drive-on. Melyik maradjon?`));
+      const ul=el("ul","hint");plan.conflicts.slice(0,5).forEach(x=>ul.append(el("li",null,conflictText(x))));if(nCf>5)ul.append(el("li",null,"és még "+(nCf-5)));ask.append(ul,row);
+      btn("btn-main","Mindkettő maradjon",()=>run("both"));btn("btn-ghost","Ami ezen a telefonon van",()=>run("mine"));btn("btn-ghost","Ami a Drive-on van",()=>run("theirs"));
+    }else btn("btn-main","Betöltés",()=>run());
+    btn("no","Mégse",()=>{ask.hidden=true});
+    ask.hidden=false;
   }
 
   /* ---------- backup with photos (Android): zip by hand, or every week into a chosen folder ---------- */
@@ -4558,9 +4649,14 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     renderAutoBk();renderBkNudge();
   };
   window.__fnZipIn=function(r){
-    fromDrive=!!(r&&r.drive);if(fromDrive)go("more");
+    fromDrive=r&&r.drive?{md5:r.md5||[],base:null}:null;if(fromDrive)go("more");
     if(!r||r.error){$("backupMsg").textContent=(r&&r.error)||"A visszatöltés nem sikerült.";return}
-    let d;try{d=JSON.parse(r.json);if(!Array.isArray(d.species)||!Array.isArray(d.catches))throw new Error()}
+    let d;try{
+      const all=(r.logs||[r.json]).map(x=>JSON.parse(x)),ok=x=>x&&Array.isArray(x.species)&&Array.isArray(x.catches);d=all[0];
+      // Drive can hold more than one log (two phones saved at the same time): merged as one
+      if(all.length>1&&all.every(ok))d={species:all.flatMap(x=>x.species),catches:all.flatMap(x=>x.catches),lures:all.flatMap(x=>x.lures||[]),trips:all.flatMap(x=>x.trips||[])};
+      if(fromDrive&&r.base)try{fromDrive.base=JSON.parse(r.base)}catch(e){}
+      if(!Array.isArray(d.species)||!Array.isArray(d.catches))throw new Error()}
     catch(e){$("backupMsg").textContent="Ez a fájl nem Kapás ZIP-mentés.";return}
     // the photos were unpacked under their own names into this phone's folders
     const seg=u=>u.slice(u.lastIndexOf("/")+1);
@@ -4588,7 +4684,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   const lsNum=k=>{try{return +localStorage.getItem(k)||0}catch(e){return 0}};
   const lsSet=(k,v)=>{try{localStorage.setItem(k,String(v))}catch(e){}};
   function backupState(){
-    const g=gInfo();if(gAcct().email&&g.ts&&Date.now()-g.ts<14*864e5&&g.state!=="error")return{ok:true,google:true,last:g.ts};
+    const g=gInfo();if(gAcct().email&&g.ts&&Date.now()-g.ts<14*864e5&&g.state!=="error"&&g.state!=="remote")return{ok:true,google:true,last:g.ts};
     const auto=hasZip()&&ANDROID.backupFolder()?autoInfo():null,last=Math.max(lsNum(LASTBK_KEY),auto&&auto.ts||0);
     if(auto&&!auto.err)return{ok:true,folder:true,last};               // weekly copy into a folder off the app
     const age=last?Date.now()-last:Infinity;
@@ -4599,12 +4695,14 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const n=data.catches.length,b=backupState(),snooze=lsNum(NUDGE_KEY);
     box.hidden=n<3||b.ok||(snooze&&Date.now()<snooze);if(box.hidden)return;
     const t=el("div","bkn-t");t.append(mkIc("shield"));
-    t.append(el("span",null,b.err?"Az automatikus mentés nem sikerült: "+b.err:
+    const wait=!!gAcct().email&&gInfo().state==="remote"; // another log is on Drive: nothing gets backed up until it is merged
+    t.append(el("span",null,wait?"A Drive-mentés áll: másik mentés van fent, és a döntésedre vár. Addig ennek a telefonnak a fogásai nincsenek a Drive-on.":b.err?"Az automatikus mentés nem sikerült: "+b.err:
       "A "+n+" fogásod csak ezen a telefonon van"+(b.last?", az utolsó mentés "+fmtDate(new Date(b.last).toISOString())+" óta nem készült új.":". Ha a telefon elveszik vagy újratelepíted az appot, elvesznek.")));
     box.append(t);
     const row=el("div","btnrow");
     const btn=(cls,label,fn)=>{const x=el("button",cls,label);x.type="button";x.onclick=fn;row.append(x)};
-    if(hasGoogle()&&!gAcct().email)btn("btn-main","Mentés a Google-fiókodba",()=>{go("more");ANDROID.googleSignIn()});
+    if(wait)btn("btn-main","Megnézem",()=>go("more"));
+    else if(hasGoogle()&&!gAcct().email)btn("btn-main","Mentés a Google-fiókodba",()=>{go("more");ANDROID.googleSignIn()});
     else if(hasZip())btn("btn-main",b.err?"Másik mappa":"Heti mentés bekapcsolása",()=>ANDROID.pickBackupFolder());
     else btn("btn-main","Mentés most",()=>$("saveBtn").click());
     btn("no","Később",()=>{lsSet(NUDGE_KEY,Date.now()+14*864e5);renderBkNudge()});
@@ -4630,9 +4728,10 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     else if(r.state==="out"){setGInfo({});gLive=null}
     else if(r.state==="syncing"||r.state==="restoring")gLive=r;
     else if(r.state==="synced"){gLive=null;setGInfo({state:"synced",ts:r.ts||Date.now(),up:r.up,total:r.total,waiting:r.waiting||0})}
-    else if(r.state==="remote"){gLive=null;setGInfo({...i,state:"remote",catches:r.catches,newer:!!r.newer})}
+    else if(r.state==="remote"){gLive=null;setGInfo({...i,state:"remote",catches:r.catches,newer:!!r.newer,bad:!!r.bad,shrunk:!!r.shrunk})}
     else if(r.state==="empty"){gLive=null;toast("A Google Drive-odon még nincs Kapás-mentés.");driveSyncNow()}
     else if(r.state==="restored"){gLive=null;setGInfo({...i,state:"restored",missing:r.missing||0})}
+    else if(r.state==="idle")gLive=null;
     else if(r.state==="needsLogin"){gLive=null;setGInfo({...i,state:"needsLogin"})}
     else if(r.state==="error"){gLive=null;if(r.error){setGInfo({...i,state:"error",err:r.error});toast(r.error)}}
     renderGAcct();renderBkNudge();
@@ -4652,6 +4751,8 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     let msg,cls=null;
     if(gLive&&gLive.state==="syncing")msg=`Feltöltés a Drive-ra… ${gLive.done}/${gLive.total} fájl`;
     else if(gLive&&gLive.state==="restoring")msg=gLive.total?`Letöltés a Drive-ról… ${gLive.done}/${gLive.total} fájl`:"Letöltés a Drive-ról…";
+    else if(i.state==="remote"&&i.bad){msg="A Drive-on lévő mentés sérült, nem olvasható. Nem írom felül. Készíthetek mellé új mentést erről a telefonról, a régi fájl is megmarad.";cls="warn"}
+    else if(i.state==="remote"&&i.shrunk){msg=`A Drive-on ${i.catches} fogás van, ezen a telefonon sokkal kevesebb, ezért nem mentettem rá. Ha nem te törölted őket, töltsd vissza.`;cls="warn"}
     else if(i.state==="remote"){msg=i.newer?`A Drive-on egy másik telefonról újabb mentés van (${i.catches} fogás). Töltsd le és fésüld össze, utána mentek tovább.`:
       `A Drive-on ${i.catches} fogásos mentés van. Töltsd vissza, mielőtt ez a telefon mentene oda.`;cls="warn"}
     else if(i.state==="needsLogin"){msg="A Google újra kéri a bejelentkezést.";cls="warn"}
@@ -4662,10 +4763,13 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     box.append(el("p",cls?"note "+cls:"hint",msg));
     if(i.state==="restored"&&i.missing)box.append(el("p","note warn",i.missing+" fájl nem volt meg a Drive-on (régebbi mentésből hiányzott)."));
     var row=el("div","btnrow");
-    if(i.state==="remote")btn("btn-main","Visszaállítás a Drive-ról",driveRestore).disabled=!!gLive; // no second restore while one runs
+    const keepBoth=()=>{gLive={state:"syncing",done:0,total:0};renderGAcct();try{ANDROID.driveKeepBoth(videosOnMobile())}catch(e){}};
+    if(i.state==="remote"&&i.bad)btn("btn-main","Új mentés készítése mellé",keepBoth).disabled=!!gLive;
+    else if(i.state==="remote")btn("btn-main","Visszaállítás a Drive-ról",driveRestore).disabled=!!gLive; // no second restore while one runs
     else if(i.state==="needsLogin")btn("btn-main","Bejelentkezés",()=>ANDROID.googleSignIn());
     else btn("btn-main","Mentés most",driveSyncNow).disabled=!!gLive;
     if(i.state!=="remote")btn("btn-ghost","Visszaállítás a Drive-ról",driveRestore).disabled=!!gLive;
+    if(i.state==="remote"&&i.shrunk&&!i.bad)btn("btn-ghost","Én töröltem, mentsd így",keepBoth).disabled=!!gLive;
     btn("no","Kijelentkezés",()=>{if(confirm("Kijelentkezel a Google-fiókból? A Drive-on lévő mentésed megmarad, de ez a telefon nem ment oda tovább."))ANDROID.googleSignOut()});
     box.append(row);
     const lab=el("label","g-opt"),cb=el("input");cb.type="checkbox";cb.checked=videosOnMobile();
