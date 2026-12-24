@@ -453,23 +453,25 @@ final class DriveSync {
             if (m.equals(sum) || known.contains(m)) continue;
             if (adoptOwn(f, rev)) known.add(m); else strange.add(f);
         }
-        if (catches == 0 && most > 0) { remoteState(logs, rev, false); return; }
-        if (!strange.isEmpty() && !(keepBoth && allBad(strange))) { remoteState(strange, rev, false); return; }
+        if (catches == 0 && most > 0) { remoteState(logs, rev, 0); return; }
+        if (!strange.isEmpty() && !(keepBoth && allBad(strange))) { remoteState(strange, rev, 0); return; }
         JSONObject base = base();
         if (base != null && !logs.isEmpty() && !keepBoth) {
             Set<String> gone = ids(base);
             int before = gone.size();
             gone.removeAll(ids(log));
-            if (gone.size() >= 5 && gone.size() * 2 > before) { remoteState(logs, rev, true); return; }
+            // however small the log: a lost one starts empty, and its first new catch must not replace the backup
+            if (gone.size() * 2 > before) { remoteState(logs, rev, gone.size()); return; }
         }
 
         Map<String, File> want = filesOf(log);
         boolean metered = metered();
-        int total = want.size(), done = 0, waiting = 0, uploaded = 0;
+        int total = want.size(), done = 0, waiting = 0, uploaded = 0, lost = 0; // lost: neither here nor on Drive
         for (Map.Entry<String, File> e : want.entrySet()) {
             File f = e.getValue();
             JSONObject r = remote.get(e.getKey());
-            if (!f.exists() || (r != null && r.optLong("size", -1) >= f.length())) { done++; continue; }
+            if (!f.exists()) { if (r != null) done++; else lost++; continue; }
+            if (r != null && r.optLong("size", -1) >= f.length()) { done++; continue; }
             boolean video = f.getName().endsWith(".mp4");
             if (video && metered && !videosOnMobile) { waiting++; continue; }
             state("syncing", new JSONObject().put("done", done).put("total", total));
@@ -534,8 +536,8 @@ final class DriveSync {
             try { trash(r.getString("id")); trashed++; } catch (Exception ignored) {}
         }
         prefs().edit().putLong("driveSynced", System.currentTimeMillis()).apply();
-        if (!others.isEmpty()) { remoteState(others, rev, false); return; }
-        state("synced", new JSONObject().put("up", done).put("total", total).put("uploaded", uploaded).put("waiting", waiting)
+        if (!others.isEmpty()) { remoteState(others, rev, 0); return; }
+        state("synced", new JSONObject().put("up", done).put("total", total).put("uploaded", uploaded).put("waiting", waiting).put("lost", lost)
                 .put("trashed", trashed).put("ts", System.currentTimeMillis()));
     }
 
@@ -555,8 +557,8 @@ final class DriveSync {
         return !logs.isEmpty();
     }
 
-    /** Nothing was replaced: the page tells what is on Drive and offers the choice. */
-    private void remoteState(List<JSONObject> logs, long rev, boolean shrunk) throws Exception {
+    /** Nothing was replaced: the page tells what is on Drive and offers the choice. gone: catches of the last backup this phone has lost. */
+    private void remoteState(List<JSONObject> logs, long rev, int gone) throws Exception {
         int most = 0;
         boolean newer = false;
         for (JSONObject f : logs) {
@@ -565,7 +567,7 @@ final class DriveSync {
             most = Math.max(most, p.optInt("catches", 0));
             newer |= p.optLong("rev", 0) > rev;
         }
-        state("remote", new JSONObject().put("catches", most).put("newer", newer).put("shrunk", shrunk).put("bad", allBad(logs)));
+        state("remote", new JSONObject().put("catches", most).put("newer", newer).put("shrunk", gone > 0).put("gone", gone).put("bad", allBad(logs)));
     }
 
     /** Downloads every log and every file they point at that this phone lacks, then hands the logs to the page's merge (__fnZipIn). */
@@ -588,7 +590,7 @@ final class DriveSync {
             offer.put(m, ids(l));
             want.putAll(filesOf(l));
         }
-        if (texts.length() == 0) { remoteState(logs, 0, false); return; }
+        if (texts.length() == 0) { remoteState(logs, 0, 0); return; }
         int total = want.size(), done = 0, missing = 0;
         for (Map.Entry<String, File> e : want.entrySet()) {
             File f = e.getValue();

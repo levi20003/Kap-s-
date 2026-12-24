@@ -68,6 +68,13 @@ const LOG = { species: [{ id: 's1', name: 'Balin' }], catches: [{ id: 'c1', sp: 
     await check('feltoltes', ['Feltöltés a Drive-ra… 3/12 fájl'], ['Mentés most(tiltva)', 'Visszaállítás a Drive-ról(tiltva)', 'Kijelentkezés']);
     await p.evaluate(() => window.__fnDrive({ state: 'synced', up: 12, total: 12, waiting: 1, ts: Date.now() }));
     await check('kesz', ['Minden fent van a Drive-on (12/12 fájl)', '1 videó wifire vár'], ['Mentés most', 'Visszaállítás a Drive-ról', 'Kijelentkezés']);
+    // a picture that is nowhere: never "Minden fent van"; a log that lost catches: restore, or keep it so on purpose
+    await p.evaluate(() => window.__fnDrive({ state: 'synced', up: 11, total: 12, lost: 1, ts: Date.now() }));
+    await check('hianyzo-foto', ['1 kép- vagy videófájl nincs meg sem itt, sem a Drive-on (11/12 fájl van fent)'], ['Mentés most', 'Visszaállítás a Drive-ról', 'Kijelentkezés']);
+    ok(!(await box.innerText()).includes('Minden fent van'), `${tag} hiányzó fotónál nincs „Minden fent van”`);
+    await p.evaluate(() => window.__fnDrive({ state: 'remote', catches: 4, shrunk: true, gone: 4 }));
+    await check('eltunt-fogasok', ['A Drive-on mentett fogások közül 4 hiányzik erről a telefonról'], ['Visszaállítás a Drive-ról', 'Én töröltem, mentsd így', 'Kijelentkezés']);
+    await p.evaluate(() => window.__fnDrive({ state: 'synced', up: 12, total: 12, waiting: 1, ts: Date.now() }));
     await box.locator('button', { hasText: 'Mentés most' }).click(); ok((await calls()).join() === 'sync:false', `${tag} Mentés most: szinkron`);
     await box.locator('input[type=checkbox]').check(); ok((await calls()).join() === 'sync:true', `${tag} videó mobilneten: bekapcsolva újra szinkronizál`);
     await box.locator('input[type=checkbox]').uncheck(); await calls();

@@ -221,6 +221,21 @@ const native = { // a phone without a page: only its saved log and DriveSync
   await post('/phone/A/writeLog', mkLog('a', 2, 3000)); r = await native.sync('A'); d = await drive(); ok(r.last.shrunk && d.logs[0].catches.length === 19 && d.photos.length === 38, 'ha a fogások több mint fele eltűnt, nem ment rá: kérdez');
   r = await native.sync('A', 'keepBoth'); d = await drive(); ok(r.last.state === 'synced' && d.logs[0].catches.length === 2 && JSON.parse(d.aside[0].text).catches.length === 19 && d.photos.length === 38, '„Én töröltem, mentsd így”: a régi napló és a fotók is megmaradnak');
 
+  // a small log is worth as much: lost on the phone, then one new catch
+  for (const [had, left, asks] of [[4, 0, true], [1, 0, true], [3, 1, true], [2, 1, false]]) {
+    await start(`kis napló: ${had} fogásból ${left} maradt`); await native.log('A', mkLog('a', had, 1000)); await native.sync('A');
+    const now = mkLog('a', left, 2000), one = mkLog('n', 1, 2000); now.species.push(...one.species); now.catches.push(...one.catches);
+    await native.log('A', now); r = await native.sync('A'); d = await drive();
+    if (asks) ok(r.last.state === 'remote' && r.last.shrunk && r.last.gone === had - left && d.logs.length === 1 && d.logs[0].catches.length === had && d.photos.length === 2 * had && !d.binned.length, `N1: nem írja felül, a ${had} fogás és a fotóik a Drive-on maradnak`);
+    else ok(r.last.state === 'synced' && d.logs[0].catches.length === 2, 'N1: egy fogás törlése kettőből: kérdés nélkül ment');
+  }
+
+  // a picture the log names but this phone does not have
+  await start('hiányzó helyi fotó'); await native.log('A', mkLog('a', 3, 1000)); await post('/phone/A/delFile', 'photos/a-1.jpg'); r = await native.sync('A'); d = await drive();
+  ok(r.last.state === 'synced' && r.last.lost === 1 && r.last.up === 5 && r.last.total === 6 && d.photos.length === 5, 'N2: a sehol meg nem lévő fotót nem számolja feltöltöttnek (5/6, 1 hiányzik)');
+  await post('/phone/A/putFile', 'photos/a-1.jpg 900'); r = await native.sync('A'); ok(r.last.lost === 0 && r.last.up === 6 && (await drive()).photos.length === 6, 'N2: ha a fotó előkerül, felmegy, és a jelzés megszűnik');
+  await post('/phone/A/delFile', 'photos/a-1.jpg'); r = await native.sync('A'); ok(r.last.lost === 0 && r.last.up === 6 && (await drive()).photos.length === 6, 'N2: ami a Drive-on megvan, az nem hiányzik');
+
   // Google's own phone backup restores 1280 px copies under the original names
   await start('kicsinyített fotók'); await native.log('A', mkLog('a', 2, 1000)); await native.sync('A');
   await post('/phone/A/putFile', 'photos/a-0.jpg 300'); await post('/phone/A/writeLog', mkLog('a', 2, 2000)); await native.sync('A'); d = await drive();

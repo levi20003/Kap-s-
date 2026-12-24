@@ -160,6 +160,7 @@ public class DriveHarness {
                 Files.write(f.toPath(), new byte[Integer.parseInt(a[1])]);
                 return "ok";
             }
+            case "delFile": return String.valueOf(new File(p.ctx.getFilesDir(), body).delete());
             case "files": {
                 JSONObject o = new JSONObject();
                 for (String d : new String[]{"photos", "thumbs"}) {

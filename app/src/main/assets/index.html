@@ -4727,8 +4727,8 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       if(!data.catches.length)driveRestore();else driveSyncNow()}            // a new phone restores first, an old one backs up
     else if(r.state==="out"){setGInfo({});gLive=null}
     else if(r.state==="syncing"||r.state==="restoring")gLive=r;
-    else if(r.state==="synced"){gLive=null;setGInfo({state:"synced",ts:r.ts||Date.now(),up:r.up,total:r.total,waiting:r.waiting||0})}
-    else if(r.state==="remote"){gLive=null;setGInfo({...i,state:"remote",catches:r.catches,newer:!!r.newer,bad:!!r.bad,shrunk:!!r.shrunk})}
+    else if(r.state==="synced"){gLive=null;setGInfo({state:"synced",ts:r.ts||Date.now(),up:r.up,total:r.total,waiting:r.waiting||0,lost:r.lost||0})}
+    else if(r.state==="remote"){gLive=null;setGInfo({...i,state:"remote",catches:r.catches,newer:!!r.newer,bad:!!r.bad,shrunk:!!r.shrunk,gone:r.gone||0})}
     else if(r.state==="empty"){gLive=null;toast("A Google Drive-odon még nincs Kapás-mentés.");driveSyncNow()}
     else if(r.state==="restored"){gLive=null;setGInfo({...i,state:"restored",missing:r.missing||0})}
     else if(r.state==="idle")gLive=null;
@@ -4752,12 +4752,13 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     if(gLive&&gLive.state==="syncing")msg=`Feltöltés a Drive-ra… ${gLive.done}/${gLive.total} fájl`;
     else if(gLive&&gLive.state==="restoring")msg=gLive.total?`Letöltés a Drive-ról… ${gLive.done}/${gLive.total} fájl`:"Letöltés a Drive-ról…";
     else if(i.state==="remote"&&i.bad){msg="A Drive-on lévő mentés sérült, nem olvasható. Nem írom felül. Készíthetek mellé új mentést erről a telefonról, a régi fájl is megmarad.";cls="warn"}
-    else if(i.state==="remote"&&i.shrunk){msg=`A Drive-on ${i.catches} fogás van, ezen a telefonon sokkal kevesebb, ezért nem mentettem rá. Ha nem te törölted őket, töltsd vissza.`;cls="warn"}
+    else if(i.state==="remote"&&i.shrunk){msg=`A Drive-on mentett fogások közül ${i.gone} hiányzik erről a telefonról, ezért nem mentettem rá. Ha nem te törölted, töltsd vissza.`;cls="warn"}
     else if(i.state==="remote"){msg=i.newer?`A Drive-on egy másik telefonról újabb mentés van (${i.catches} fogás). Töltsd le és fésüld össze, utána mentek tovább.`:
       `A Drive-on ${i.catches} fogásos mentés van. Töltsd vissza, mielőtt ez a telefon mentene oda.`;cls="warn"}
     else if(i.state==="needsLogin"){msg="A Google újra kéri a bejelentkezést.";cls="warn"}
     else if(i.state==="error"){msg=i.err||"A Drive-mentés nem sikerült.";cls="warn"}
-    else if(i.ts){msg=`Minden fent van a Drive-on (${i.up}/${i.total} fájl), utoljára: ${fmtDate(new Date(i.ts).toISOString())}, ${fmtTime(new Date(i.ts).toISOString())}.`+
+    else if(i.ts){if(i.lost)cls="warn";
+      msg=(i.lost?`A napló fent van a Drive-on, de ${i.lost} kép- vagy videófájl nincs meg sem itt, sem a Drive-on (${i.up}/${i.total} fájl van fent). Ha másik telefonon készült, ott nyisd meg az appot, hogy feltöltse. Utoljára`:`Minden fent van a Drive-on (${i.up}/${i.total} fájl), utoljára`)+`: ${fmtDate(new Date(i.ts).toISOString())}, ${fmtTime(new Date(i.ts).toISOString())}.`+
       (i.waiting?` ${i.waiting} videó wifire vár.`:"")}
     else msg="Az első mentés hamarosan indul.";
     box.append(el("p",cls?"note "+cls:"hint",msg));
