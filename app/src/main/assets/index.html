@@ -448,6 +448,7 @@ textarea.inp{resize:vertical;min-height:68px}
 .photo-prev .xbtn{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.6);color:#fff}
 .sheet-actions{display:flex;gap:8px;position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom,0px));background:var(--bg-2);padding:12px 0 calc(6px + env(safe-area-inset-bottom,0px));margin-bottom:calc(-8px - env(safe-area-inset-bottom,0px));border-top:1px solid var(--line-soft)}
 .sheet-actions .btn-main{flex:1}
+.sheet-actions.asking{flex-wrap:wrap}.sheet-actions.asking p{flex:1 1 100%;margin:0;font-weight:600}
 .danger-link{border:0;background:none;color:var(--danger);font-weight:600;font-size:.9rem;padding:6px 0;align-self:flex-start}
 
 /* weather card */
@@ -1138,26 +1139,34 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     return{cls:"good",text:"Megtartható méret."};
   }
 
-  /* ---------- storage ---------- */
+  /* ---------- storage ----------
+     The page keeps the whole log in memory and writes all of it back, so a save is only safe on top of what this page has read. `seen` is the stored
+     text it last read or wrote. When the storage holds anything else, another page has saved since (one left behind by an earlier start, or a newer
+     one): then the change made here is done again on that log (catchUp), an older one is never written over it. The app takes its own copy of the log
+     from the newest page only as well (LogStore.java). */
   const KEY="fogasnaplo.v1";
-  let data={species:[],catches:[]},loadedOk=false,rescued=null;
-  try{const raw=localStorage.getItem(KEY);if(raw){data=JSON.parse(raw);loadedOk=true}}catch(e){}
-  // Android keeps a second copy of the log in a file (ANDROID.writeLog). Every save stamps data.rev; when localStorage
-  // is empty, unreadable or older than that file (it filled up, the WebView lost it), the file wins.
+  const stored=()=>{try{return localStorage.getItem(KEY)}catch(e){return null}};
+  let data={species:[],catches:[]},loadedOk=false,rescued=null,seen=stored(),filed=null; // filed: the rev of the log in the app's own file
+  try{if(seen){data=JSON.parse(seen);loadedOk=true}}catch(e){}
+  // Android keeps a second copy of the log in a file (ANDROID.writeLog). Every save gives data.rev a higher number; when localStorage is empty,
+  // unreadable or behind that file (the app was stopped before it reached the disk, it filled up, the WebView lost it), the file wins.
   (function(){
     if(!ANDROID||!ANDROID.readLog)return;let m=null;
     try{const s=ANDROID.readLog();if(s)m=JSON.parse(s)}catch(e){return}
     if(!m||!Array.isArray(m.species)||!Array.isArray(m.catches))return;
+    filed=m.rev||0;
     const localOk=loadedOk&&data&&Array.isArray(data.catches);
     if(!localOk){if(!m.catches.length&&!m.species.length)return;rescued={n:m.catches.length,why:"empty"}}
-    else if((m.rev||0)>(data.rev||0))rescued={n:m.catches.length,why:"newer"};
+    else if(filed>(data.rev||0))rescued={n:m.catches.length,why:"newer"};
     else return;
-    data=m;loadedOk=true;try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}
+    data=m;loadedOk=true;try{const raw=JSON.stringify(data);localStorage.setItem(KEY,raw);seen=raw}catch(e){}
   })();
   data.species=data.species||[];data.catches=data.catches||[];
   const hasMirror=()=>!!(ANDROID&&ANDROID.writeLog);
   let mirrorT=null;
-  function mirrorNow(){clearTimeout(mirrorT);mirrorT=null;if(!hasMirror())return false;try{return !!ANDROID.writeLog(JSON.stringify(data))}catch(e){return false}}
+  // true when the file holds the log as it is here; a page that is behind leaves the file to the one that has saved since
+  function mirrorNow(raw){clearTimeout(mirrorT);mirrorT=null;if(!hasMirror()||stored()!==seen)return false;if(filed===data.rev)return true;
+    try{if(!ANDROID.writeLog(raw||JSON.stringify(data)))return false}catch(e){return false}filed=data.rev;return true}
   const mirrorPending=()=>mirrorT!==null;
   // Google-account backup (Android): small copies of the newest photos, as many as fit (MainActivity.syncBackupPhotos)
   let bkPhotosT=null;
@@ -1174,18 +1183,43 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       r.n>=r.total?`Google-fiókos mentés: a napló és mind a ${r.total} fotó (kisebb méretben, ${mb} MB).`:
       `Google-fiókos mentés: a napló és a legújabb ${r.n} fotó a ${r.total}-ból (kisebb méretben; a Google appkénként 25 MB-ot enged). A régebbiek és a videók a heti mappás mentésben vannak meg.`;
   };
-  function save(){data.rev=Date.now();let ok=true;try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){ok=false}
-    let safe=ok;
-    if(hasMirror()){if(ok){clearTimeout(mirrorT);mirrorT=setTimeout(mirrorNow,400)}else safe=mirrorNow()}
+  // the storage holds a log this page has not seen: what was changed here since `seen` is done again on that one, record by record
+  function catchUp(auto){
+    const raw=stored();if(raw===seen)return;
+    const log=x=>{try{const o=JSON.parse(x);return o&&Array.isArray(o.species)&&Array.isArray(o.catches)?o:null}catch(e){return null}};
+    const now=log(raw),was=log(seen)||{};seen=raw;if(!now)return;   // emptied or unreadable: what is in memory is all there is
+    const ink=JSON.stringify,ids=l=>new Map((Array.isArray(l)?l:[]).filter(Boolean).map(x=>[x.id||ink(x),x]));
+    const species=[was,data,now].flatMap(o=>[...ids(o.species).values()]);
+    ["species","catches","lures","trips"].forEach(k=>{
+      const W=ids(was[k]),M=ids(data[k]),N=ids(now[k]),out=[];
+      N.forEach((n,id)=>{const m=M.get(id),w=W.get(id)||{};if(!m){if(!W.has(id))out.push(n);return}     // removed here, or new there
+        const o={...n};new Set([...Object.keys(w),...Object.keys(m)]).forEach(f=>{if(ink(m[f])!==ink(w[f])){if(m[f]===undefined)delete o[f];else o[f]=m[f]}});out.push(o)});
+      // new here; or removed there while the user was changing it here
+      M.forEach((m,id)=>{if(!N.has(id)&&(!W.has(id)||(!auto&&ink(m)!==ink(W.get(id)))))out.push(m)});
+      if(out.length||data[k])data[k]=out});
+    data.catches.forEach(c=>{if(!data.species.some(x=>x.id===c.sp)){const x=species.find(x=>x.id===c.sp);if(x)data.species.push(x)}});
+    data.rev=Math.max(data.rev||0,now.rev||0);
+    if(window.__fnLogError)window.__fnLogError("A napló közben máshol is változott, összefésülve","save");
+  }
+  // auto: filled in by the app itself, not entered by the user, so it never brings back a catch deleted meanwhile: "again" what it can fetch again
+  // (weather, river level), "once" what it cannot (where the catch was made)
+  function save(auto){
+    catchUp(auto);data.rev=Math.max(Date.now(),(data.rev||0)+1);   // always higher, even if the phone's clock was set back
+    const raw=JSON.stringify(data);let ok=true;try{localStorage.setItem(KEY,raw);seen=raw}catch(e){ok=false}
+    // the file gets it in the same breath: localStorage reaches the disk seconds later, and the app can be stopped any time. Only what the app can
+    // fetch again waits a moment, so a dozen answers make one write
+    let safe=ok;clearTimeout(mirrorT);mirrorT=null;
+    if(hasMirror()){if(ok&&auto==="again")mirrorT=setTimeout(mirrorNow,400);else safe=mirrorNow(raw)}
     syncBkPhotosSoon();driveSyncSoon();
-    $("saveWarn").hidden=ok;
-    if(!ok){$("saveWarn").textContent=safe?"A telefon tárhelye megtelt, ezért a naplót a belső tartalék-másolatba mentettem. Szabadíts fel helyet, és készíts mentést: Beállítások → Biztonsági mentés.":
+    $("saveWarn").hidden=ok&&safe;
+    if(!ok||!safe){$("saveWarn").textContent=safe?"A telefon tárhelye megtelt, ezért a naplót a belső tartalék-másolatba mentettem. Szabadíts fel helyet, és készíts mentést: Beállítások → Biztonsági mentés.":
       "A telefon nem engedi menteni a naplót, megtelt a tárhely. A legutóbbi változások újraindításkor elveszhetnek. Készíts mentést: Beállítások → Biztonsági mentés.";
       toast(safe?"Megtelt a tárhely: a tartalék-másolatba mentettem.":"A mentés nem sikerült: megtelt a tárhely.")}
     sync()}
-  // leaving the app (or the page) writes the pending copy right away
-  document.addEventListener("visibilitychange",()=>{if(document.hidden&&mirrorPending())mirrorNow()});
-  window.addEventListener("pagehide",()=>{if(mirrorPending())mirrorNow()});
+  // leaving the app (or the page) writes the pending copy right away, and the catch being filled in
+  const leaving=()=>{if(mirrorPending())mirrorNow();keepEditor()};
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)leaving()});
+  window.addEventListener("pagehide",leaving);
   // a trip an older version left running: finish it at its last catch + 30 min (or its start + 1 h), so the log stays clean
   function closeOldTrip(){const t=activeTrip();if(!t)return;const a=new Date(t.start).getTime(),cs=tripCatches(t);
     const last=cs.length?Math.max(...cs.map(c=>new Date(c.at).getTime()))+30*6e4:a+36e5;store.updateTrip(t.id,{end:new Date(Math.min(Date.now(),last)).toISOString()})}
@@ -1193,11 +1227,11 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
   const store={
     addSpecies(name){data.species.push({id:rid(),name,created:new Date().toISOString()});save()},
-    deleteSpecies(id){data.catches.filter(c=>c.sp===id).forEach(c=>dropPhoto(c));data.species=data.species.filter(s=>s.id!==id);data.catches=data.catches.filter(c=>c.sp!==id);save()},
+    deleteSpecies(id){const gone=data.catches.filter(c=>c.sp===id);data.species=data.species.filter(s=>s.id!==id);data.catches=data.catches.filter(c=>c.sp!==id);save();gone.forEach(dropPhoto)},
     addCatch(obj){const c={id:rid(),...obj};data.catches.push(c);save();return c.id},
-    updateCatch(id,patch){data.catches=data.catches.map(c=>c.id===id?{...c,...patch}:c);save()},
-    replaceCatch(id,full){data.catches=data.catches.map(c=>c.id===id?{id,...full}:c);save()},
-    deleteCatch(id,keepPhoto){const c=data.catches.find(c=>c.id===id);if(c&&!keepPhoto)dropPhoto(c);data.catches=data.catches.filter(c=>c.id!==id);save();return c},
+    updateCatch(id,patch,auto){data.catches=data.catches.map(c=>c.id===id?{...c,...patch}:c);save(auto)},
+    replaceCatch(id,full){const c={id,...full};data.catches=data.catches.some(x=>x.id===id)?data.catches.map(x=>x.id===id?c:x):data.catches.concat(c);save()},
+    deleteCatch(id,keepPhoto){const c=data.catches.find(c=>c.id===id);data.catches=data.catches.filter(c=>c.id!==id);save();if(c&&!keepPhoto)dropPhoto(c);return c},
     restoreCatch(c){if(!data.catches.some(x=>x.id===c.id)){data.catches.push(c);save()}},
     addLure(l){if(!Array.isArray(data.lures))data.lures=[];data.lures.push({id:rid(),...l});save()},
     updateLure(id,patch,renameIn){if(!Array.isArray(data.lures))return;const old=data.lures.find(l=>l.id===id);if(!old)return;
@@ -2049,20 +2083,20 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
 
   /* ---------- actions ---------- */
   let bumpId=null;
-  function quickCatch(sp,lure){
+  function quickCatch(sp,lure,beside){ // beside: another catch is open in the editor, which stays as it is
     buzz("confirm");
     const y=state.year,now=new Date();
     const at=y===NOW_Y?now:new Date(y,11,31,12);
     bumpId=sp;
     const id=store.addCatch({sp,at:at.toISOString(),y,t:y===NOW_Y,...(lure?{lure}:{})});
-    openEditor({mode:"edit",id,fresh:true});
+    if(beside)toast(spName(sp)+" rögzítve. A részleteit a Naplóban adhatod meg.");else openEditor({mode:"edit",id,fresh:true});
     if(y===NOW_Y&&!autoGps())ensureWx(id);
     else if(y===NOW_Y){
-      if(ed)ed.locating=true;
+      if(ed&&ed.id===id)ed.locating=true;
       requestLoc(r=>{
         if(ed&&ed.id===id){ed.locating=false}
         if(r&&!r.error){const gps={lat:Math.round(r.lat*1e5)/1e5,lng:Math.round(r.lng*1e5)/1e5};
-          store.updateCatch(id,{gps});if(ed&&ed.id===id){ed.draft.gps=gps}ensureWx(id)}
+          store.updateCatch(id,{gps},"once");if(ed&&ed.id===id){ed.draft.gps=gps}ensureWx(id)}
         if(ed&&ed.id===id)softRefresh();
       });
     }
@@ -2078,20 +2112,37 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   }
 
   /* ---------- editor sheet ---------- */
-  let ed=null; // {mode,id,fresh,draft,confirmDel}
+  let ed=null; // {mode,id,fresh,draft,confirmDel, key: this opening of the editor (a new catch gets it as its id), was: edText at the start, asking}
   function openEditor(opts){
     let draft;
     if(opts.mode==="edit"){const c=state.catches.find(c=>c.id===opts.id);if(!c)return;draft=JSON.parse(JSON.stringify(c))}
     else{const now=new Date();const sp=(opts.sp&&state.species.some(s=>s.id===opts.sp)&&opts.sp)||state.filterSp||(state.species[0]&&state.species[0].id);
       if(!sp){toast("Előbb vegyél fel egy halfajt a Számlálónál.");return}
       draft={sp,at:(state.year===NOW_Y?now:new Date(state.year,5,15,12)).toISOString(),y:state.year,t:false}}
-    ed={...opts,draft,confirmDel:false,added:[]};
-    $("sheetWrap").hidden=false;document.body.style.overflow="hidden";
-    renderSheet();
+    ed={...opts,draft,confirmDel:false,added:[],key:rid()};
+    showEditor();ed.was=edText();
   }
+  function showEditor(){$("sheetWrap").hidden=false;document.body.style.overflow="hidden";renderSheet()}
   function closeEditor(){discardAdded();const back=ed&&ed.fromView&&state.catches.some(c=>c.id===ed.id)?ed.id:null;
-    ed=null;$("sheetWrap").hidden=true;document.body.style.overflow="";render();if(back)openViewer(back)}
-  $("sheetWrap").addEventListener("click",e=>{if(e.target.id!=="sheetWrap")return;if(view)closeViewer();else closeEditor()});
+    ed=null;keepEditor();$("sheetWrap").hidden=true;document.body.style.overflow="";render();if(back)openViewer(back)}
+  // what the user has entered (without what the app fills in by itself)
+  const edText=()=>JSON.stringify(Object.entries(ed.draft).filter(([k,v])=>v!==undefined&&!["gps","wx","wxPending","water"].includes(k)).sort());
+  const edChanged=()=>edText()!==ed.was||!!(photoFor&&photoFor.ed===ed.key);   // or a picture is on its way
+  // the back button and a tap beside the sheet: nothing entered or photographed is thrown away without asking (once more: back to the editor)
+  function leaveEditor(){if(!edChanged()){closeEditor();return}ed.asking=!ed.asking;renderSheet()}
+  // The open editor is also in a file of the app: the system may stop the app any time it is out of sight, most often behind the camera, and starts it
+  // anew when e.g. the font size changes. The next start opens it again, so nothing typed is lost and a picture just taken arrives where it belongs.
+  let edKept=false,keepT=null;
+  ["input","change","click"].forEach(t=>$("sheet").addEventListener(t,()=>{clearTimeout(keepT);keepT=setTimeout(keepEditor,300)}));
+  function keepEditor(){if(!ANDROID||!ANDROID.keepOpen||!(ed||photoFor||edKept))return;
+    try{ANDROID.keepOpen(ed||photoFor?JSON.stringify({ed,photoFor}):"");edKept=!!(ed||photoFor)}catch(e){}}
+  function reopenEditor(){let o=null;try{const s=ANDROID&&ANDROID.readOpen?ANDROID.readOpen():"";if(s){edKept=true;o=JSON.parse(s)}}catch(e){}
+    if(!o){keepEditor();return}
+    photoFor=o.photoFor||null;if(photoFor&&ANDROID.latePhoto)ANDROID.latePhoto();
+    const e=o.ed,has=id=>state.catches.some(c=>c.id===id);
+    if(e&&e.draft&&state.species.some(s=>s.id===e.draft.sp)&&(e.mode==="edit"?has(e.id):!has(e.key))){ed={...e,locating:false};showEditor()}
+    keepEditor()}
+  $("sheetWrap").addEventListener("click",e=>{if(e.target.id!=="sheetWrap")return;if(view)closeViewer();else if(ed)leaveEditor()});
 
   /* ---------- catch card (read-only); editing is a separate step ---------- */
   let view=null; // {id}
@@ -2216,7 +2267,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
         t.append(x);grid.append(t)});
       gF.append(grid)}
     if(items.length<MEDIA_MAX){const row=el("div","media-add");
-      const add=(label,src)=>{const b=el("button","btn-ghost",label);b.type="button";b.onclick=()=>pickPhoto(src);row.append(b)};
+      const add=(label,src)=>{const b=el("button","btn-ghost",label);b.type="button";b.onclick=()=>pickPhoto(src,{ed:ed.key});row.append(b)};
       add("📷 Fotó","camera");if(ANDROID&&ANDROID.pickPhoto)add("🎥 Videó","video");add("🖼 Galéria","gallery");
       gF.append(row)}
     sh.append(gF);
@@ -2238,8 +2289,9 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       else{const db=el("button","danger-link","Fogás törlése");db.onclick=()=>{ed.confirmDel=true;renderSheet()};sh.append(db)}
     }
 
-    const act=el("div","sheet-actions");
-    const cancel=el("button","btn-ghost",ed.fresh?"Kihagyás":"Mégse");cancel.onclick=()=>{discardAdded();closeEditor()};
+    const act=el("div","sheet-actions"+(ed.asking?" asking":""));
+    if(ed.asking){const q=el("p",null,ed.mode==="create"?"Elmented a fogást?":"Elmented a változásokat?");q.setAttribute("role","alert");act.append(q)}
+    const cancel=el("button","btn-ghost",ed.asking?"Elvetés":ed.fresh?"Kihagyás":"Mégse");cancel.onclick=()=>{discardAdded();closeEditor()};
     const ok=el("button","btn-main","Mentés");ok.onclick=saveEditor;
     act.append(cancel,ok);sh.append(act);
   }
@@ -2250,10 +2302,11 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const isRecord=!!(prevBest&&(d.w||d.l)&&better(d,prevBest));
     let sid;
     if(ed.mode==="edit"){
-      const old=state.catches.find(c=>c.id===ed.id);
-      if(old){const keep=new Set(fileUris(mediaOf(d)));dropFiles(mediaOf(old).filter(m=>!fileUris([m]).some(u=>keep.has(u))))}
+      const old=state.catches.find(c=>c.id===ed.id),keep=new Set(fileUris(mediaOf(d)));
       store.replaceCatch(ed.id,rest);sid=ed.id;
-    }else sid=store.addCatch(rest);
+      if(old)dropFiles(mediaOf(old).filter(m=>!fileUris([m]).some(u=>keep.has(u))));
+    }else sid=store.addCatch({...rest,id:ed.key});
+    if(photoFor&&photoFor.ed===ed.key)photoFor.catch=sid;   // a picture still on its way goes straight to the saved catch
     setTimeout(()=>ensureWx(sid),0);
     if(d.y!==state.year&&ed.mode!=="edit")state.year=d.y;
     ed.added=[];closeEditor();
@@ -2266,27 +2319,36 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   // photos/videos added in this editor session that were never saved: remove their files
   function discardAdded(){if(!ed||!ed.added.length)return;const saved=ed.mode==="edit"?state.catches.find(c=>c.id===ed.id):null;
     const keep=new Set(saved?mediaOf(saved).map(m=>m.src):[]);dropFiles(mediaOf(ed.draft).filter(m=>ed.added.includes(m.src)&&!keep.has(m.src)));ed.added=[]}
-  function pickPhoto(src){
+  // where the picture being taken goes, until it has arrived: {lure:id} a lure of the lure box, {ed:key} the open editor, with catch:id once that is saved
+  let photoFor=null;
+  function pickPhoto(src,to){
+    photoFor=to;keepEditor();
     if(ANDROID&&ANDROID.pickPhoto){ANDROID.pickPhoto(src);return}
     const inp=document.createElement("input");inp.type="file";inp.accept="image/*";if(src==="camera")inp.capture="environment";else inp.multiple=true;
-    inp.onchange=async()=>{for(const f of [...inp.files]){try{const img=await loadImg(URL.createObjectURL(f));
-      window.__fnPhoto({src:scale(img,1280,.82),thumb:scale(img,240,.7)})}catch(e){toast("A képet nem sikerült betölteni.")}}};
+    inp.onchange=async()=>{const fs=[...inp.files];for(const f of fs){const more=f!==fs[fs.length-1];try{const img=await loadImg(URL.createObjectURL(f));
+      window.__fnPhoto({src:scale(img,1280,.82),thumb:scale(img,240,.7),more})}catch(e){window.__fnPhoto({error:"A képet nem sikerült betölteni.",more})}}};
+    inp.oncancel=()=>window.__fnPhoto({});
     inp.click();
   }
   function loadImg(u){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=u})}
   function scale(img,max,q){const r=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);c.getContext("2d").drawImage(img,0,0,c.width,c.height);return c.toDataURL("image/jpeg",q)}
-  let photoFor=null; // {lure:id}: the next picture goes to that lure of the lure box
-  window.__fnPhoto=function(p){
-    if(photoFor&&photoFor.lure){const id=photoFor.lure;photoFor=null;
-      if(!p||p.error){toast(p&&p.error?p.error:"A fotó nem sikerült.");return}
+  // the app hands over a picture or clip: {src,thumb,video?,dur?}, {error}, or {} when none was taken; more: others of the same choice follow
+  window.__fnPhoto=function(p){const to=photoFor;if(!p||!p.more||(to&&to.lure))photoFor=null;takePhoto(p,to);keepEditor()};
+  function takePhoto(p,to){
+    if(!p||p.error){toast(p&&p.error?p.error:"A fotó nem sikerült.");return}
+    if(!p.src)return;
+    if(to&&to.lure){
       if(p.video){dropFiles([p]);toast("A csalihoz fotót válassz, ne videót.");return}
-      const l=lureBox().find(x=>x.id===id);if(!l){dropFiles([p]);return}
+      const l=lureBox().find(x=>x.id===to.lure);if(!l){dropFiles([p]);return}
       l.photo={src:p.src,thumb:p.thumb};lurePhotoOpen=null;save();toast("Csalifotó mentve");return}
-    if(!ed){if(p&&p.src)dropFiles([p]);return}if(!p||p.error){toast(p&&p.error?p.error:"A fotó nem sikerült.");return}
-    const list=mediaOf(ed.draft).slice();if(list.length>=MEDIA_MAX){dropFiles([p]);toast("Legfeljebb "+MEDIA_MAX+" fotó vagy videó fér egy fogáshoz.");return}
     const m={src:p.src,thumb:p.thumb};if(p.video){m.video=true;if(p.dur)m.dur=p.dur}
-    list.push(m);setMedia(ed.draft,list);ed.added.push(m.src);renderSheet();
-  };
+    const add=c=>{const list=mediaOf(c).slice();if(list.length>=MEDIA_MAX){dropFiles([p]);toast("Legfeljebb "+MEDIA_MAX+" fotó vagy videó fér egy fogáshoz.");return false}
+      list.push(m);setMedia(c,list);return true};
+    if(ed&&(!to||to.ed===ed.key)){if(add(ed.draft)){ed.added.push(m.src);renderSheet()}return}
+    // its editor is closed by now: saved → the picture goes to that catch; cancelled → it is not needed
+    const c=to&&to.catch&&data.catches.find(x=>x.id===to.catch);if(!c){dropFiles([p]);return}
+    if(add(c)){if(ed&&ed.id===c.id){add(ed.draft);renderSheet()}save();toast(p.video?"A videó a fogáshoz került.":"A fotó a fogáshoz került.")}
+  }
 
   /* ---------- share a catch as a picture card ---------- */
   const shareText=c=>[spName(c.sp)+(sizeText(c)?" – "+sizeText(c):""),fmtDate(c.at),c.place&&c.place.name].filter(Boolean).join(" · ")+" #Kapás";
@@ -2907,7 +2969,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       d.onclick=()=>{const x=store.removeLure(l.id);if(x)toast(l.name+" törölve",{label:"Visszavonás",fn:()=>store.restoreLure(x)})};r.append(t,d);
       if(lureEditOpen===l.id)r.append(lureEditForm(l));
       if(lurePhotoOpen===l.id){const m=el("div","lphoto-menu");
-        const go=(label,src)=>{const b=el("button","btn-ghost",label);b.type="button";b.onclick=()=>{photoFor={lure:l.id};pickPhoto(src)};m.append(b)};
+        const go=(label,src)=>{const b=el("button","btn-ghost",label);b.type="button";b.onclick=()=>pickPhoto(src,{lure:l.id});m.append(b)};
         go("📷 Fotó","camera");go("🖼 Galéria","gallery");
         if(l.photo){const x=el("button","no","Kép törlése");x.type="button";x.onclick=()=>{delete l.photo;lurePhotoOpen=null;save()};m.append(x)}
         r.append(m)}
@@ -3403,15 +3465,17 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   async function ensureWx(id){
     const c=data.catches.find(x=>x.id===id);if(!c)return;
     const key=wxKey(c);if(!key)return;
-    if(c.wx&&c.wx.key===key){if(c.wxPending){store.updateCatch(id,{wxPending:false})}return}
+    if(c.wx&&c.wx.key===key){if(c.wxPending){store.updateCatch(id,{wxPending:false},"again")}return}
     if(wxBusy.has(id))return;wxBusy.add(id);
     try{const wx=await fetchWx(c);const cur=data.catches.find(x=>x.id===id);
-      if(cur&&wxKey(cur)===key){store.updateCatch(id,{wx,wxPending:false});if(ed&&ed.id===id){ed.draft.wx=wx;ed.draft.wxPending=false;softRefresh()}}}
-    catch(e){const cur=data.catches.find(x=>x.id===id);if(cur&&!cur.wxPending){store.updateCatch(id,{wxPending:true})}
+      if(cur&&wxKey(cur)===key){store.updateCatch(id,{wx,wxPending:false},"again");if(ed&&ed.id===id){ed.draft.wx=wx;ed.draft.wxPending=false;softRefresh()}}}
+    catch(e){const cur=data.catches.find(x=>x.id===id);if(cur&&!cur.wxPending){store.updateCatch(id,{wxPending:true},"again")}
       if(ed&&ed.id===id){ed.draft.wxPending=true;softRefresh()}}
     finally{wxBusy.delete(id)}
   }
+  let wxTry=0; // when the last round began; 0 while none has
   async function retryPendingWx(){
+    wxTry=Date.now();
     // newest first; old catches without weather get it from the archive, a few dozen per start
     const todo=data.catches.filter(c=>c.wxPending||!c.wx||c.wx.key!==wxKey(c)).sort((a,b)=>a.at<b.at?1:-1);
     let done=0;for(const c of todo.slice(0,40)){await ensureWx(c.id);if(++done%8===0)render()}
@@ -3470,7 +3534,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       const Q=(await floodNear(co.lat,co.lng,"start_date="+ymd(from)+"&end_date="+ymd(day))).river_discharge;if(Q.length<4)throw new Error("shape");
       const q=Q[Q.length-1],t=waterTrend(q,Q[0]);
       const w=q==null||q<WATER_MIN||!t?{key,none:true}:{key,q:Math.round(q),pct:t.pct,k:t.k};
-      const cur=data.catches.find(x=>x.id===id);if(cur&&waterKey(cur)===key)store.updateCatch(id,{water:w});
+      const cur=data.catches.find(x=>x.id===id);if(cur&&waterKey(cur)===key)store.updateCatch(id,{water:w},"again");
     }catch(e){}finally{waterBusyIds.delete(id)}
   }
   const catchWater=c=>c.water&&!c.water.none&&c.water.key===waterKey(c)?c.water:null;
@@ -3802,7 +3866,8 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   window.addEventListener("online",()=>loadToday(false));
   document.addEventListener("visibilitychange",()=>{if(document.hidden)return;
     if(ymd(new Date())!==ymd(NOW)&&!ed&&$("picker").hidden){finishDelete();location.reload();return}
-    loadToday(false);maybeAutoBackup();driveSyncSoon(3000)});
+    // the page stays when the app is left, so what a new start did is due here too: the greeting of the hour, and filling in what is still missing
+    renderGreet();loadToday(false);maybeAutoBackup();driveSyncSoon(3000);if(Date.now()-wxTry>6e5)retryPendingWx()});
 
   /* ---------- closed-season reminders (Android): evening before a season starts, morning after it ends ---------- */
   const NOTIFY_KEY="fogasnaplo.notify";
@@ -3936,11 +4001,13 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   window.__fnQuick=function(r){
     const sp=r&&state.species.find(s=>s.id===r.sp);
     if(!sp){toast("Ez a halfaj már nincs a listán.");return}
-    if(ed||!$("picker").hidden){toast("Előbb fejezd be a nyitott fogást.");return}
-    state.year=NOW_Y;go("home");window.scrollTo(0,0);
+    if(ed&&$("picker").hidden&&!edChanged())closeEditor();
+    const busy=!!ed||!$("picker").hidden;
+    if(busy&&r.trusted===false){toast("Előbb fejezd be a nyitott fogást.");return}
+    state.year=NOW_Y;if(!busy){go("home");window.scrollTo(0,0)}
     // only our own shortcut / widget / notification saves at once; anything else opens an unsaved new catch to confirm
     if(r.trusted===false){openEditor({mode:"create",sp:sp.id});return}
-    quickCatch(sp.id);
+    quickCatch(sp.id,null,busy);
   };
 
   /* ---------- quick log: a floating button, one tap per species, lure picked first ---------- */
@@ -4435,7 +4502,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     if(window.__kapasCommunity&&window.__kapasCommunity.back())return true;
     if(!$("quickWrap").hidden){closeQuick();return true}
     if(!$("picker").hidden){closePicker();return true}
-    if(ed){closeEditor();return true}
+    if(ed){leaveEditor();return true}
     if(view&&view.card){view.card=null;renderViewer();return true}
     if(view){closeViewer();return true}
     if(state.tab!=="home"){go("home");return true}
@@ -4791,13 +4858,13 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     if(!todo.length){done();return}
     const step=()=>{let n=0;
       for(const c of todo.splice(0,40)){try{const u=ANDROID.saveThumb(c.photo.thumb);if(u){c.photo={...c.photo,thumb:u};n++}}catch(e){}}
-      if(n)save();if(todo.length)setTimeout(step,0);else done()};
+      if(n)save("once");if(todo.length)setTimeout(step,0);else done()};
     step();
   }
   function sweepFiles(){
     if(!ANDROID||!ANDROID.cleanup||!loadedOk||!data.catches.length)return;
     const keep=new Set();data.catches.forEach(c=>fileUris(mediaOf(c).concat(c.photo?[c.photo]:[])).forEach(u=>keep.add(u)));
-    lureBox().forEach(l=>{if(l.photo)fileUris([l.photo]).forEach(u=>keep.add(u))});
+    lureBox().forEach(l=>{if(l.photo)fileUris([l.photo]).forEach(u=>keep.add(u))});if(ed)fileUris(mediaOf(ed.draft)).forEach(u=>keep.add(u));
     try{ANDROID.cleanup(JSON.stringify([...keep]))}catch(e){}
   }
 
@@ -4816,11 +4883,11 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   state.catches=data.catches.slice();closeOldTrip();sync();
   renderAutoBk();renderGAcct();applySeason();applyTheme();
   if(data.catches.length)driveSyncSoon(5000);
-  maybeWelcome();
+  maybeWelcome();reopenEditor();
   if(ANDROID&&ANDROID.takeCrashes)try{const t=ANDROID.takeCrashes();if(t)t.split("\n").filter(Boolean).forEach(x=>window.__fnLogError&&window.__fnLogError("Natív: "+x,"MainActivity"))}catch(e){}
   if(rescued)setTimeout(()=>toast(rescued.why==="empty"?"Visszatöltöttem a naplódat a telefon belső másolatából ("+rescued.n+" fogás).":
     "A napló legutóbbi változásait a belső másolatból töltöttem vissza."),600);
-  if(hasMirror()&&(data.catches.length||data.species.length))setTimeout(mirrorNow,2000); // the first copy for logs from older versions
+  if(data.catches.length||data.species.length)mirrorNow(); // the file is behind (the app was stopped in the middle of a save) or missing (an older version)
   setTimeout(()=>migrateThumbs(()=>{sweepFiles();maybeAutoBackup();setTimeout(syncBkPhotos,3000)}),800);
   setTimeout(retryPendingWx,1500);
   setTimeout(()=>{if(ANDROID&&ANDROID.checkUpdate)try{ANDROID.checkUpdate()}catch(e){}},2500);

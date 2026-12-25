@@ -10,7 +10,9 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 - [ ] Wi-Fi vagy mobilnet, a helymeghatározás bekapcsolva.
 - [ ] A tesztapp telepítve (`Fogasnaplo-TESZT.apk`, a Releases oldalról: `…/releases/download/teszt/Fogasnaplo-TESZT.apk`). A telepítésnél engedélyezd az ismeretlen forrásokat.
 - [ ] Beállítások → Verzió: felírod (pl. `1.8-abc1234 (1042)`).
-- [ ] Teszteléshez nyiss egy üres naplót, vagy használd a valódit: a mentés (4.2) előtte biztosan legyen kész.
+- [ ] **Csak eldobható tesztnaplóval és teszt Google-fiókkal tesztelj, valódi naplóval soha.** Ha a tesztappban valódi napló van, előbb mentsd ki
+  (Profil → Biztonsági mentés → Mentés most), és a fájlt másold le a telefonról; csak utána ürítsd a tesztappot.
+- [ ] Az 1082-es (`1.8-b8193e5`) tesztbuilddel ne tesztelj: kilépés és újranyitás után fogást veszíthet.
 
 ## 1. Első indítás és alapok
 
@@ -21,7 +23,7 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 | 1.3 | Fordítsd el a telefont | Az app álló marad (fekvő nézet nincs engedélyezve), nem törik el semmi |
 | 1.4 | Váltsd át a telefont sötét módra, majd vissza | Az app követi (sötét ↔ világos), a rendszersáv ikonjai olvashatók maradnak |
 | 1.5 | Nyomd meg a nap/hold gombot a fejlécben | Kézzel vált, újraindítás után is megmarad |
-| 1.6 | Android Vissza gomb/mozdulat a Kezdőlapon | Kilép az appból, nem a Kezdőlapról ugrik máshova |
+| 1.6 | Android Vissza gomb/mozdulat a Kezdőlapon | Kilép az appból, nem a Kezdőlapról ugrik máshova; újranyitva ugyanott folytatja |
 | 1.7 | Vissza gomb, ha egy fül (pl. Statisztika) van nyitva | Visszavisz a Kezdőlapra; egy nyitott lapról (szerkesztő) bezárja a lapot |
 
 ## 2. GPS: helymeghatározás fogásrögzítéskor
@@ -50,6 +52,8 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 | 3.8 | „Szerkesztés” gomb a kártyán | Megnyílik a szerkesztő; Mégse után vissza a kártyára |
 | 3.9 | Vegyél fel 13 elemet | A 13.-nál az app jelzi, hogy legfeljebb 12 fér el |
 | 3.10 | Zárd be az appot (kilépés) és nyisd újra | Minden fotó és videó még megvan |
+| 3.11 | Készíts egy fotót, és nyomj azonnal „Mentés”-t, mielőtt a kép megjelenne a szerkesztőben | Pár másodpercen belül a fotó a fogáshoz kerül |
+| 3.12 | Írj be egy méretet, készíts egy fotót, majd mentés nélkül nyomj Vissza gombot | Megkérdezi, elmented-e; még egy Vissza után tovább szerkeszthető, semmi nem tűnt el |
 
 ## 4. Megosztható fogáskártya és év összefoglaló (Android megosztás)
 
@@ -74,6 +78,9 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 | 5.7 | Kapcsold ki, majd be a telefont, nyisd meg az appot | A napló és a fotók megvannak |
 | 5.8 | Napváltás után hozd előtérbe az appot (ha nincs nyitva szerkesztő) | Magától frissül a dátum és a tilalmi címkék |
 | 5.9 | Telefon tárhelye majdnem tele | Az app nem omlik össze; megfelelő figyelmeztetés jelenik meg, ha a mentés nem sikerül |
+| 5.10 | Számold meg a fogásokat. Rögzíts egyet a „+”-szal, lépj ki a **Vissza** gombbal, 5 mp-en belül nyisd újra, rögzíts még egyet, várj fél percet | A darabszám kettővel nőtt, és egyszer sem csökkent |
+| 5.11 | Az 5.10 után zárd be az appot az „utolsó alkalmazások” listából, és nyisd újra | Ugyanannyi fogás, minden fotó megnyílik |
+| 5.12 | Ötször egymás után, gyorsan: „+”, Vissza, újranyitás; közben kapcsold ki a mobilnetet és a Wi-Fit | Mind az öt fogás megvan |
 
 ## 6. Mentés és visszaállítás („háttérbeli tárolás”)
 

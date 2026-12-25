@@ -1,35 +1,21 @@
 // Drive backup with two phones: the real page (index.html) and the real DriveSync.java against an in-memory Google Drive.
-// Nothing leaves 127.0.0.1, no account is used. Needs a JDK (17+); org.json comes from Maven Central, pinned by sha256
-// (JSON_JAR=/path/json.jar uses a local copy). Run: cd tests && node drive.test.js
+// Nothing leaves 127.0.0.1, no account is used. Needs a JDK (17+), see java.js. Run: cd tests && node drive.test.js
 const { chromium } = require('playwright');
-const { execFileSync, spawn } = require('child_process');
-const crypto = require('crypto'), fs = require('fs'), http = require('http'), os = require('os'), path = require('path');
+const { compile } = require('./java');
+const fs = require('fs'), http = require('http'), os = require('os'), path = require('path');
 const ROOT = path.resolve(__dirname, '..'), ASSETS = path.join(ROOT, 'app/src/main/assets'), WEB = 47841, DRV = 47842;
 const H = `http://127.0.0.1:${DRV}`, TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'kapas-drive-'));
-const JSON_SHA = '3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed';
-const JSON_URLS = ['https://repo1.maven.org/maven2', 'https://maven-central.storage-download.googleapis.com/maven2'].map(u => u + '/org/json/json/20240303/json-20240303.jar');
 let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails++; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-async function jsonJar() {
-  if (process.env.JSON_JAR) return process.env.JSON_JAR;
-  const to = path.join(__dirname, 'node_modules', '.cache', 'json-20240303.jar');
-  const good = f => fs.existsSync(f) && crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex') === JSON_SHA;
-  if (good(to)) return to;
-  fs.mkdirSync(path.dirname(to), { recursive: true });
-  for (const u of JSON_URLS) { try { execFileSync('curl', ['-sSfL', '-m', '60', '-o', to, u]); if (good(to)) return to; } catch (e) {} }
-  throw new Error('org.json nem tölthető le (JSON_JAR=… adhat helyi példányt)');
-}
 async function harness() {
-  const jar = await jsonJar(), src = path.join(TMP, 'src'), out = path.join(TMP, 'out');
-  fs.mkdirSync(src); fs.mkdirSync(out);
+  const src = path.join(TMP, 'src'); fs.mkdirSync(src);
   const real = fs.readFileSync(path.join(ROOT, 'app/src/main/java/hu/fogasnaplo/app/DriveSync.java'), 'utf8');
   const local = real.replaceAll('"https://www.googleapis.com/drive', `"${H}/drive`).replaceAll('"https://www.googleapis.com/upload', `"${H}/upload`);
   if ((local.match(new RegExp(H, 'g')) || []).length !== 2) throw new Error('a DriveSync API-címei megváltoztak, a teszt a valódi Drive-ot hívná');
   fs.writeFileSync(path.join(src, 'DriveSync.java'), local);
   const stubs = ['content/Context', 'content/SharedPreferences', 'net/ConnectivityManager', 'net/Uri'].map(f => path.join(__dirname, 'drive/stubs/android', f + '.java'));
-  execFileSync('javac', ['-nowarn', '-encoding', 'UTF-8', '-cp', jar, '-d', out, path.join(src, 'DriveSync.java'), path.join(__dirname, 'drive/DriveHarness.java'), ...stubs], { stdio: ['ignore', 'ignore', 'pipe'] });
-  const p = spawn('java', ['-Dsun.net.httpserver.nodelay=true', '-cp', out + path.delimiter + jar, 'hu.fogasnaplo.app.DriveHarness', TMP, String(DRV)], { stdio: ['pipe', 'pipe', 'inherit'] });
+  const run = await compile([path.join(src, 'DriveSync.java'), path.join(__dirname, 'drive/DriveHarness.java'), ...stubs], path.join(TMP, 'out')), p = run('hu.fogasnaplo.app.DriveHarness', TMP, String(DRV));
   await new Promise((r, j) => { p.stdout.once('data', r); p.once('exit', c => j(new Error('harness ' + c))); });
   return p;
 }
@@ -63,7 +49,7 @@ const native = { // a phone without a page: only its saved log and DriveSync
     const ctx = await b.newContext({ reducedMotion: 'reduce', bypassCSP: true, viewport: { width: 360, height: 800 } }), p = await ctx.newPage();
     p.on('pageerror', e => errs.push(name + ': ' + e.message)); p.on('dialog', d => d.accept());
     await p.route('https://**/*', r => r.abort());
-    await p.addInitScript(({ H, name, log }) => {
+    await ctx.addInitScript(({ H, name, log }) => {
       localStorage.setItem('fogasnaplo.welcome', '1');
       if (log && !localStorage.getItem('fogasnaplo.v1')) localStorage.setItem('fogasnaplo.v1', log);
       const sync = (what, body) => { const x = new XMLHttpRequest(); x.open('POST', `${H}/phone/${name}/${what}`, false); x.send(body || ''); return x.responseText; };
@@ -247,6 +233,18 @@ const native = { // a phone without a page: only its saved log and DriveSync
   await native.log('B', mkLog('b', 9, 9e12)); r = await native.sync('B'); ok(r.last.state === 'remote' && (await drive()).logs[0].catches.length === 4, 'idegen mentésre a frissítés után sem ír rá');
   const old = (await drive()).files.find(x => x.trashed && x.name === 'fogasnaplo.json'); await post('/ctl/untrash', old.id); r = await native.sync('A'); d = await drive();
   ok(r.last.state === 'remote' && d.logs.length === 2, 'a kukából kézzel visszahozott naplót nem dobja ki újra');
+
+  // left with the back button and opened again while the page before was still waiting for an answer (test build 1082: 18 catches became 17)
+  await start('régi lap a Drive mellett'); const X = await phone('X', mkLog('a', 16, 1000)); await X.signIn(); await X.p.evaluate(() => { window.__fnQuick({ sp: 'spa' }); window.__fnBack(); });
+  const nu = await X.ctx.newPage(); nu.on('pageerror', e => errs.push('X: ' + e.message)); await nu.route('https://**/*', r => r.abort()); await nu.goto(`http://127.0.0.1:${WEB}/index.html`); await nu.waitForFunction(() => window.__fnGo);
+  const send = async p => { await sleep(700); const n = await p.evaluate(() => window.__runs || 0); await p.evaluate(() => window.FogasnaploAndroid.driveSync(false)); await p.waitForFunction(n => (window.__runs || 0) > n, n, { timeout: 20000 }); };
+  await post('/phone/X/putFile', 'photos/uj.jpg 900'); await post('/phone/X/putFile', 'thumbs/uj.jpg 90');
+  await nu.evaluate(() => { window.__fnQuick({ sp: 'spa' }); window.__fnPhoto({ src: 'file:///X/photos/uj.jpg', thumb: 'file:///X/thumbs/uj.jpg' }); document.querySelector('#sheet .sheet-actions .btn-main').click(); }); await send(nu);
+  d = await drive(); ok(d.logs[0].catches.length === 18 && d.photos.includes('uj.jpg'), 'újranyitás után 18 fogás a Drive-on, az új fotóval');
+  await X.p.evaluate(() => { window.__fnLocation({ lat: 46.25, lng: 20.15, acc: 8 }); }); await send(X.p); await send(nu); d = await drive();
+  ok(d.logs.length === 1 && d.logs[0].catches.length === 18 && d.photos.length === 34 && !d.binned.length && (await X.data()).catches.length === 18, `a régi lap késői mentése és szinkronja után is 18 fogás a Drive-on és a telefonon, fotó nincs a kukában (${d.logs[0].catches.length}, ${d.binned.length})`);
+  const Y = await phone('Y', { species: [], catches: [], rev: 1 }); await Y.signIn(); await Y.answer('Betöltés'); l = await Y.data(); f = await Y.files();
+  ok(l.catches.length === 18 && f['photos/uj.jpg'] === 900, 'másik telefonra visszaállítva: 18 fogás, az új fotóval'); await X.ctx.close(); await Y.ctx.close();
 
   ok(errs.length === 0, 'nincs JS-hiba ' + errs.join(' | '));
   await b.close(); h.stdin.end(); fs.rmSync(TMP, { recursive: true, force: true });

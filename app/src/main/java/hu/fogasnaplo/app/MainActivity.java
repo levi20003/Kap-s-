@@ -109,7 +109,39 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private String pendingBackup;
     private String pendingZipJson;
+    private static final List<String> waiting = new ArrayList<>(); // calls for the page (js) while there is none that has loaded; main thread only
     private final Handler main = new Handler(Looper.getMainLooper());
+
+    /* ---------- one page at a time ----------
+       The page keeps the whole log in memory and writes all of it back at every save. A page that outlived its activity did so with an old log:
+       a weather answer 15 s after the app was left was enough to undo a catch recorded since in the reopened app. So leaving with the back button
+       keeps the page (handleBack), an activity takes its page along when it goes (onDestroy), and a new one ends the page of the one before it and
+       takes over the log (takeOver) before its own page reads it. */
+    private static MainActivity shown;        // the activity with the living page; main thread only
+    private static int deaths;                // renderers that died within a minute of each other
+    private static long lastDeath;
+    private final Object page = new Object(); // its page, as LogStore knows it
+
+    private void takeOver() {
+        if (shown != null && shown != this) shown.endPage();
+        shown = this;
+        LogStore.own(page);
+    }
+
+    private void endPage() {
+        if (webDead || web == null) return;
+        webDead = true;
+        pageReady = false;
+        root.removeView(web);
+        web.destroy();
+    }
+
+    @Override
+    protected void onDestroy() {
+        endPage();
+        if (shown == this) shown = null;
+        super.onDestroy();
+    }
 
     /* ---------- crash notes for the feedback e-mail: one line per crash in no_backup/crash.txt, taken by the page on the next start ---------- */
     private static boolean crashHook;
@@ -144,6 +176,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         installCrashHook();
+        takeOver();
         restoreBackupPhotos(); // before the page asks for any picture
         web = new WebView(this);
         root = new FrameLayout(this);
@@ -173,8 +206,14 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "FogasnaploAndroid");
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public void onPageStarted(WebView view, String url, Bitmap icon) { pageReady = false; } // also when the page reloads itself after midnight
+
+            @Override
             public void onPageFinished(WebView view, String url) {
+                if (webDead) return;
                 pageReady = true;
+                for (String code : waiting) web.evaluateJavascript(code, null);
+                waiting.clear();
                 deliverQuick();
             }
 
@@ -201,7 +240,10 @@ public class MainActivity extends Activity {
                     webDead = true;
                     ((android.view.ViewGroup) view.getParent()).removeView(view);
                     view.destroy();
-                    recreate();
+                    long now = android.os.SystemClock.elapsedRealtime();
+                    deaths = now - lastDeath < 60000 ? deaths + 1 : 1;
+                    lastDeath = now;
+                    if (deaths < 3) recreate(); else finish(); // a page that takes its renderer down at every start must not go round and round
                 }
                 return true;
             }
@@ -224,8 +266,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        if (savedInstanceState != null) web.restoreState(savedInstanceState);
-        else web.loadUrl("file:///android_asset/index.html");
+        web.loadUrl("file:///android_asset/index.html"); // always: there is one page, and what it needs is in the log (a saved state could come back blank)
         // a recreated activity still carries the old intent: only a fresh start may add a catch
         if (savedInstanceState == null) handleIntent(getIntent());
     }
@@ -317,25 +358,6 @@ public class MainActivity extends Activity {
     static boolean installing;
     private volatile JSONObject readyInfo; // version.json of the downloaded build
     private volatile boolean busy;
-    private final Object logLock = new Object();
-
-    /** The mirrored log (files/naplo.json, or the copy before it if that one is unreadable), or "". Call with logLock held. */
-    private String readLogFile() {
-        for (String n : new String[]{"naplo.json", "naplo.prev.json"}) {
-            File f = new File(getFilesDir(), n);
-            if (!f.exists() || f.length() > 64L * 1024 * 1024) continue;
-            try (InputStream in = new FileInputStream(f)) {
-                ByteArrayOutputStream bo = new ByteArrayOutputStream();
-                byte[] buf = new byte[65536];
-                int k;
-                while ((k = in.read(buf)) > 0) bo.write(buf, 0, k);
-                String s = new String(bo.toByteArray(), StandardCharsets.UTF_8);
-                new JSONObject(s); // must parse, else try the older copy
-                return s;
-            } catch (Exception ignored) {}
-        }
-        return "";
-    }
     private volatile boolean resign; // the published build has another signing key (see needsReinstall)
     private boolean awaitingResult;
     private long lastCheck;
@@ -631,27 +653,27 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onSaveInstanceState(Bundle out) {
-        super.onSaveInstanceState(out);
-        if (!webDead) web.saveState(out);
-    }
-
-    @Override
     public void onBackPressed() {
         handleBack();
     }
 
-    /** The page closes its own sheets and pickers first; the app closes only when it has nothing left. */
+    /** The page closes its own sheets and pickers first; the app leaves the screen only when it has nothing left. Like the home button, and like
+     *  Android 12+ does for every app: the page stays, so coming back right away finds it as it was instead of starting a second one. */
     private void handleBack() {
         if (webDead) { finish(); return; }
         web.evaluateJavascript("(window.__fnBack&&window.__fnBack())===true", v -> {
-            if (!"true".equals(v)) finish();
+            if (!"true".equals(v) && !moveTaskToBack(true)) finish();
         });
     }
 
+    /** Calls a function of the page. While there is none that has loaded, the calls wait for it, in order: the system may have stopped the app behind
+     *  the camera, or closed this activity while a picture was being prepared. */
     private void js(String fn, JSONObject arg) {
         String code = "window." + fn + "&&window." + fn + "(" + arg.toString() + ")";
-        main.post(() -> { if (!webDead) web.evaluateJavascript(code, null); });
+        main.post(() -> {
+            if (shown != null && shown.pageReady) shown.web.evaluateJavascript(code, null);
+            else if (!arg.has("done")) waiting.add(code); // how far a Drive run has got ("done": n) is of no use later
+        });
     }
 
     private static JSONObject err(String msg) {
@@ -751,9 +773,9 @@ public class MainActivity extends Activity {
     }
 
     /* ---------- photos ---------- */
+    private static boolean picked; // this process has opened the camera or the gallery, or has had its answer
+
     private void startCamera() {
-        File f = ShotProvider.shotFile(this);
-        if (f.exists()) f.delete();
         Uri out = Uri.parse("content://" + getPackageName() + ".shot/shot.jpg"); // authority follows the package (test build)
         Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
         i.putExtra(MediaStore.EXTRA_OUTPUT, out);
@@ -767,8 +789,6 @@ public class MainActivity extends Activity {
     }
 
     private void startVideo() {
-        File f = ShotProvider.clipFile(this);
-        if (f.exists()) f.delete();
         Uri out = Uri.parse("content://" + getPackageName() + ".shot/clip.mp4");
         Intent i = new Intent(MediaStore.ACTION_VIDEO_CAPTURE);
         i.putExtra(MediaStore.EXTRA_OUTPUT, out);
@@ -801,13 +821,17 @@ public class MainActivity extends Activity {
     /** Photos and videos one after the other, in order; each arrives in the page through __fnPhoto. */
     private void processMedia(List<Uri> uris) {
         new Thread(() -> {
-            for (Uri u : uris) {
+            for (int k = 0; k < uris.size(); k++) {
+                Uri u = uris.get(k);
                 String type = getContentResolver().getType(u);
                 StreamSource src = () -> getContentResolver().openInputStream(u);
                 boolean video = type != null && type.startsWith("video/");
-                try { js("__fnPhoto", video ? videoFrom(src) : photoFrom(src)); }
-                catch (TooBig t) { js("__fnPhoto", err("A videó túl nagy (legfeljebb 200 MB).")); }
-                catch (Throwable t) { js("__fnPhoto", err(video ? "A videót nem sikerült betölteni." : "A fotót nem sikerült betölteni.")); }
+                JSONObject r;
+                try { r = video ? videoFrom(src) : photoFrom(src); }
+                catch (TooBig t) { r = err("A videó túl nagy (legfeljebb 200 MB)."); }
+                catch (Throwable t) { r = err(video ? "A videót nem sikerült betölteni." : "A fotót nem sikerült betölteni."); }
+                try { r.put("more", k < uris.size() - 1); } catch (Exception ignored) {}
+                js("__fnPhoto", r);
             }
         }).start();
     }
@@ -850,7 +874,11 @@ public class MainActivity extends Activity {
         File dir = new File(getFilesDir(), "photos");
         dir.mkdirs();
         File outF = new File(dir, UUID.randomUUID().toString() + ".jpg");
-        try (OutputStream os = new FileOutputStream(outF)) { full.compress(Bitmap.CompressFormat.JPEG, 85, os); }
+        // on the disk before the page hears of it; a full storage is an error, not half a picture
+        try (FileOutputStream os = new FileOutputStream(outF)) {
+            if (!full.compress(Bitmap.CompressFormat.JPEG, 85, os)) throw new Exception("write");
+            os.getFD().sync();
+        } catch (Exception e) { outF.delete(); throw e; }
         JSONObject r = new JSONObject();
         r.put("src", Uri.fromFile(outF).toString());
         r.put("thumb", thumbOf(full, 240));
@@ -866,7 +894,7 @@ public class MainActivity extends Activity {
         dir.mkdirs();
         File outF = new File(dir, UUID.randomUUID().toString() + ".mp4");
         long total = 0, max = 200L * 1024 * 1024;
-        try (InputStream in = src.open(); OutputStream os = new FileOutputStream(outF)) {
+        try (InputStream in = src.open(); FileOutputStream os = new FileOutputStream(outF)) {
             byte[] buf = new byte[65536];
             int n;
             while ((n = in.read(buf)) > 0) {
@@ -874,6 +902,7 @@ public class MainActivity extends Activity {
                 if (total > max) throw new TooBig();
                 os.write(buf, 0, n);
             }
+            os.getFD().sync();
         } catch (Exception e) {
             outF.delete();
             throw e;
@@ -919,8 +948,9 @@ public class MainActivity extends Activity {
 
     private File writeThumb(byte[] jpeg) {
         File f = new File(thumbDir(), UUID.randomUUID().toString() + ".jpg");
-        try (OutputStream os = new FileOutputStream(f)) {
+        try (FileOutputStream os = new FileOutputStream(f)) {
             os.write(jpeg);
+            os.getFD().sync();
             return f;
         } catch (Exception e) {
             f.delete();
@@ -941,15 +971,8 @@ public class MainActivity extends Activity {
 
     /** Deletes photos/thumbs nobody refers to any more, and map tiles not used for 60 days. */
     private void sweepFiles(Set<String> keep) {
+        LogStore.sweep(getFilesDir(), page, keep);
         long now = System.currentTimeMillis();
-        for (File dir : new File[]{new File(getFilesDir(), "photos"), new File(getFilesDir(), "thumbs")}) {
-            File[] fs = dir.listFiles();
-            if (fs == null) continue;
-            for (File f : fs) {
-                // an hour of grace: a photo just taken may not be saved to a catch yet
-                if (!keep.contains(f.getName()) && now - f.lastModified() > 3600000L) f.delete();
-            }
-        }
         File[] tiles = new File(getCacheDir(), "tiles").listFiles();
         if (tiles != null) for (File f : tiles) if (now - f.lastModified() > 60L * 24 * 3600 * 1000) f.delete();
     }
@@ -960,7 +983,7 @@ public class MainActivity extends Activity {
        rest of the app's data under a safe budget. A new install gets them back into photos/ (same names, so the log's
        file:// uris work again). Videos are too big for this; they travel in the ZIP / folder backup only. */
     private static final long BACKUP_LIMIT = 22L * 1024 * 1024; // under Google's 25 MB, with room for the log to grow
-    private final Object bkLock = new Object();
+    private static final Object bkLock = new Object();
 
     private static long sizeOf(File f) {
         if (f == null || !f.exists()) return 0;
@@ -1064,6 +1087,7 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         awaitingResult = false;
+        if (req == REQ_CAM || req == REQ_VID || req == REQ_GAL) picked = true;
         if (req == REQ_OPEN) {
             if (fileCallback != null) {
                 Uri u = (res == RESULT_OK && data != null) ? data.getData() : null;
@@ -1083,18 +1107,20 @@ public class MainActivity extends Activity {
         } else if (req == REQ_CAM) {
             final File f = ShotProvider.shotFile(this);
             if (res == RESULT_OK && f.exists() && f.length() > 0) processPhoto(() -> new FileInputStream(f));
+            else js("__fnPhoto", new JSONObject()); // none taken
         } else if (req == REQ_VID) {
             final File f = ShotProvider.clipFile(this);
             if (res == RESULT_OK && f.exists() && f.length() > 0) processVideo(() -> new FileInputStream(f));
             else if (res == RESULT_OK && data != null && data.getData() != null) { final Uri u = data.getData(); processVideo(() -> getContentResolver().openInputStream(u)); }
+            else js("__fnPhoto", new JSONObject());
         } else if (req == REQ_GAL) {
+            List<Uri> uris = new ArrayList<>();
             if (res == RESULT_OK && data != null) {
-                List<Uri> uris = new ArrayList<>();
                 ClipData cd = data.getClipData();
                 if (cd != null) for (int k = 0; k < cd.getItemCount(); k++) { Uri u = cd.getItemAt(k).getUri(); if (u != null) uris.add(u); }
                 else if (data.getData() != null) uris.add(data.getData());
-                if (!uris.isEmpty()) processMedia(uris);
             }
+            if (!uris.isEmpty()) processMedia(uris); else js("__fnPhoto", new JSONObject());
         } else if (req == REQ_GAUTH) {
             if (res != RESULT_OK) { try { js("__fnDrive", new JSONObject().put("state", keepPrevAccount() ? "needsLogin" : "out")); } catch (Exception ignored) {} return; }
             try {
@@ -1131,7 +1157,7 @@ public class MainActivity extends Activity {
     private final Object driveLock = new Object();
     private volatile boolean driveBusy, driveAgain, driveVideosOnMobile, driveKeepBoth;
     private String lastToken;
-    private final Object driveRun = new Object(); // a sync and a restore never run at the same time
+    private static final Object driveRun = new Object(); // a sync and a restore never run at the same time, not even those of two activities
     private String prevEmail; // the account before "sign in again": a cancelled picker must not sign the user out
 
     private com.google.android.gms.auth.api.identity.AuthorizationRequest authRequest() {
@@ -1158,7 +1184,7 @@ public class MainActivity extends Activity {
         public android.content.Context ctx() { return MainActivity.this; }
         public void js(String fn, JSONObject arg) { MainActivity.this.js(fn, arg); }
         public String token(boolean refresh) throws Exception { return silentToken(refresh); }
-        public String log() { synchronized (logLock) { return readLogFile(); } }
+        public String log() { return LogStore.read(getFilesDir()); }
     });
 
     /** A readable message for the page (Hungarian), from whatever went wrong. */
@@ -1630,9 +1656,26 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void pickPhoto(String source) {
             runOnUiThread(() -> {
+                picked = true;
+                ShotProvider.shotFile(MainActivity.this).delete(); // what is there from now on belongs to this one
+                ShotProvider.clipFile(MainActivity.this).delete();
                 if ("camera".equals(source)) startCamera();
                 else if ("video".equals(source)) startVideo();
                 else startGallery();
+            });
+        }
+
+        /** A page that is still waiting for a picture asks at its start: when the app was stopped while the picture was being prepared, no answer of the
+         *  camera comes any more, but the file it left is still there. */
+        @JavascriptInterface
+        public void latePhoto() {
+            main.post(() -> {
+                if (picked) return; // it comes by itself
+                picked = true;
+                File shot = ShotProvider.shotFile(MainActivity.this), clip = ShotProvider.clipFile(MainActivity.this);
+                if (shot.length() > 0) processPhoto(() -> new FileInputStream(shot));
+                else if (clip.length() > 0) processVideo(() -> new FileInputStream(clip));
+                else js("__fnPhoto", new JSONObject());
             });
         }
 
@@ -1707,31 +1750,20 @@ public class MainActivity extends Activity {
             });
         }
 
-        /* A second copy of the log as a plain file (files/naplo.json), next to the WebView's localStorage:
-           it survives a broken or full localStorage, and Android's cloud backup carries it to a new install.
-           Written atomically (temp file + rename); the copy before it stays as naplo.prev.json. */
+        /** Saves the log into the app's own file (LogStore); true once it is on the disk. False from any page but the newest. */
         @JavascriptInterface
-        public boolean writeLog(String json) {
-            if (json == null || json.length() < 2) return false;
-            synchronized (logLock) {
-                File dir = getFilesDir(), cur = new File(dir, "naplo.json"), tmp = new File(dir, "naplo.json.tmp");
-                try (FileOutputStream out = new FileOutputStream(tmp)) {
-                    out.write(json.getBytes(StandardCharsets.UTF_8));
-                    out.flush();
-                    out.getFD().sync();
-                } catch (Exception e) { tmp.delete(); return false; }
-                if (cur.exists()) {
-                    File prev = new File(dir, "naplo.prev.json");
-                    prev.delete();
-                    cur.renameTo(prev);
-                }
-                return tmp.renameTo(cur);
-            }
-        }
+        public boolean writeLog(String json) { return LogStore.write(getFilesDir(), page, json); }
 
-        /** The mirrored log, or "" when there is none (the previous copy if the last one is unreadable). */
+        /** The log from that file, or "" when there is none. */
         @JavascriptInterface
-        public String readLog() { synchronized (logLock) { return readLogFile(); } }
+        public String readLog() { return LogStore.read(getFilesDir()); }
+
+        /** The editor left open ("" when it is closed): it comes back if the app gets stopped while out of sight. Not part of any backup. */
+        @JavascriptInterface
+        public void keepOpen(String json) { LogStore.keepOpen(getNoBackupFilesDir(), page, json); }
+
+        @JavascriptInterface
+        public String readOpen() { return LogStore.open(getNoBackupFilesDir()); }
 
         /** Google account of the Drive backup: {email, name, synced} or {} when signed out. */
         @JavascriptInterface

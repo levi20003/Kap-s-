@@ -44,6 +44,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 - A Leaflet (`lib/leaflet.js`) nincs a `<head>`-ben: `withLeaflet(cb)` tölti be, amikor először kell térkép. Új térképes kód is ezen át menjen.
 - Hálózati kérés `fetchT(url, ms)`-sel (15 mp időkorlát), ne nyers `fetch`-csel.
 - Ha az app napváltás után jön előtérbe (és nincs nyitva szerkesztő), újratölti magát, hogy a dátumok és a tilalmi címkék frissek legyenek.
+  Más visszatéréskor a lap marad: a köszöntés, az időjárás (45 perc után) és 10 percenként a hiányzó időjárás-adatok (`retryPendingWx`) frissülnek.
 - Értesítések: a JS számolja ki az eseményeket (`reminderEvents`: tilalom előtti este 18:00, vége utáni reggel 8:00, azonos napiak összevonva),
   és `ANDROID.setReminders(json)`-nel átadja; a `ReminderReceiver` egyszerre egy riasztást tart, újraindítás után újra élesít.
   Be/ki: `fogasnaplo.notify` kulcs. Android 13+ engedélyt kér (`POST_NOTIFICATIONS`).
@@ -52,6 +53,12 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   telepítésenkénti `quickKey`-t teszik az intentbe (`k`); kulcs nélkül (más app indította) `trusted:false` → nem ment, csak az új fogás szerkesztője nyílik.
 - Android 15+ teljes képernyő: a WebView egy `FrameLayout`-ban van, ami a rendszersávok és a billentyűzet méretével párnáz (API 35+).
 - Vissza gomb: API 33+ `OnBackInvokedCallback` (Android 16-tól csak ez működik), régebben `onBackPressed`; mindkettő `handleBack()` → `__fnBack`.
+  Ha a lapnak nincs mit bezárnia, az app a háttérbe megy (`moveTaskToBack`), **nem** fejeződik be: visszatéréskor ugyanaz a lap folytatódik.
+- **Egyszerre egy lap él** (2026. dec., adatvesztés az 1082-es tesztbuildben: kilépés után a régi lap tovább futott, és egy késő időjárás- vagy
+  helyválasznál a saját, régi naplójával írta felül az újat, 18 fogásból 17 lett). A lap a teljes naplót a memóriában tartja és egészben írja vissza,
+  ezért új activity előbb bezárja a régi lapot és átveszi az írási jogot, csak utána tölt (`takeOver`: `endPage`, `LogStore.own`), a megszűnő activity
+  pedig viszi a lapját (`onDestroy` → `web.destroy()`). A lap mindig frissen töltődik (`restoreState` nincs). `js()` a mindenkori élő lapnak szól; amíg az nem
+  töltött be, a hívások várnak (`waiting`), így a kamera mögött leállított app is megkapja a fotót. Ha a renderelő egy percen belül háromszor leáll, az app kilép.
 - Térkép: a fogás helye `coordsOf(c)` (kézi `place`, ennek híján az automatikus `gps`); a csak GPS-es fogás kék (`.pin.gps`) jelölőt kap.
 - Helyválasztó: a fogás GPS-helyén nyílik, a jelölő előre ott van; 12-es nagyítás alatt a koppintás csak ránagyít (pontatlan jelölés ellen).
 - **Fülsáv (2026. nov.): Kezdőlap · Napló · Közösség · Térkép · Profil.** A Közösség gombja csak beállított szervernél látszik (`communityOn()`:
@@ -266,6 +273,9 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   A túlcsordulás-teszt 320 px-en is fut (a fejléc 340 px alatt összébb húzódik).
 - `community.test.js` (az `npm test` része): a közösségi kliens egy ál-Supabase ellen (belépés, profil, feed + lapozás, XSS, kedvelés, hozzászólás,
   jelentés, fogásmegosztás koordináta nélkül, csoport, ranglista, profil, export, fióktörlés, offline). `SHOTS=<mappa>` képernyőképet is ment.
+- `naplo.test.js` (az `npm test` része, JDK 17+ kell hozzá, mint a `drive.test.js`-hez; közös segéd: `java.js`): egyetlen fogás vagy fotó sem veszhet el. A valódi lap
+  a valódi `LogStore.java` fölött (`tests/naplo/LogHarness.java` = az app folyamata): 18 fogás + Vissza + újranyitás + késői válasz, sok gyors újranyitás, leállítás
+  mentés közben (SIGKILL), háttér, lassú telefon, fotók, kamera mögötti leállítás, véletlen lépéssorok. `RUNS=<n>` és `SEED=<n>`: véletlen futások; `ONLY=<eset>`.
 - `tests/db/run.sh`: a migrációk és 181 jogosultsági teszt (rls + social + engage) valódi PostgreSQL-en (helyben `runuser -u postgres`, CI-ban `PSQL="sudo -u postgres psql"`).
 - `PW_CHROMIUM=/opt/pw-browsers/chromium`: egy előre telepített Chromiummal futnak a böngészős tesztek (ha a rögzített Playwright-böngésző nincs meg).
 - Új funkcióhoz tegyél tesztet a `browser.test.js`-be. A GitHub Actions (`.github/workflows/ci.yml`) minden pushnál lefuttatja, és a `build.sh`-val egy eldobható CI-kulccsal megépíti az APK-t.
@@ -281,10 +291,21 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   előnézet az első képkockából. A teljes kép `files/photos/`, az előnézet `files/thumbs/` (Android), a naplóban csak `file://` uri van.
   1.4-ig az előnézet base64-ként a localStorage-ban volt; induláskor `migrateThumbs` átköltözteti (a localStorage ~5 MB-nál megtelik).
   Új adatot soha ne tegyél base64-ként a naplóba.
-- **Belső tartalék-másolat**: minden `save()` `data.rev`-et (időbélyeg) ír, és 400 ms-mal később `ANDROID.writeLog(json)` → `files/naplo.json`
-  (atomikus, előző: `naplo.prev.json`; kilépéskor azonnal). Induláskor `ANDROID.readLog()`: ha a localStorage üres/sérült, vagy a fájl `rev`-je újabb,
-  a fájl nyer (`rescued` → toast). Megtelt localStorage-nál azonnal a fájlba ment (`#saveWarn` ezt írja). Az Android felhőmentése (`backup_rules.xml`,
-  `data_extraction_rules.xml`) a fájlt is viszi, a `photos/`-t nem.
+- **Belső tartalék-másolat** (`LogStore.java`: egy zár az egész appban): minden `save()` nagyobb `data.rev`-et ad (időbélyeg, de visszaállított óránál is nő),
+  és a naplót **azonnal** fájlba is írja (`ANDROID.writeLog(json)` → `files/naplo.json`), mert a localStorage csak másodpercekkel később ér a lemezre, és az
+  appot addig is leállíthatják. Csak az vár 400 ms-ot, amit az app újra le tud tölteni (`save("again")`: időjárás, vízhozam). Írás: ideiglenes fájl → lemez → átnevezés, az előző
+  `naplo.prev.json`; a félbeszakadt utolsó lépést a `read` befejezi. Csak a legújabb lap írhat bele (`own`). Induláskor `ANDROID.readLog()`: ha a localStorage
+  üres/sérült, vagy a fájl `rev`-je újabb, a fájl nyer (`rescued` → toast). Megtelt localStorage-nál a fájlba ment (`#saveWarn` ezt írja). Az Android
+  felhőmentése (`backup_rules.xml`, `data_extraction_rules.xml`) a fájlt is viszi, a `photos/`-t nem.
+- **Régi napló nem írhat felül újat** (`seen`, `catchUp`): mentés előtt a lap megnézi, hogy a localStorage az-e, amit utoljára olvasott vagy írt. Ha nem, a saját
+  változásait rekordonként és mezőnként az ott lévő naplóra viszi rá. Amit az app maga töltött ki (`save("again")`, a hely és az előnézet: `save("once")`), az közben
+  törölt fogást nem hoz vissza; a felhasználó módosítása igen. A napló új listáját (a `species`, `catches`, `lures`, `trips` mellé) a `catchUp`-ba is vedd fel,
+  és a naplót soha ne írd a `save()` megkerülésével. Fájlt csak a nélküle elmentett napló **után** törölj.
+- **Nyitott szerkesztő**: a Vissza gomb és a lap mellé koppintás csak akkor kérdez („Elmented a változásokat?”), ha van mit elveszíteni (`edChanged`). A szerkesztő
+  minden módosítás után (300 ms) és háttérbe kerüléskor a `no_backup/nyitva.json`-ba kerül (`keepEditor`); ha közben leállt az app, induláskor újra nyílik (`reopenEditor`).
+  A készülő kép célja a `photoFor` (`{ed, catch}` vagy `{lure}`): a „Mentés” után elkészülő fotó is a fogáshoz kerül, és ha az app a kép feldolgozása közben állt le,
+  induláskor a kamera ott hagyott fájljából pótolja (`latePhoto`). A nyitás `ed.key`-e lesz az új fogás azonosítója, így egy visszahozott szerkesztő nem ment kétszer.
+  Félig kitöltött szerkesztő mellett a widget „+ hal” gombja a fogást a szerkesztő mellé rögzíti.
 - **Google-bejelentkezés és Drive-mentés** (Beállítások → Biztonsági mentés `#gAcct`, `renderGAcct`; natív: `googleSignIn` → `AuthorizationClient`,
   hatókör `drive.file`; `DriveSync.java`): a napló (a `naplo.json` tükörből), az összes fotó, videó és előnézet a felhasználó Drive-jának
   „Kapás mentés” mappájába, fájlonként egyszer (név + méret), resumable feltöltéssel. A napló `appProperties` (`catches`, `rev`, `device` – a
@@ -299,7 +320,8 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   állapot: `__fnBkPhotos` → Beállítások `#gbkInfo`). Videó nem. Induláskor `restoreBackupPhotos` a hiányzó `photos/<név>`-t a másolatból pótolja.
 - **Mentés-emlékeztető** (Kezdőlap `#bkNudge`, `renderBkNudge`, `backupState`): 3+ fogásnál, ha nincs heti mappás mentés és 30 napja nem volt kézi
   (`fogasnaplo.lastbk`); „Később” 14 napra (`fogasnaplo.bknudge`). Üres naplónál a Kezdőlap „Visszaállítás mentésből” kártyát mutat.
-- Induláskor `sweepFiles` → `ANDROID.cleanup` törli a naplóban nem szereplő fotókat (1 óra türelmi idővel), üres naplónál nem fut.
+- Induláskor `sweepFiles` → `ANDROID.cleanup` → `LogStore.sweep` törli a naplóban nem szereplő fotókat (1 óra türelmi idővel), üres naplónál nem fut; amit a napló
+  bármelyik mentett példánya említ, azt nem, régi lap kérésére pedig semmit.
 - Biztonsági mentés (Beállítások): két gomb. „Mentés most”: Androidon ZIP (napló + fotók; ha van kiválasztott mappa, oda, különben fájlválasztóval),
   böngészőben .json. „Visszaállítás”: Androidon a fájl első bájtjai döntik el, hogy ZIP vagy .json; böngészőben fájlválasztó. A heti automatikus mentés
   (mappa) a háttérben megy, a Beállításokban csak állapotsor és „Másik mappa” / „Kikapcsolás”.
