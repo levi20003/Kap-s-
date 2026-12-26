@@ -14,7 +14,7 @@
 
   /* Secondary info */
   .citem .t2, .score .sub, .now-t span, .today .foot, .kpi span {
-    @apply text-zinc-400 light:text-zinc-500;
+    @apply text-zinc-400 light:text-zinc-600;
   }
 
   /* ...but on the green "fishing time" panel the secondary text stays light, in both modes */
@@ -50,19 +50,27 @@
   .fab svg {
     @apply h-6 w-6;
   }
+  /* scrolling down it draws back into the corner (still 44 px), on the way up it is full size again */
+  .fab { transform-origin: 100% 100%; transition: transform .2s; }
+  .fab.tucked { transform: scale(.79); }
   .quick-pills {
     @apply gap-2;
   }
   .pill {
     @apply inline-flex items-center rounded-full border px-4 py-2 text-sm font-semibold;
-    @apply border-emerald-900/30 bg-transparent text-zinc-200 light:border-zinc-200 light:text-zinc-700;
+    @apply text-zinc-200 light:text-zinc-700;
+    background: var(--surface); border-color: var(--line); /* the frame shows in all 8 season and mode pairs, on a card and on a sheet too */
+    min-height: 36px; /* with the 8 px gap the 44 px touch areas (index.html) meet, but do not overlap */
   }
   .pill.on {
-    @apply border-emerald-500 bg-emerald-500/20 text-emerald-300 light:text-emerald-800;
+    @apply border-emerald-500 text-emerald-300 light:text-emerald-800;
+    background: linear-gradient(theme('colors.emerald.500 / 20%'), theme('colors.emerald.500 / 20%')) var(--surface);
   }
   .pill.species {
     @apply text-base px-5 py-2.5;
   }
+  #quick .pill { min-height: 44px; }
+  .pill.more-pill { border-style: dashed; background: none; color: var(--water); }
 
   /* Lure ranking */
   .lure-row {
@@ -73,7 +81,7 @@
     @apply bg-zinc-700/40 text-zinc-300 light:bg-zinc-100 light:text-zinc-600;
   }
   .lure-row .rk.top {
-    @apply bg-emerald-500/20 text-emerald-300 light:text-emerald-700;
+    @apply bg-emerald-500/20 text-emerald-300 light:text-emerald-800;
   }
   .lure-row .lt {
     @apply flex min-w-0 flex-1 flex-col gap-1.5;
@@ -95,12 +103,12 @@
   /* plain CSS gradients: the utility ones need variables from the (switched off) base layer */
   .gm-level { background: linear-gradient(135deg, theme('colors.zinc.900'), theme('colors.zinc.950')); }
   [data-theme="light"] .gm-level { background: linear-gradient(135deg, theme('colors.sand.100'), theme('colors.white')); }
-  .gm-k { @apply text-xs font-semibold uppercase tracking-wider text-zinc-400 light:text-zinc-500; }
+  .gm-k { @apply text-xs font-semibold uppercase tracking-wider text-zinc-400 light:text-zinc-600; }
   .gm-title { font-family: var(--f-display); @apply text-2xl font-semibold leading-tight text-sand-200 light:text-olive-700; }
   .gm-xprow { @apply flex items-baseline gap-1.5; }
   .gm-num { @apply text-3xl font-extrabold leading-none text-zinc-100 light:text-zinc-900; }
   .gm-unit { @apply text-sm font-semibold text-olive-400 light:text-olive-700; }
-  .gm-sub { @apply text-xs leading-snug text-zinc-400 light:text-zinc-500; }
+  .gm-sub { @apply text-xs leading-snug text-zinc-400 light:text-zinc-600; }
   .gm-bar { @apply h-2 w-full overflow-hidden rounded-full bg-zinc-800 light:bg-zinc-200; }
   .gm-bar.sm { @apply h-1.5; }
   .gm-bar i { @apply block h-full rounded-full; background: linear-gradient(90deg, theme('colors.olive.500'), theme('colors.sand.300')); }
@@ -109,11 +117,11 @@
   .gm-flame svg { @apply h-6 w-6; }
   .gm-quests { @apply flex w-full flex-col gap-3; }
   .gm-quest { @apply flex w-full items-center gap-3; }
-  .gm-check { @apply flex h-8 w-8 flex-none items-center justify-center rounded-full bg-zinc-800 text-zinc-400 light:bg-zinc-100 light:text-zinc-500; }
+  .gm-check { @apply flex h-8 w-8 flex-none items-center justify-center rounded-full bg-zinc-800 text-zinc-400 light:bg-zinc-100 light:text-zinc-600; }
   .gm-check svg { @apply h-4 w-4; }
   .gm-quest.done .gm-check { @apply bg-olive-500/25 text-olive-300 light:text-olive-700; }
   .gm-qt { @apply flex min-w-0 flex-1 flex-col gap-1.5 text-sm; }
-  .gm-quest.done .gm-qt span { @apply text-zinc-400 line-through light:text-zinc-500; }
+  .gm-quest.done .gm-qt span { @apply text-zinc-400 line-through light:text-zinc-600; }
   .gm-quest .spec { @apply flex-none; }
   .gm-badges { @apply grid w-full grid-cols-2 gap-2.5; }
   .gm-badge {
@@ -123,8 +131,8 @@
   .gm-badge b { @apply text-sm font-semibold; }
   .gm-badge.locked .gm-bic { @apply opacity-60; }
   .gm-badge.locked b { @apply opacity-80; } /* the name stays readable (4.5:1) */
-  .gm-bk { @apply text-xs text-zinc-400 light:text-zinc-500; }
-  .gm-bic { @apply mb-1 flex h-9 w-9 items-center justify-center rounded-full bg-zinc-800 text-zinc-500 light:bg-zinc-200 light:text-zinc-500; }
+  .gm-bk { @apply text-xs text-zinc-400 light:text-zinc-600; }
+  .gm-bic { @apply mb-1 flex h-9 w-9 items-center justify-center rounded-full bg-zinc-800 text-zinc-500 light:bg-zinc-200 light:text-zinc-600; }
   .gm-bic svg { @apply h-5 w-5; }
   .gm-badge.t1 .gm-bic { @apply bg-amber-700/30 text-amber-500 light:bg-amber-100 light:text-amber-700; }
   .gm-badge.t2 .gm-bic { @apply bg-zinc-300/20 text-zinc-200 light:bg-zinc-200 light:text-zinc-600; }
@@ -145,7 +153,7 @@
   .gm-engage .gm-badge .spec { white-space: normal; max-width: 100%; }
   .gm-bhint { overflow-wrap: anywhere; }
   .gm-badge.rare.t3 .gm-bic { background: var(--accent); color: var(--accent-ink); }
-  .gm-help summary { @apply cursor-pointer py-1 text-sm font-semibold text-olive-400 light:text-olive-700; }
+  .gm-help summary { @apply cursor-pointer py-3 text-sm font-semibold text-olive-400 light:text-olive-700; }
   .gm-help p { @apply mt-2; }
 
   /* Lure plan ("Mivel horgássz?") and the lure box */
@@ -168,7 +176,7 @@
   .plan-item .pi { @apply flex min-w-0 flex-1 flex-col gap-1.5; }
   .plan-item .pi b { @apply font-semibold leading-snug; }
   .plan-why { @apply text-sm leading-snug text-zinc-300 light:text-zinc-700; }
-  .plan-tip { @apply text-xs leading-snug text-zinc-400 light:text-zinc-500; }
+  .plan-tip { @apply text-xs leading-snug text-zinc-400 light:text-zinc-600; }
   .plan-miss {
     @apply rounded-xl border border-dashed p-3 text-sm leading-snug;
     @apply border-sand-300/40 text-sand-200 light:border-olive-600/40 light:text-olive-700;
@@ -218,10 +226,10 @@
   }
   .dt-lure.top { border-color: var(--accent); }
   .dt-lure b { @apply w-full truncate text-sm font-semibold leading-snug; }
-  .dt-lure small { @apply w-full truncate text-xs text-zinc-400 light:text-zinc-500; }
+  .dt-lure small { @apply w-full truncate text-xs text-zinc-400 light:text-zinc-600; }
   .dt-img { @apply h-16 w-full; }
   .dt-rk { @apply absolute left-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full text-xs font-bold bg-zinc-700/70 text-zinc-100 light:bg-zinc-100 light:text-zinc-700; }
-  .dt-lure.top .dt-rk { background: var(--accent); color: var(--bg); }
+  .dt-lure.top .dt-rk { background: var(--accent); color: var(--accent-ink); }
   .lphoto-menu { @apply flex w-full flex-wrap gap-2; }
   .lphoto-menu .btn-ghost { @apply flex-1; }
   .lureform { @apply mt-2 grid grid-cols-2 gap-2; }
@@ -262,10 +270,25 @@
   .foryou { @apply flex flex-col gap-2 rounded-2xl border p-4 shadow-sm; border-color: var(--line); background: linear-gradient(160deg, var(--surface), var(--bg-2)); }
   .fy-lead { @apply m-0 text-base leading-snug; }
   .foryou .hint { @apply m-0; }
-  .fy-more { @apply m-0 text-xs text-zinc-400 light:text-zinc-500; }
+  .fy-more { @apply m-0 text-xs text-zinc-400 light:text-zinc-600; }
 
   /* Érzés: húzás a fogáslistán, konfetti, vázas töltés */
   .map-offline { @apply absolute bottom-7 left-2 right-2 rounded-xl px-3 py-2 text-sm leading-snug; z-index: 900; background: var(--surface); color: var(--fg); box-shadow: var(--shadow-pop); pointer-events: none; }
+  /* the log card where there is little room (small phone, big letters): the size moves up next to the name, the lure and the place get the whole width.
+     A rem in a container query follows the chosen text size, so bigger letters switch sooner. */
+  #catchList { container-type: inline-size; }
+  .citem .cmid { min-width: 0; }
+  .citem .spec { white-space: normal; overflow-wrap: anywhere; }
+  @container (max-width: 19rem) {
+    .citem { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 6px 10px; }
+    .citem .cmid { display: contents; }
+    .citem .thumb { grid-row: 1 / span 2; width: 48px; height: 48px; border-radius: 14px; }
+    .citem .t1 { grid-column: 2; grid-row: 1; align-self: end; }
+    .citem .t2 { grid-column: 2; grid-row: 2; align-self: start; margin-top: -6px; }
+    .citem .cside { grid-column: 3; grid-row: 1 / span 2; }
+    .citem .specs, .citem .t3 { grid-column: 1 / -1; }
+    .citem .csize { font-size: 1.5rem; line-height: 1.2; }
+  }
   .swipe { @apply relative overflow-hidden rounded-2xl; content-visibility: auto; contain-intrinsic-size: auto 92px; } /* a long list: off-screen rows skip layout */
   .swipe .citem { @apply relative w-full; touch-action: pan-y; transition: transform .22s cubic-bezier(.2,.8,.2,1); }
   .swipe-under { @apply absolute inset-0 flex items-center justify-between rounded-2xl px-5 text-sm font-bold opacity-0; }
@@ -343,6 +366,11 @@
   .seg button { @apply flex-1 rounded-full border-0 px-3 py-2 text-sm font-semibold; min-height: 40px; background: transparent; color: var(--muted); }
   .seg button[aria-pressed="true"] { background: var(--surface); color: var(--fg); box-shadow: var(--shadow-card); }
 
+  /* the parts of one page (Statisztika: Összkép | Mintázatok | Kihívások): lighter than the switch above it */
+  .seg.parts { @apply gap-0 rounded-none p-0; margin-top: -12px; background: none; border-bottom: 1px solid var(--line); }
+  .seg.parts button { @apply rounded-none px-0.5; min-height: 44px; }
+  .seg.parts button[aria-pressed="true"] { background: none; box-shadow: inset 0 -3px 0 var(--water); }
+
   /* ---------- Közösség ---------- */
   .c-h2 { @apply m-0 text-xl font-semibold; font-family: var(--f-display); }
   .c-off, .c-auth { @apply flex flex-col gap-3; }
@@ -354,7 +382,7 @@
   .c-bell { @apply relative flex h-11 w-11 flex-none items-center justify-center rounded-full border; border-color: var(--edge); background: var(--surface); color: var(--fg); }
   .c-bell svg { @apply h-5 w-5; }
   .c-bell b { @apply absolute -right-1 -top-1 min-w-5 rounded-full px-1.5 text-xs font-bold leading-5; background: var(--accent); color: var(--accent-ink); }
-  .chips.c-feedtabs, .c-feedtabs { @apply flex gap-2 overflow-x-auto pb-1; flex-wrap: nowrap; scrollbar-width: none; }
+  .chips.c-feedtabs, .c-feedtabs { @apply flex gap-2 overflow-x-auto py-1; flex-wrap: nowrap; scrollbar-width: none; }
   .c-feedtabs .pill { @apply flex-none; }
   .c-new { @apply flex items-center justify-center gap-2; }
   .c-new svg { @apply h-5 w-5; }
@@ -376,7 +404,7 @@
   .c-kind.k-question { color: var(--hue-sky); }
   .c-kind.k-tip { color: var(--hue-teal); }
   .c-kind.k-gear { color: var(--hue-amber); }
-  .c-more { @apply flex h-10 w-10 flex-none items-center justify-center rounded-full border-0 bg-transparent; color: var(--muted); }
+  .c-more { @apply flex h-11 w-11 flex-none items-center justify-center rounded-full border-0 bg-transparent; color: var(--muted); }
   .c-more svg { @apply h-5 w-5; }
   .c-rec { @apply self-start rounded-full px-3 py-1 text-xs font-bold; background: var(--accent); color: var(--accent-ink); }
   .c-body { @apply m-0 whitespace-pre-wrap leading-relaxed; overflow-wrap: anywhere; }
@@ -387,7 +415,7 @@
   .c-imgs img { @apply block h-full w-full; object-fit: cover; aspect-ratio: 4 / 3; background: var(--tint-2); }
   .c-imgs.n1 img { aspect-ratio: auto; max-height: 420px; }
   .c-acts { @apply flex items-center gap-1 border-t pt-1.5; border-color: var(--line-soft); }
-  .c-act { @apply flex items-center gap-1.5 rounded-full border-0 bg-transparent px-3 text-sm font-semibold; min-height: 40px; color: var(--muted); }
+  .c-act { @apply flex items-center gap-1.5 rounded-full border-0 bg-transparent px-3 text-sm font-semibold; min-height: 44px; color: var(--muted); }
   .c-act svg { @apply h-5 w-5; }
   .c-act.on { color: var(--accent-txt); }
   .c-act.on svg { fill: currentColor; }
@@ -407,7 +435,7 @@
   .c-pv { @apply grid grid-cols-4 gap-1.5; }
   .c-pv img { @apply w-full rounded-lg; aspect-ratio: 1; object-fit: cover; }
   .c-pick { @apply flex flex-col gap-1 rounded-xl p-2; background: var(--tint); }
-  .c-pickrow { @apply flex items-center gap-2.5 rounded-lg px-2 py-2 text-sm; min-height: 40px; }
+  .c-pickrow { @apply flex items-center gap-2.5 rounded-lg px-2 py-2 text-sm; min-height: 44px; }
   .c-pickrow.c-fixedrow { @apply font-semibold; }
   .c-pickrow input { @apply h-5 w-5; accent-color: var(--water); }
   .c-sheet > input[type="text"] { @apply w-full rounded-xl border px-3 py-2.5; box-sizing: border-box; border-color: var(--line); background: var(--surface-2); color: var(--fg); font: inherit; }
@@ -446,7 +474,7 @@
   .c-gtags .spec.on, .c-chtop .spec.on, .c-member .spec.on, .c-ghead .spec.on { background: var(--water-soft); color: var(--water); }
   .c-myline { @apply font-semibold; color: var(--fg); }
   .c-rtabs { @apply mb-1; }
-  .c-how summary { @apply cursor-pointer py-2 text-sm font-semibold; color: var(--water); min-height: 40px; }
+  .c-how summary { @apply cursor-pointer py-3 text-sm font-semibold; color: var(--water); }
   .c-how p { @apply mt-1; }
   .c-chs { @apply flex flex-col gap-3; }
   .c-h3 { @apply m-0 text-base font-semibold; font-family: var(--f-display); }
@@ -463,7 +491,7 @@
   .c-member { @apply flex flex-wrap items-center gap-2; }
   .c-member .c-who { flex-basis: 60%; }
   .c-macts { @apply flex w-full flex-wrap gap-2; }
-  .c-macts button { @apply flex-1; min-height: 40px; }
+  .c-macts button { @apply flex-1; min-height: 44px; }
   /* 0005: own hidden post, profile statistics, feed filter, ban notice, member rows */
   .c-hiddenp { @apply self-start rounded-xl px-3 py-1.5 text-xs font-semibold; background: var(--warn-soft); color: var(--warn); }
   .c-pstats { @apply grid grid-cols-2 gap-2; }
@@ -526,21 +554,21 @@
   .lost-r img { @apply flex-none rounded-lg object-cover; width: 44px; height: 44px; }
   .lost-r > div { @apply flex min-w-0 flex-col; flex: 1 1 7rem; overflow-wrap: anywhere; }
   .lost-r button { @apply ml-auto flex-none; min-height: 44px; }
-  .g-opt { @apply flex items-center gap-2 text-xs text-zinc-400 light:text-zinc-600; }
-  .g-opt input { @apply h-4 w-4 flex-none; accent-color: var(--water); }
+  .g-opt { min-height: 44px; @apply flex items-center gap-3 text-xs text-zinc-400 light:text-zinc-600; }
+  .g-opt input { @apply h-5 w-5 flex-none; accent-color: var(--water); }
 
   /* Statisztika: hivatalos fogási napló */
   .off-open { @apply mb-3 flex flex-col gap-2 rounded-xl border border-dashed p-3 text-sm; @apply border-sand-300/40 light:border-olive-600/40; }
   .off-q { @apply grid items-center gap-1.5; grid-template-columns: minmax(0, 1fr) auto auto; }
   .off-q > span { @apply min-w-0 truncate text-sm; }
-  .off-q button { @apply whitespace-nowrap px-2.5 py-1 text-xs; min-height: 32px; }
+  .off-q button { @apply whitespace-nowrap px-2.5 py-1 text-xs; min-height: 44px; }
   .off-vtk { @apply mb-3 flex flex-col gap-2; }
   .off-vrow { @apply flex items-center gap-2 text-sm; }
   .off-vrow span { @apply min-w-0 flex-1 truncate; }
-  .off-vrow input { @apply w-28 flex-none rounded-lg border px-2 py-1.5 text-sm; background: var(--bg-2); color: var(--fg); border-color: var(--line); }
+  .off-vrow input { min-height: 44px; @apply w-28 flex-none rounded-lg border px-2 py-1.5 text-sm; background: var(--bg-2); color: var(--fg); border-color: var(--line); }
   .off-scroll { @apply max-w-full overflow-x-auto; }
   .off-tab { @apply w-full border-collapse text-sm; }
-  .off-tab th { @apply px-1.5 py-1 text-left text-xs font-semibold text-zinc-400 light:text-zinc-500; }
+  .off-tab th { @apply px-1.5 py-1 text-left text-xs font-semibold text-zinc-400 light:text-zinc-600; }
   .off-tab td { @apply border-t px-1.5 py-1.5; border-color: var(--line); }
   .off-tab .num { @apply text-right tabular-nums; }
   .off-tab .miss { color: var(--accent-txt); @apply font-semibold; }

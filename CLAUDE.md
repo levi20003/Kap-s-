@@ -104,7 +104,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 - **Szél a pontozásban** (`scoreToday`): 5–20 km/h +1, szélcsend +0,5, 21–28 −0,5, 29–38 −1,5, fölötte −2,5; 55 km/h fölötti lökés további −1.
 - **Csalitár és csaliajánló.** A csalik a naplóban: `data.lures = [{id, name, type, color?, size?, note?}]` (opcionális mező, régi mentésekben nincs;
   `lureBox()` olvas, `store.addLure/removeLure/restoreLure` ír). Típusok `LURE_TYPES`, színek `LURE_COLORS`. A mentés (JSON és ZIP) is viszi,
-  a visszaállítás név vagy id szerint fésüli össze (`planImport` → `newL`). Beállítások → „Csalitáram” (`#lureBoxSec`, `renderLureBox`);
+  a visszaállítás név vagy id szerint fésüli össze (`planImport` → `newL`). Profil → „Csalitáram” (`#lureBoxSec`, `renderLureBox`);
   a szerkesztő csali-gombjai (`knownLures`) a csalitárral kezdődnek.
   Szerkesztés: a csali nevére koppintva (`lureEditForm`, `store.updateLure(id, patch, renameIn)`); új névnél a korábbi fogások `lure` mezője is
   átírható (alapból igen), hogy az ajánló „saját fogás” bonusza és a csali-rangsor ne szakadjon ketté.
@@ -125,10 +125,14 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   évszak (`COLD_FIT` / `WARM_FIT` a becsült vízhő szerint), a nap előrejelzéséből fény és víz (`planWx` → szín), méret, és a saját fogások
   (pontosan azzal a csalival +3/fogás, max +6; azonos típussal kevesebb). Azonos típusból csak ha nincs más (−3). Okok és vezetési tipp (`lureTip`),
   hiányzó csalitípus javaslata (`MISSING`, éjszakára sötét szín), tilalmi időben lévő halra nem ajánl. Éjszakánál figyelmeztet a helyi szabályra.
-- **Gyors rögzítés** (`#fab`, lebegő gomb a fülsáv felett): a `#quickWrap` lapon csali (`QUICK_LURES`, egy érintés kiválaszt/visszavon) és hal
-  (`QUICK_SPECIES`) gombok. Halra koppintva `quickPick` → `quickCatch(sp, lure)` mentés, és a részletek szerkesztő azonnal nyílik. Ha a halfaj még nincs
+- **Gyors rögzítés** (`#fab`, lebegő gomb a fülsáv felett): a `#quickWrap` lapon csali (egy érintés kiválaszt/visszavon) és hal gombok.
+  Csalik (`quickLures`): ★ a mai ajánlás a legjobb nyitott saját halra (`rankSpecies` → `rankLures`), a 3 legutóbb használt, a kedvencek, a doboz többi csalija használat szerint; üres
+  Csalitárnál `QUICK_LURES`. Halak (`quickFish`): kedvencek, majd a leggyakoribbak, 5-ig a `QUICK_SPECIES`. Soronként `QUICK_MAX` (6) látszik, a többi a „Mind (n)” alatt; a kiválasztott mindig. Halra koppintva `quickPick` → `quickCatch(sp, lure)` mentés, és a részletek szerkesztő azonnal nyílik. Ha a halfaj még nincs
   a listán, `store.addSpecies` felveszi. A `__fnBack` is bezárja.
-- Statisztika: **halfajonkénti megoszlás** (`#speciesList`, darab és %), és **csali-rangsor** (`#lures`, `.lure-row`): fogásszám és a csali
+- **Statisztika három része** (`#statParts`, `state.part`): Összkép (`all`: évösszefoglaló, számok, hivatalos napló, hónapok, halfajok) · Mintázatok (`pat`: mintázatok, csalik,
+  legnagyobbak, napszak, időjárás, hold) · Kihívások (`game`). A szakasz `data-in` attribútuma mondja meg, melyikben van (üresen is jár); csak a nyitott rész rajzolódik (`renderStats`).
+  Odavezető gomb: `goStats("all"|"pat"|"game")`.
+- Statisztika: **halfajonkénti megoszlás** (`#spShareSec`, `#speciesList`, darab és %; az azonosító 2026. dec.-ig a Kezdőlap `#speciesSec`-jével egyezett, ezért sosem látszott: teszt védi, hogy minden `id` egyszer szerepeljen), és **csali-rangsor** (`#lures`, `.lure-row`): fogásszám és a csali
   legnagyobb hala (`better`), a csali szerinti legnagyobb hal a rangsor kártyáján.
 - **Kap-ás Kihívások** (Statisztika fül, `#gameSec`, `renderGame`): minden a naplóból számolódik (`gameState`), a napló formátuma nem változott.
   XP: fogás 10, hossz/súly +5, csali +3, hely +3, fotó/videó +5, visszaengedett +5, jelvényszint +20. **Heti küldetések nincsenek** (2026. nov.: kivéve).
@@ -146,7 +150,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   `checkGame` csendes sorban jelzi a teljesített kihívást (konfetti nélkül) és az új jelvényt. A Kezdőlap lendület-kártyáján egy sor a heti kihívásról (`.mo-ch`).
   Értesítés (Profil → Értesítések `#engageBox`, `fogasnaplo.engage` = `{weekly, challenge, season}`, **alapból mind ki**, `engageEvents` a `setReminders`-be):
   heti összefoglaló hétfő 8:00 (csak ha volt fogás; benne az új kihívás), új kihívás hétfő/hónap/évszak elején 9:00, szezonális esemény kezdete 9:00.
-- **Visszajelzés** (Beállítások → Az appról, `#feedbackBtn`): `sendFeedback` előre kitöltött levelet nyit (`ANDROID.sendFeedback` → `ACTION_SENDTO`; levelező nélkül
+- **Visszajelzés** (Profil → Az appról, `#feedbackBtn`): `sendFeedback` előre kitöltött levelet nyit (`ANDROID.sendFeedback` → `ACTION_SENDTO`; levelező nélkül
   vágólapra másol). A levélben csak technikai adat van (`feedbackInfo`: verzió, képernyő, UA, téma, nyelv, fogás/halfaj darabszám), a napló, a hely és a fotók nincsenek;
   ezt teszt védi. Címzett: `FEEDBACK_EMAIL` az `index.html`-ben (2026. dec. óta kitöltve; ugyanaz, mint az adatvédelmi és a fióktörlési oldal
   kapcsolattartó címe, ezt teszt védi); a kiadási workflow megáll, ha üres lenne vagy helyőrző kerülne vissza a két oldalra. A tesztapp versionName-je a CI-ban `1.8-<commit>`, így a levélben a build-azonosító is ott van.
@@ -156,16 +160,16 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 - **Kezdőképernyő-widget** (`KapasWidget.java`, `res/layout/widget.xml`, `res/xml/widget_info.xml`): a JS `pushWidget` → `ANDROID.setWidget(json)`
   a következő 7 nap értékelését adja (`days:[{d,lv,label,win}]`), így a widget egy hétig az app megnyitása nélkül is a jó napot mutatja; ezen kívül
   a hely és a 2 „+ hal” (a gyorsrögzítés útján); a harmadik gomb „Megnyitás” (a `trip` mindig null). A rendszer 3 óránként újrarajzolja (`updatePeriodMillis`), változáskor az app. RemoteViews-ban csak egyszerű nézetek lehetnek.
-- Widget-tartalom (`fogasnaplo.widget` = `{rating, temp, wind, rain, sun, water, btns}`, alapból mind be; Beállítások → Kezdőképernyő-widget
+- Widget-tartalom (`fogasnaplo.widget` = `{rating, temp, wind, rain, sun, water, btns}`, alapból mind be; Profil → Kezdőképernyő-widget
   `#widgetSec`, `renderWidgetBox`, élő előnézet `.wpv`): a napokhoz `widgetWx` adja a `tx, tn, now, sky, w, g, r, rp, sun, wat` mezőket (null nem megy át).
   Szerkesztés a widgetről: `WidgetConfig` activity (azonnal OK, majd `WIDGET_SETTINGS` → `__fnWidgetSettings`), Android 12+ `reconfigurable`. Alapméret 4×3.
-- **Állandó kártya** (Beállítások → Értesítések `#pinBox`, `renderPin`; `fogasnaplo.pinned` = "1"; natív: `PinnedCard.java`): opcionális, csendes,
+- **Állandó kártya** (Profil → Értesítések `#pinBox`, `renderPin`; `fogasnaplo.pinned` = "1"; natív: `PinnedCard.java`): opcionális, csendes,
   folyamatos értesítés (csatorna `allando`, IMPORTANCE_LOW): mai értékelés pöttyökkel, esti rablás, hely, holnap; gombok „+ hal” ×2.
   A widget adatából dolgozik (`KapasWidget.push` → `PinnedCard.refresh`), riasztás 3 óránként és éjfél után, újraindítás/frissítés után a
   `ReminderReceiver` hozza vissza. Induláskor a JS `ANDROID.setPinned(pinOn())`-nal szinkronizál.
 - **Lendület-kártya** (Kezdőlap `#momentumSec`, `renderMomentum`, a köszöntés alatt; csak az idei nézetben, ha van fogás/horgászat): heti sorozat lánggal,
   szintgyűrű (`ringSvg`), „Napi tipp” (`DAILY_TIPS`, az év napja szerint); koppintásra a Kihívások.
-- **Okos értesítés** (Beállítások → Értesítések `#smartBox`, `renderSmart`; `fogasnaplo.smart` = `{on, h, streak}`): `smartEvents` a betöltött
+- **Okos értesítés** (Profil → Értesítések `#smartBox`, `renderSmart`; `fogasnaplo.smart` = `{on, h, streak}`): `smartEvents` a betöltött
   előrejelzésből a „Nagyon jó”/„Kiváló” napokra (`dayLevel` ≥ 4), naponta egyet, legfeljebb ~3 nappal előre, a választott órában (7/12/15/18);
   szöveg: a napnyugta órájának pozitív okai (`scoreToday`), esti rablás, a csalitár legjobb csalija (`rankLures`, nyitott halra). `streakEvents`:
   vasárnap 17:00, ha a heti sorozat élne, de a héten még nem volt fogás. A tilalmi emlékeztetőkkel együtt megy a `setReminders`-be.
@@ -187,8 +191,10 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
     (`HOME_CARDS`: fav, momentum, total, today, daytop, foryou, mire, plan, species, records); a köszöntés és a mentés-emlékeztető fix. Elrejtés: `.card-off`
     (nem a `hidden`, mert azt a renderelők állítják). Új kártya a régi mentésben az alapértelmezett szomszédja mögé kerül. Szerkesztő: `#prefWrap` lap
     (`openHomeEdit`, ↑/↓ gombok + kapcsoló, fókusz megmarad), a Kezdőlap alján és a Megjelenésben gomb; „Alapértelmezett” törli a kulcsot.
+    **Új telepítésnél rövid a Kezdőlap**: az első indítás végén, üres naplónál `fogasnaplo.kezdolap_alap` = `rovid` (`closeWelcome`), ilyenkor saját elrendezés híján a `SHORT_OFF`
+    kártyái rejtettek. Meglévő telefonon nincs ilyen kulcs, ott semmi nem változik; visszaállított naplónál (`applyImport`) a kulcs törlődik.
   - **Gyorselérés** (`#favSec`/`#favBar`, `FAV_ACTS`, legfeljebb 6, alapból `FAV_DEFAULT`): új fogás, utólag, Mire menj?, csaliajánló, időjárás, napló,
-    statisztika, kihívások, térkép, csalitár, mentés, közösség. Kezdőlapi célnál `homeScroll` (rejtett kártyánál szól).
+    statisztika, kihívások, térkép, csalitár, mentés, közösség. Kezdőlapi célnál `homeScroll` (a rejtett kártyát az app következő indulásáig megnyitja, `peek`).
   - **Megjelenés** (`renderLook`): mód (Automatikus / Világos / Sötét, `setMode`, a fejléc gombja is marad), évszak-színvilág (lent), **hangsúlyszín**
     (`fogasnaplo.accent`, `ACCENTS`, `<html data-accent>`: a `--accent*` tokeneket írja felül mindkét módban, mind a 8 évszak–mód párosításra ellenőrzött
     kontraszttal), **betűméret** (`fogasnaplo.betumeret` 90/112/125, a gyökér `font-size`, a `body` 1rem; a fejléc fix méretű marad, hogy 320 px-en elférjen),
@@ -218,10 +224,14 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 - Statisztika teteje: **év összefoglaló** (`renderYearCard`, `yearSummary`): fogásszám, az év hala, legtöbb faj, legjobb hónap, horgásznapok;
   „Évösszefoglaló megosztása” → `yearCardImage` 1080×1920-as sztori-kép (`shareDataUrl`, ugyanaz az út, mint a fogáskártyánál).
 - Statisztika: havi oszlopra koppintva a Fogások fülre ugrik, arra a hónapra szűrve (`state.month`, a Fogások fülön chip törli).
-- Beállítások → halfaj törlése megerősítéssel (a hozzá tartozó fogások is törlődnek).
+- Profil → halfaj törlése megerősítéssel (a hozzá tartozó fogások is törlődnek).
 - Oldalfejléc a 4 belső fülön (`.pagehead`: nagy cím, színes ikon, egy sor arról, mire való az oldal); a Kezdőlapon a köszöntés.
 - Elrendezés: a tab-konténerek `.wrap` elemek egymásban, ezért `.wrap .wrap{width:100%}` kell (a `margin:auto` különben a tartalom szélességére zsugorítaná,
   és a kártyák kilógnának a képernyőből). A tesztek minden fülön ellenőrzik, hogy 360 és 412 px-en nincs vízszintes túlcsordulás.
+- **Érintés és betű** (mind a 8 színvilágban és 5 méretben a `kinezet.test.js` méri): minden gomb és mező érintési területe legalább 44 px (a kisebb gombokat láthatatlan `::after` / `::before`
+  réteg növeli; kivétel a 12 hónap oszlopa), a betű alapméretnél legalább .75rem (12 px), a rajzok (`sunArcEl`, `sparkSvg`) valódi pixelben készülnek (`cardInner`, `fontK`).
+  Preflight nincs, ezért a gombok keretét a `button{border:0 solid var(--line)}` alapszabály adja: ne vedd ki, különben a böngésző kétszínű kerete jön vissza.
+  A fogáskártya keskeny helyen (`@container`, 19rem) kétsoros: a méret a hal neve mellé kerül. A + gomb lefelé görgetve összébb megy (`.tucked`).
 - Animáció: `playEnter` a fülváltáskor `.enter` osztályt ad a konténernek (kártyák felcsúsznak, sávok nőnek), `countTo` számlál a hős-számnál.
   Minden `prefers-reduced-motion` alatt kikapcsol (a tesztek is ezzel futnak, hogy determinisztikusak legyenek).
 - **Hosszú napló (1000+ fogás)**: `norm` és a dátumformázók gyorsítótárazva (`normCache`, `DTF`: egy `Intl.DateTimeFormat` példány; ne hívj
@@ -231,6 +241,9 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 - **Háttérben érkező adat = egy rajzolás**: amit az app magától tölt ki (`save(auto)`: időjárás, vízhozam, hely, előnézet), az a `syncSoon`-on át rajzol: a 0,7 mp-en belül
   egymás után jövő válaszok egyszer (legfeljebb 4 mp várakozás), és addig sem, amíg a nyitott fül egy mezőjében gépelnek (`typing`) vagy nyomva van egy gomb (`press`):
   különben elveszne a szöveg, a billentyűzet vagy a koppintás. Ne hívj `render()`-t ciklusban. (Korábban indulás után akár 90 rajzolás jött egymás után.)
+- **A Napló listája csak a megváltozott sorokat cseréli** (`renderList`: `listKey` = év, faj, hónap, keresés; a sor `_k`-ja a fogás adata szövegként): az olvasó a helyén marad, a képek
+  nem villannak. Ha a sor olyat is mutat, ami nem a fogásban van, azt vedd be a `_k`-ba. A „Miért ezt ajánlom?” nyitott/csukott állapotát a `whyOpen` őrzi
+  (`whyBox` harmadik paramétere a kulcs).
 - **Amit a felhasználó elkezdett kitölteni, az minden újrarajzolást túlél**, másik gomb megnyomását is: a cél (`goalDraft`), a nyitott csaliszerkesztő (`lureEditEl`: ugyanaz az
   elem kerül vissza), a keresett település (`wxPick.q`). Új, rajzolt űrlapnál is így legyen. A tesztek a kitöltés közepén újrarajzoltatják a lapot.
 - Internet nélkül: időjárás „Nincs internet…” (15 mp-es `fetchT` után is), a térkép üres hátterénél `.map-offline` jelzés (`tileerror`/`tileload`).
@@ -296,6 +309,8 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   Ugyanitt: törölt vagy elveszett fogás visszahozása a korábbi állapotokból (minden véletlen futás végén is), sérült napló.
 - `native.test.js` (az `npm test` része, JDK 17+): a natív rész Android nélküli döntései a valódi osztályokkal: `Reminders.java` (melyik értesítés jön, milyen szöveggel és csatornán),
   `PlacePick.java` (melyik GPS-hely a fogásé).
+- `kinezet.test.js` (az `npm test` része): minden oldal, a gyors lap, a megtekintő és a szerkesztő mind a 8 évszak–mód párban (keretek, kontraszt a betűk mögötti valódi képpontokból) és
+  5 kijelző–betű párban (túllógás, 44 px-es érintés, 12 px-es betű, üres helyek, egymásra csúszó szöveg a fogáskártyán, a + gomb). `node kinezet.test.js <mappa>` képet is ment, `LIST=60` minden hibát kiír.
 - `tests/emulator/run.sh <ez a build>.apk [<az előző>.apk]`: ugyanez valódi Androidon (emulátor): 16 kitalált fogás az előző buildben, frissítés, majd az 1082-es hiba
   sorrendje (késő időjárás-válasz, Vissza gomb, újranyitás) és sok gyors kilépés. A CI `emulator` munkája minden pushnál lefuttatja (KVM), egyelőre csak jelez, a közzétételt nem
   állítja meg. Letörli a tesztappot, ezért valódi telefonon nem hajlandó futni. A valódi telefonos próbát nem helyettesíti.
@@ -306,7 +321,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 ## Adattárolás
 
 - A fogásadatok a WebView `localStorage`-ában vannak, kulcs: **`fogasnaplo.v1`**.
-- Egyéb kulcsok: `fogasnaplo.engage`, `fogasnaplo.kihivas_latott` (kihívások), `fogasnaplo.kezdolap`, `fogasnaplo.accent`, `fogasnaplo.betumeret`, `fogasnaplo.mozgas`, `fogasnaplo.vizek`, `fogasnaplo.autogps` (személyre szabás), `fogasnaplo.profil` (horgászprofil), `fogasnaplo.visszajelzes` (ajánlás-visszajelzés), `fogasnaplo.serult` (sérült naplóról szóló figyelmeztetés), `fogasnaplo.region`, `fogasnaplo.home`, `fogasnaplo.today` (időjárás-gyorsítótár: `h` óránkénti, `d` napi), `fogasnaplo.wxplace` (időjárás helye).
+- Egyéb kulcsok: `fogasnaplo.engage`, `fogasnaplo.kihivas_latott` (kihívások), `fogasnaplo.kezdolap`, `fogasnaplo.kezdolap_alap`, `fogasnaplo.accent`, `fogasnaplo.betumeret`, `fogasnaplo.mozgas`, `fogasnaplo.vizek`, `fogasnaplo.autogps` (személyre szabás), `fogasnaplo.profil` (horgászprofil), `fogasnaplo.visszajelzes` (ajánlás-visszajelzés), `fogasnaplo.serult` (sérült naplóról szóló figyelmeztetés), `fogasnaplo.region`, `fogasnaplo.home`, `fogasnaplo.today` (időjárás-gyorsítótár: `h` óránkénti, `d` napi), `fogasnaplo.wxplace` (időjárás helye).
 - A kulcsot vagy az adatformátumot ne változtasd meg migráció nélkül, különben a felhasználók elveszítik a naplójukat.
 - Fotók és videók: fogásonként `media: [{src, thumb, video?, dur?}]` (max. 12; `mediaOf(c)` olvas, `setMedia(c, list)` ír). A régi `photo: {src, thumb}`
   mező **megmarad és mindig az első fotó** (régebbi verziók és mentések miatt); a régi fogásoknak csak `photo`-juk van, a `mediaOf` ebből is listát ad.
@@ -337,7 +352,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   A készülő kép célja a `photoFor` (`{ed, catch}` vagy `{lure}`): a „Mentés” után elkészülő fotó is a fogáshoz kerül, és ha az app a kép feldolgozása közben állt le,
   induláskor a kamera ott hagyott fájljából pótolja (`latePhoto`). A nyitás `ed.key`-e lesz az új fogás azonosítója, így egy visszahozott szerkesztő nem ment kétszer.
   Félig kitöltött szerkesztő mellett a widget „+ hal” gombja a fogást a szerkesztő mellé rögzíti.
-- **Google-bejelentkezés és Drive-mentés** (Beállítások → Biztonsági mentés `#gAcct`, `renderGAcct`; natív: `googleSignIn` → `AuthorizationClient`,
+- **Google-bejelentkezés és Drive-mentés** (Profil → Biztonsági mentés `#gAcct`, `renderGAcct`; natív: `googleSignIn` → `AuthorizationClient`,
   hatókör `drive.file`; `DriveSync.java`): a napló (a `naplo.json` tükörből), az összes fotó, videó és előnézet a felhasználó Drive-jának
   „Kapás mentés” mappájába, fájlonként egyszer (név + méret), resumable feltöltéssel. A napló `appProperties` (`catches`, `rev`, `device` – a
   `no_backup/device-id`): üres napló sosem írja felül a Drive-ot, másik telefon újabb naplóját sem (`state:"remote"` → összefésülés a ZIP-visszaállítás
@@ -348,15 +363,15 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   Hiba 10 (DEVELOPER_ERROR) = nincs OAuth-kliens a csomagnévhez + kulcshoz.
 - **Fotók a Google-mentésben**: a `photos/` kimarad (25 MB felett a Google semmit nem ment), helyette `files/bkphotos/` 1280 px-es JPEG-másolatok
   a legújabb fotókról, amennyi a 22 MB-os keretbe fér a többi adat mellett (`syncBackupPhotos`, JS: `syncBkPhotos`, mentés után 8 mp-cel és induláskor;
-  állapot: `__fnBkPhotos` → Beállítások `#gbkInfo`). Videó nem. Induláskor `restoreBackupPhotos` a hiányzó `photos/<név>`-t a másolatból pótolja
+  állapot: `__fnBkPhotos` → Profil `#gbkInfo`). Videó nem. Induláskor `restoreBackupPhotos` a hiányzó `photos/<név>`-t a másolatból pótolja
   (`.tmp` néven másol, csak a kész kép kapja meg a nevét).
 - **Mentés-emlékeztető** (Kezdőlap `#bkNudge`, `renderBkNudge`, `backupState`): 3+ fogásnál, ha nincs heti mappás mentés és 30 napja nem volt kézi
   (`fogasnaplo.lastbk`); „Később” 14 napra (`fogasnaplo.bknudge`). Üres naplónál a Kezdőlap „Visszaállítás mentésből” kártyát mutat.
 - Induláskor `sweepFiles` → `ANDROID.cleanup` → `LogStore.sweep` törli a naplóban nem szereplő fotókat (1 óra türelmi idővel), üres naplónál nem fut; amit a napló
   bármelyik mentett példánya említ, azt nem, régi lap kérésére pedig semmit.
-- Biztonsági mentés (Beállítások): két gomb. „Mentés most”: Androidon ZIP (napló + fotók; ha van kiválasztott mappa, oda, különben fájlválasztóval),
+- Biztonsági mentés (Profil): két gomb. „Mentés fájlba” (a Drive-é „Mentés a Drive-ra”): Androidon ZIP (napló + fotók; ha van kiválasztott mappa, oda, különben fájlválasztóval),
   böngészőben .json. „Visszaállítás”: Androidon a fájl első bájtjai döntik el, hogy ZIP vagy .json; böngészőben fájlválasztó. A heti automatikus mentés
-  (mappa) a háttérben megy, a Beállításokban csak állapotsor és „Másik mappa” / „Kikapcsolás”.
+  (mappa) a háttérben megy, a Profilon csak állapotsor és „Másik mappa” / „Kikapcsolás”.
 - Mentésfájl (`version: 2`): az előnézetek beágyazva (data url). Visszatöltés = összefésülés megerősítés után, meglévő fogást nem ír felül.
 - Fogás `kept`: `true` = elvitt, `false` = visszaengedett, hiányzik = nincs megadva. A napi darabszám-figyelmeztetés (`LIMITS`, `LIMITED`, `limitVerdict`)
   csak az elvitt halakat számolja: fajonként 3, összesen 5 db (Duna: 2 / 4). Csak figyelmeztet, nem tilt.
@@ -419,7 +434,7 @@ a `<head>` apró szkriptje az első rajzolás előtt beállítja. `ANDROID.setTh
   Az ősz a fenti alap (Erdei csend); a tavasz (levélzöld + virágrózsaszín), nyár (türkiz folyó + napsárga) és tél (jeges kékesszürke + áfonyapiros)
   a `:root[data-season="…"]:not([data-theme="light"])` és `:root[data-season="…"][data-theme="light"]` blokkokban felülírja a tokeneket.
   A Tailwind `emerald` / `olive` / `sand` színei a `--em-*` / `--ol-*` / `--sd-*` RGB-hármasokból jönnek (`tailwind.config.js`), így ezek is évszakot váltanak.
-  Alapból a naptár szerint (márc–máj, jún–aug, szept–nov, dec–feb), a `<head>` szkript az első rajzolás előtt beállítja; kézzel: Beállítások → Megjelenés
+  Alapból a naptár szerint (márc–máj, jún–aug, szept–nov, dec–feb), a `<head>` szkript az első rajzolás előtt beállítja; kézzel: Profil → Megjelenés
   (`fogasnaplo.season`, `setSeason`, „Automatikus” törli a kulcsot). A világos/sötét mód ettől független. Az ablak- és rendszersáv-színeket
   `ANDROID.setWindowColors(--bg, --bg-top, --surface)` állítja. Mind a 8 kombináció kontrasztját ellenőrizd (szöveg 4,5:1, nagy szöveg és ikon 3:1).
 - A kontrasztot (WCAG) mindkét témában ellenőrizd: a szöveg legalább 4,5:1, a nagy szöveg és ikon legalább 3:1.

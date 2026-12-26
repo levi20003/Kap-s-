@@ -190,7 +190,7 @@ ami az app révén elhagyja a telefont, az „gyűjtött”. Óvatos (ajánlott)
 | Személyes adatok → E-mail-cím | **Nem** (csak a telefonon jelenik meg, az app nem küldi tovább) | Nem | – | – |
 
 - Titkosítva továbbítódik: **Igen** (HTTPS). Törlés: a felhasználó a Drive „Kapás mentés” mappáját törölheti, a hozzáférést a
-  myaccount.google.com/permissions oldalon visszavonhatja; az appban: Beállítások → Kijelentkezés.
+  myaccount.google.com/permissions oldalon visszavonhatja; az appban: Profil → Kijelentkezés.
 - A pontos besorolást a Play Console aktuális kérdései alapján nézd át (a kérdőív szövege változhat).
 
 ## Tartalom-besorolás (IARC kérdőív)

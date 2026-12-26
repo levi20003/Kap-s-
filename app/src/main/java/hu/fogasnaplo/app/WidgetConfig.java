@@ -7,7 +7,7 @@ import android.os.Bundle;
 
 /**
  * The widget's configuration entry (placing it, and "edit" on a long press on Android 12+). It has no screen of its own:
- * it says yes to the launcher at once, so the widget is never dropped, and opens the app on Beállítások → Kezdőképernyő-widget.
+ * it says yes to the launcher at once, so the widget is never dropped, and opens the app on Profil → Kezdőképernyő-widget.
  * A separate, ordinary activity, because MainActivity is singleTask (a singleTask activity cannot hand a result back reliably).
  */
 public class WidgetConfig extends Activity {
