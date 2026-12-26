@@ -76,10 +76,20 @@ jobs:
       - name: The release check (tools/kiadas-ellenorzes.sh) works
         shell: bash
         run: |
-          KEY=$(tools/kiadas-ellenorzes.sh kulcs out/Fogasnaplo.apk)
+          # the real check comes first and says everything aloud: a bad or missing signature stops the step here, with the reason
+          KEY=$(tools/kiadas-ellenorzes.sh kulcs out/Fogasnaplo.apk) ||
+            { "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose out/Fogasnaplo.apk || true; echo "::error title=Aláírás::Az APK aláírása hibás vagy hiányzik."; exit 1; }
           KULCS_SHA256=$KEY tools/kiadas-ellenorzes.sh csomag 999 ci true | tee out/ellenorzes.txt # on its own line: before an && a failure would not stop the step
           grep -q '^FAJTA=play$' out/ellenorzes.txt
-          if KULCS_SHA256=$(printf '0%.0s' {1..64}) tools/kiadas-ellenorzes.sh csomag 999 ci true; then echo "Más kulcsot is elfogadott."; exit 1; fi
+          # The counter-test: with another key it must refuse. All it says stays in the log, only GitHub's red mark is left out (GITHUB_ACTIONS=''), or every good
+          # run would have one. It is good only with this single fault and everything else as in the real check; any other outcome is an error of its own.
+          echo; echo "Ellenpróba más kulccsal: itt egyetlen HIBA, a kulcsé a jó eredmény."
+          kod=0; GITHUB_ACTIONS='' KULCS_SHA256=$(printf '0%.0s' {1..64}) tools/kiadas-ellenorzes.sh csomag 999 ci true 2>&1 | tee out/ellenproba.txt || kod=$?
+          if [ $kod = 1 ] && [ "$(grep -c '^HIBA' out/ellenproba.txt)" = 1 ] &&
+             grep -qF "HIBA  Nem a rögzített kulccsal készült. A csomag kulcsa: $KEY," out/ellenproba.txt &&
+             diff <(grep '^OK' out/ellenorzes.txt | grep -v ' a rögzített aláírókulcs$') <(grep '^OK' out/ellenproba.txt)
+          then echo "OK    más kulccsal visszautasítja, és csak a kulcs miatt"
+          else echo "::error title=Aláírás::Az ellenpróba nem az egyetlen várt hibát adta (kilépési kód: $kod). A teljes kimenete itt fölötte olvasható."; exit 1; fi
       - name: Test app for the phone (installs next to the real app)
         run: |
           APP_ID=hu.fogasnaplo.app.teszt LABEL="Kapás" ./build.sh $((1000 + GITHUB_RUN_NUMBER)) "$(sed -n 's/.*versionName = "\(.*\)"/\1/p' app/build.gradle.kts)-${GITHUB_SHA::7}"
@@ -120,7 +130,7 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     continue-on-error: true
-    timeout-minutes: 30
+    timeout-minutes: 25 # more than the steps' own limits together: a step out of time is a failure with a log, a job out of time cancels the whole run
     permissions:
       contents: read
     steps:
@@ -133,17 +143,49 @@ jobs:
           name: kozzetetel
           path: build
       - name: Emulator (Android 14, with KVM)
+        timeout-minutes: 8
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           BIN="$ANDROID_HOME/cmdline-tools/latest/bin"; IMAGE="system-images;android-34;default;x86_64"
+          # GitHub sets XDG_CONFIG_HOME, and avdmanager would make the device below that folder, where the emulator does not look for it
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
           yes | "$BIN/sdkmanager" "platform-tools" "emulator" "$IMAGE" > /dev/null
           echo no | "$BIN/avdmanager" create avd -n teszt -k "$IMAGE" -d pixel_5
           nohup "$ANDROID_HOME/emulator/emulator" -avd teszt -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -no-metrics > emulator.log 2>&1 &
+          PID=$!; echo "EMU_PID=$PID" >> "$GITHUB_ENV" # run.sh stops waiting when it is gone
+          # an emulator that cannot start gives up within seconds: ten of them to notice it and to say why, instead of waiting for a phone that never comes
+          for i in $(seq 1 10); do
+            sleep 1; if kill -0 $PID 2> /dev/null; then continue; fi
+            kod=0; wait $PID || kod=$?
+            echo "::error title=Az emulátor nem indult el::$i másodpercen belül leállt, kilépési kód: $kod. $(grep -m1 -E 'FATAL|ERROR|PANIC' emulator.log || tail -1 emulator.log)"; exit 1
+          done
+          echo "Az emulátor 10 másodperc után is fut (pid: $PID)."
       - name: 18 fogás, frissítés, kilépés és újranyitás
+        timeout-minutes: 12
         run: PATH="$ANDROID_HOME/platform-tools:$PATH" bash tests/emulator/run.sh build/Fogasnaplo-TESZT.apk build/elozo.apk
-      - if: failure()
-        run: tail -50 emulator.log
+      - name: Diagnosztikai napló
+        if: failure() || cancelled()
+        run: |
+          set +e; export ANDROID_AVD_HOME="$HOME/.android/avd" PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"; mkdir -p naplo
+          {
+            echo "== az emulátor folyamata (pid: ${EMU_PID:-el sem indult})"; [ -z "${EMU_PID:-}" ] || ps -o pid,etime,stat,rss,comm -p "$EMU_PID" || echo "nem fut"
+            echo "== virtuális telefonok"; timeout 20 emulator -list-avds; ls -la "$ANDROID_AVD_HOME"
+            echo "== KVM"; ls -l /dev/kvm; timeout 20 emulator -accel-check
+            echo "== lemez, memória"; df -h "$HOME"; free -m
+            echo "== adb"; timeout 20 adb devices -l
+            if [ "$(timeout 10 adb get-state 2> /dev/null)" = device ]; then
+              echo "== összeomlások a telefonon"; timeout 30 adb logcat -d -b crash; timeout 60 adb logcat -d > naplo/logcat.txt
+            fi
+            echo "== emulator.log"; cat emulator.log
+          } 2>&1 | tee naplo/diagnosztika.txt
+          exit 0
+      - uses: actions/upload-artifact@v6
+        if: failure() || cancelled()
+        with:
+          name: emulator-diagnosztika
+          path: naplo
+          retention-days: 7
 
   # stable link for the phone (no login, no zip), and what the test app's update check reads
   kozzetetel:

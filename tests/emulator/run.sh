@@ -11,7 +11,8 @@ NEW=$1 OLD=${2:-} PKG=hu.fogasnaplo.app.teszt FAILS=0
 LOG="JSON.parse(localStorage.getItem('fogasnaplo.v1')).catches"
 say() { echo "$(date +%T) $*"; }
 ok() { if [ "$1" = "$2" ]; then say "OK   $3 ($1)"; else say "FAIL $3: $1, pedig $2 kellene"; FAILS=$((FAILS + 1)); fi; }
-stop() { say "FAIL $*"; exit 1; }
+stop() { say "FAIL $*"; [ -z "${GITHUB_ACTIONS:-}" ] || echo "::error title=Emulátoros próba::$*"; exit 1; }
+alive() { [ -z "${EMU_PID:-}" ] || kill -0 "$EMU_PID" 2>/dev/null || stop "az emulátor leállt, az oka a Diagnosztikai napló végén"; } # EMU_PID: its process, given by the workflow
 js() { node "$HERE/cdp.js" $PKG "$@" 2>/dev/null; }
 # a question can be asked again until there is an answer; something to do is done once even if its answer got lost
 ask() { local r; for _ in $(seq 1 12); do r=$(js "$1") && { echo "$r"; return; }; sleep 1; done; echo "?"; }
@@ -22,21 +23,27 @@ ids() { ask "$LOG.map(c=>c.id).sort().join()"; }
 open() {
   adb shell am start -n $PKG/hu.fogasnaplo.app.MainActivity > /dev/null 2>&1
   for n in $(seq 1 90); do
+    alive
     [ "$(js "typeof __fnQuick==='function'&&document.readyState==='complete'")" = true ] && return
-    if [ $((n % 15)) = 0 ] && ! adb shell pidof $PKG | grep -q .; then say "     lassú indulás, a rendszer bezárta az appot: újra megnyitva"; adb shell am start -n $PKG/hu.fogasnaplo.app.MainActivity > /dev/null 2>&1; fi
+    if [ $((n % 15)) = 0 ] && ! adb shell pidof $PKG | grep -q .; then say "     az app nem fut (lassú indulás vagy összeomlás): újra megnyitva"; adb shell am start -n $PKG/hu.fogasnaplo.app.MainActivity > /dev/null 2>&1; fi
     sleep 1
   done
+  adb logcat -d -b crash 2>/dev/null | grep -aE "Process: $PKG|Caused by|>>> $PKG" | tail -6
   stop "az app nem indult el"
 }
 front() { adb shell "dumpsys activity activities | grep topResumedActivity" 2>/dev/null | grep -q $PKG; }
-leave() { local k; for k in $(seq 1 8); do adb shell input keyevent 4; for _ in 1 2 3 4 5 6; do front || return; sleep 0.5; done; done; stop "a Vissza gomb nem lép ki"; }
+leave() { local k; for k in $(seq 1 8); do adb shell input keyevent 4; for _ in 1 2 3 4 5 6; do front || return; sleep 0.5; done; done; stop "a Vissza gomb nem lép ki ($(adb shell "dumpsys window | grep -m1 mCurrentFocus" | tr -d '\r'))"; }
 install() { adb install -r "$1" 2>&1 | tail -1; for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant $PKG android.permission.$p 2>/dev/null; done; adb shell dumpsys package $PKG | grep -m1 -o 'versionCode=[0-9]*'; }
 seed() { open; ask "$(cat "$HERE/seed.js")" > /dev/null; adb shell am force-stop $PKG; open; }
 catch() { job "w.__fnQuick({sp:'$1',trusted:true})"; }
 
-adb wait-for-device; for _ in $(seq 1 200); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done
+# GitHub's machine starts Android in half a minute. When it does not start, there is no point in waiting until the job is out of time; a slow machine can get more (BOOT).
+until [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
+  alive; [ $SECONDS -lt "${BOOT:-240}" ] || stop "az emulátor fut, de az Android ${BOOT:-240} másodperc alatt sem indult el rajta"; sleep 3
+done
+say "az Android elindult ($SECONDS mp)"
 [ "$(adb shell getprop ro.boot.qemu | tr -d '\r')$(adb shell getprop ro.kernel.qemu | tr -d '\r')" ] || stop "ez nem emulátor: a teszt letörölné a tesztappot a telefonról"
-adb root > /dev/null; sleep 2; adb wait-for-device; adb shell svc power stayon true; adb shell wm dismiss-keyguard
+adb root > /dev/null; sleep 2; timeout 120 adb wait-for-device || stop "az emulátor nem válaszol"; adb shell svc power stayon true; adb shell wm dismiss-keyguard
 for _ in $(seq 1 60); do adb shell pm path android 2>/dev/null | grep -q package: && break; sleep 2; done
 adb uninstall $PKG > /dev/null 2>&1
 adb logcat -b crash -c 2>/dev/null
@@ -60,5 +67,5 @@ adb shell am force-stop $PKG; open; ok "$(count)" "18 / 18" "az app leállítás
 for i in 19 20 21 22; do catch s1; leave; open; done; ok "$(count)" "22 / 22" "négy új fogás, mindegyik után kilépés és újranyitás"
 catch s2; adb shell am force-stop $PKG; open; ok "$(count)" "23 / 23" "fogás után azonnal leállítva"
 ok "$(adb logcat -d -b crash 2>/dev/null | grep -cE "Process: $PKG|>>> $PKG")" 0 "összeomlás a rendszernaplóban"
-if [ $FAILS -gt 0 ]; then say "$FAILS hiba"; exit 1; fi
+[ $FAILS = 0 ] || stop "$FAILS hibás lépés, a FAIL sorok mutatják, melyik"
 say "minden fogás megmaradt"
