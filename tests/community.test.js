@@ -6,8 +6,8 @@ const ASSETS = path.resolve(__dirname, '../app/src/main/assets');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 require('http').createServer((q, r) => { const f = path.join(ASSETS, decodeURIComponent(new URL(q.url, 'http://x').pathname));
   if (!f.startsWith(ASSETS) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
-  r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(47829, '127.0.0.1').unref();
-const PAGE = 'http://127.0.0.1:47829/index.html', SB = 'https://kapas-teszt.supabase.co', KEY = 'anon-publishable-key';
+  r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(17829, '127.0.0.1').unref();
+const PAGE = 'http://127.0.0.1:17829/index.html', SB = 'https://kapas-teszt.supabase.co', KEY = 'anon-publishable-key';
 const SHOTS = process.env.SHOTS || ''; // a folder: screenshots of the community screens
 const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: SHOTS + '/' + n + '.png' }) };
 let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails++; };

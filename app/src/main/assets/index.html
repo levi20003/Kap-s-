@@ -726,6 +726,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     </div>
   </header>
   <p class="note closed" id="saveWarn" role="alert" hidden>A telefon nem engedi menteni a naplót, megtelt a tárhely. A legutóbbi változások újraindításkor elveszhetnek. Készíts mentést: Beállítások → Biztonsági mentés.</p>
+  <section class="bknudge" id="hurtBox" role="alert" hidden></section>
   <div class="autobk" id="updBar" role="status" hidden></div>
 
   <!-- ===== Kezdőlap ===== -->
@@ -935,7 +936,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
           <input id="lureName" maxlength="50" placeholder="Csali neve, pl. Spintail kék-ezüst" aria-label="Csali neve">
           <select id="lureType" aria-label="Csali típusa"></select>
           <select id="lureColor" aria-label="Csali színe"></select>
-          <input id="lureSize" type="number" inputmode="decimal" min="1" max="40" step="0.5" placeholder="cm" aria-label="Méret (cm)">
+          <input id="lureSize" type="text" inputmode="decimal" maxlength="5" autocomplete="off" placeholder="cm" aria-label="Méret (cm)">
           <button type="submit" class="btn-main">Hozzáad</button>
         </form>
       </div>
@@ -973,9 +974,11 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
         </div>
         <div class="confirm" id="importAsk" hidden></div>
         <p class="hint" id="backupMsg"></p>
+        <div class="gacct" id="lostBox" hidden></div>
         <details class="more"><summary>Hogyan működik?</summary>
           <p class="hint">A mentés egy fájl a naplóddal és a fotóiddal, amit te választasz ki, hová kerüljön (pl. Drive). Visszaállításkor a meglévő fogásaid megmaradnak, csak az újak kerülnek be.</p>
           <p class="hint">Az app minden változásnál egy belső tartalék-másolatot is ír a naplóról. Ha a telefon tárhelye megtelik, vagy a napló valamiért üresen indul, ebből magától visszatölt.</p>
+          <p class="hint">Emellett a nap első mentése előtt és minden törlés előtt elteszi a napló addigi állapotát, legfeljebb 30 napra, a fotókkal együtt. Ezek ugyanezen a telefonon vannak: hiba vagy véletlen törlés ellen védenek, a telefon elvesztése ellen nem.</p>
           <p class="hint">Az Android emellett naponta egyszer a Google-fiókodba is menti a naplót és a legújabb fotóidat kisebb méretben (töltőn, wifin); új telefonon vagy újratelepítéskor ebből visszajönnek. A Google appkénként 25 MB-ot enged, ezért a régebbi fotók és a videók csak a heti mappás mentésben vannak meg teljesen. Bekapcsolása: telefon Beállítások → Google → Biztonsági mentés.</p>
         </details>
       </div>
@@ -1071,6 +1074,8 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   const ymd=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
   const hm=d=>pad(d.getHours())+":"+pad(d.getMinutes());
   function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+  // a field for a decimal number is a text field with the number keyboard: on a phone set to English a number field drops the comma, and 2,4 kg became 24 kg
+  const toNum=v=>parseFloat(String(v).replace(",",".")),decField=(i,v)=>{i.type="text";i.inputMode="decimal";i.maxLength=6;i.autocomplete="off";if(v)i.value=String(v).replace(".",",");return i};
   function toast(t,act){const x=$("toast");x.replaceChildren(t);x.classList.toggle("act",!!act);
     if(act){const b=el("button",null,act.label);b.type="button";b.onclick=()=>{clearTimeout(toast._t);x.hidden=true;act.fn()};x.append(b)}
     x.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>x.hidden=true,act?6000:2600)}
@@ -1147,21 +1152,48 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   const KEY="fogasnaplo.v1";
   const stored=()=>{try{return localStorage.getItem(KEY)}catch(e){return null}};
   let data={species:[],catches:[]},loadedOk=false,rescued=null,seen=stored(),filed=null; // filed: the rev of the log in the app's own file
-  try{if(seen){data=JSON.parse(seen);loadedOk=true}}catch(e){}
+  // One broken record must not stop the whole app, and a text cut in half still holds whole records. The original is set aside before anything
+  // is saved over it, and `hurt` ({at, n: catches read}) stays until the user has decided (renderHurt); until then no backup, no clean-up.
+  const HURT_KEY="fogasnaplo.serult";let hurt=null;try{hurt=JSON.parse(localStorage.getItem(HURT_KEY)||"null")}catch(e){}
+  const okDate=v=>!!v&&!isNaN(new Date(v)),LOG_LISTS={species:x=>typeof x.name==="string",catches:x=>x.sp!=null&&okDate(x.at),lures:x=>typeof x.name==="string",trips:x=>okDate(x.start)};
+  function readLogText(raw){
+    let d=null,bad=0;try{d=JSON.parse(raw)}catch(e){}
+    const isList=v=>v==null||Array.isArray(v);
+    if(!d||typeof d!=="object"||!isList(d.species)||!isList(d.catches)){d=cutLog(raw);bad=1}
+    for(const k in LOG_LISTS){if(!Array.isArray(d[k]))continue;const good=d[k].filter(x=>x&&typeof x==="object"&&x.id!=null&&LOG_LISTS[k](x));bad+=d[k].length-good.length;d[k]=good}
+    d.species=d.species||[];d.catches=d.catches||[];
+    return{d,bad};
+  }
+  // the whole records of a damaged log text, read one after the other; after a broken one it goes on at the next record
+  function cutLog(raw){
+    const out={},rev=/"rev":(\d+)/.exec(raw);if(rev)out.rev=+rev[1];
+    for(const k in LOG_LISTS){const at=raw.indexOf('"'+k+'":[');if(at<0)continue;const L=out[k]=[];let p=at+k.length+4;
+      while(p<raw.length&&raw[p]!=="]"){if(raw[p]!=="{"){p++;continue}
+        let deep=0,str=false,q=p;for(;q<raw.length;q++){const c=raw[q];if(str){if(c==="\\")q++;else if(c==='"')str=false}else if(c==='"')str=true;else if(c==="{")deep++;else if(c==="}"&&!--deep)break}
+        try{L.push(JSON.parse(raw.slice(p,q+1)));p=q+1}catch(e){p=raw.indexOf('{"id":',p+1);if(p<0)break}}}
+    return out;
+  }
+  // a damaged text goes to a file of its own (Android) or next to the log (browser): nothing may overwrite it
+  function setAside(raw){try{return!!(ANDROID&&ANDROID.keepBrokenLog&&ANDROID.keepBrokenLog(raw))}catch(e){return false}}
   // Android keeps a second copy of the log in a file (ANDROID.writeLog). Every save gives data.rev a higher number; when localStorage is empty,
-  // unreadable or behind that file (the app was stopped before it reached the disk, it filled up, the WebView lost it), the file wins.
+  // damaged or behind that file (the app was stopped before it reached the disk, it filled up, the WebView lost it), the file wins.
   (function(){
-    if(!ANDROID||!ANDROID.readLog)return;let m=null;
-    try{const s=ANDROID.readLog();if(s)m=JSON.parse(s)}catch(e){return}
-    if(!m||!Array.isArray(m.species)||!Array.isArray(m.catches))return;
-    filed=m.rev||0;
-    const localOk=loadedOk&&data&&Array.isArray(data.catches);
-    if(!localOk){if(!m.catches.length&&!m.species.length)return;rescued={n:m.catches.length,why:"empty"}}
-    else if(filed>(data.rev||0))rescued={n:m.catches.length,why:"newer"};
-    else return;
-    data=m;loadedOk=true;try{const raw=JSON.stringify(data);localStorage.setItem(KEY,raw);seen=raw}catch(e){}
+    const L=seen?readLogText(seen):null;let M=null,file="";
+    if(ANDROID&&ANDROID.readLog)try{file=ANDROID.readLog()||"";if(file)M=readLogText(file)}catch(e){}
+    if(M&&!M.bad)filed=M.d.rev||0;
+    const fine=L&&!L.bad,rev=r=>r.d.rev||0,n=r=>r.d.catches.length+r.d.species.length;
+    const byFile=!!M&&(fine?!M.bad&&rev(M)>rev(L):L&&M.bad?n(M)>n(L):n(M)>0),use=byFile?M:L;
+    const broken=[L&&L.bad?seen:"",M&&M.bad?file:""].filter(t=>t.includes('"id"')).sort((a,b)=>b.length-a.length);
+    if(broken.length){
+      const kept=broken.map(setAside).every(Boolean),ok=!!use&&!use.bad;
+      if(window.__fnLogError)window.__fnLogError("Sérült napló félretéve ("+broken.map(t=>t.length).join(", ")+" karakter), "+(ok?"a másik példány ép":(use?use.d.catches.length:0)+" fogás olvasható"),"napló");
+      if(!ok){hurt={at:Date.now(),n:use?use.d.catches.length:0,...(kept?{}:{raw:hurt&&hurt.raw||broken[0]})};
+        try{localStorage.setItem(HURT_KEY,JSON.stringify(hurt))}catch(e){}}
+    }
+    if(!use)return;data=use.d;loadedOk=true;
+    if(!byFile)return;if(!M.bad)rescued={n:M.d.catches.length,why:fine?"newer":"empty"};
+    try{const raw=JSON.stringify(data);localStorage.setItem(KEY,raw);seen=raw}catch(e){}
   })();
-  data.species=data.species||[];data.catches=data.catches||[];
   const hasMirror=()=>!!(ANDROID&&ANDROID.writeLog);
   let mirrorT=null;
   // true when the file holds the log as it is here; a page that is behind leaves the file to the one that has saved since
@@ -1170,7 +1202,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   const mirrorPending=()=>mirrorT!==null;
   // Google-account backup (Android): small copies of the newest photos, as many as fit (MainActivity.syncBackupPhotos)
   let bkPhotosT=null;
-  function syncBkPhotos(){clearTimeout(bkPhotosT);bkPhotosT=null;if(!ANDROID||!ANDROID.syncBackupPhotos)return;
+  function syncBkPhotos(){clearTimeout(bkPhotosT);bkPhotosT=null;if(!ANDROID||!ANDROID.syncBackupPhotos||hurt)return;
     const seen=new Set(),list=[];const add=u=>{if(u&&u.startsWith("file:")&&!seen.has(u)){seen.add(u);list.push(u)}};
     data.catches.slice().sort((a,b)=>a.at<b.at?1:-1).forEach(c=>{mediaOf(c).forEach(m=>{if(!m.video)add(m.src)});if(c.photo)add(c.photo.src)});
     lureBox().forEach(l=>{if(l.photo)add(l.photo.src)});
@@ -1215,7 +1247,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     if(!ok||!safe){$("saveWarn").textContent=safe?"A telefon tárhelye megtelt, ezért a naplót a belső tartalék-másolatba mentettem. Szabadíts fel helyet, és készíts mentést: Beállítások → Biztonsági mentés.":
       "A telefon nem engedi menteni a naplót, megtelt a tárhely. A legutóbbi változások újraindításkor elveszhetnek. Készíts mentést: Beállítások → Biztonsági mentés.";
       toast(safe?"Megtelt a tárhely: a tartalék-másolatba mentettem.":"A mentés nem sikerült: megtelt a tárhely.")}
-    sync()}
+    if(auto)syncSoon();else sync()}
   // leaving the app (or the page) writes the pending copy right away, and the catch being filled in
   const leaving=()=>{if(mirrorPending())mirrorNow();keepEditor()};
   document.addEventListener("visibilitychange",()=>{if(document.hidden)leaving()});
@@ -1223,21 +1255,28 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   // a trip an older version left running: finish it at its last catch + 30 min (or its start + 1 h), so the log stays clean
   function closeOldTrip(){const t=activeTrip();if(!t)return;const a=new Date(t.start).getTime(),cs=tripCatches(t);
     const last=cs.length?Math.max(...cs.map(c=>new Date(c.at).getTime()))+30*6e4:a+36e5;store.updateTrip(t.id,{end:new Date(Math.min(Date.now(),last)).toISOString()})}
-  function sync(){state.species=data.species.slice();state.catches=data.catches.slice();render();pushReminders();pushShortcuts();checkGame();pushTripNotif();pushWidget()}
+  // what the app fills in by itself (weather, river, place) comes in a burst after a start, up to 80 answers: what arrives together is one redraw (after 0.7 s of
+  // quiet, 4 s at most), and none while a field of the open page is being filled in or a button is held down: that would take away the text, the keyboard or the tap
+  const typing=()=>{const a=document.activeElement;return !!a&&a.id!=="catchSearch"&&a.matches("input:not([type=checkbox]):not([type=radio]),textarea,select")&&!!a.closest("#tab-"+state.tab)};
+  let press=0;addEventListener("pointerdown",()=>{press=Date.now()},true);["pointerup","pointercancel"].forEach(t=>addEventListener(t,()=>{press=0},true));
+  let soonT=null,soonFrom=0;
+  function syncSoon(){state.species=data.species.slice();state.catches=data.catches.slice();const now=Date.now();if(!soonT)soonFrom=now;
+    const go=()=>{if(typing()||press>Date.now()-1e4)soonT=setTimeout(go,700);else sync()};clearTimeout(soonT);soonT=setTimeout(go,Math.max(0,Math.min(700,soonFrom+4000-now)))}
+  function sync(){clearTimeout(soonT);soonT=null;state.species=data.species.slice();state.catches=data.catches.slice();render();pushReminders();pushShortcuts();checkGame();pushTripNotif();pushWidget()}
   const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
   const store={
     addSpecies(name){data.species.push({id:rid(),name,created:new Date().toISOString()});save()},
-    deleteSpecies(id){const gone=data.catches.filter(c=>c.sp===id);data.species=data.species.filter(s=>s.id!==id);data.catches=data.catches.filter(c=>c.sp!==id);save();gone.forEach(dropPhoto)},
+    deleteSpecies(id){lost=null;const gone=data.catches.filter(c=>c.sp===id);data.species=data.species.filter(s=>s.id!==id);data.catches=data.catches.filter(c=>c.sp!==id);save();gone.forEach(dropPhoto)},
     addCatch(obj){const c={id:rid(),...obj};data.catches.push(c);save();return c.id},
     updateCatch(id,patch,auto){data.catches=data.catches.map(c=>c.id===id?{...c,...patch}:c);save(auto)},
     replaceCatch(id,full){const c={id,...full};data.catches=data.catches.some(x=>x.id===id)?data.catches.map(x=>x.id===id?c:x):data.catches.concat(c);save()},
-    deleteCatch(id,keepPhoto){const c=data.catches.find(c=>c.id===id);data.catches=data.catches.filter(c=>c.id!==id);save();if(c&&!keepPhoto)dropPhoto(c);return c},
+    deleteCatch(id,keepPhoto){lost=null;const c=data.catches.find(c=>c.id===id);data.catches=data.catches.filter(c=>c.id!==id);save();if(c&&!keepPhoto)dropPhoto(c);return c},
     restoreCatch(c){if(!data.catches.some(x=>x.id===c.id)){data.catches.push(c);save()}},
     addLure(l){if(!Array.isArray(data.lures))data.lures=[];data.lures.push({id:rid(),...l});save()},
     updateLure(id,patch,renameIn){if(!Array.isArray(data.lures))return;const old=data.lures.find(l=>l.id===id);if(!old)return;
       if(renameIn&&patch.name&&norm(patch.name)!==norm(old.name)){const from=norm(old.name);data.catches=data.catches.map(c=>c.lure&&norm(c.lure)===from?{...c,lure:patch.name}:c)}
       data.lures=data.lures.map(l=>{if(l.id!==id)return l;const n={...l,...patch};["color","size","form"].forEach(k=>{if(n[k]==null||n[k]==="")delete n[k]});if(!Array.isArray(n.fish)||!n.fish.length)delete n.fish;return n});save()},
-    removeLure(id){const i=lureBox().findIndex(l=>l.id===id);if(i<0)return null;const [l]=data.lures.splice(i,1);save();return{l,i}},
+    removeLure(id){lost=null;const i=lureBox().findIndex(l=>l.id===id);if(i<0)return null;const [l]=data.lures.splice(i,1);save();return{l,i}},
     restoreLure(x){if(!Array.isArray(data.lures))data.lures=[];if(!data.lures.some(l=>l.id===x.l.id)){data.lures.splice(Math.min(x.i,data.lures.length),0,x.l);save()}},
     startTrip(t){if(!Array.isArray(data.trips))data.trips=[];const n={id:rid(),...t};data.trips.push(n);save();return n.id},
     updateTrip(id,patch){if(!Array.isArray(data.trips))return;data.trips=data.trips.map(t=>t.id===id?{...t,...patch}:t);save()},
@@ -1978,7 +2017,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const chips=$("chips");chips.replaceChildren();
     COMMON.filter(n=>!have.has(norm(n))).forEach(n=>{const b=el("button","chip","+ "+n);b.type="button";b.onclick=()=>addSpecies(n);chips.append(b)});
     $("meSec").hidden=!window.__kapas.cfg().url;if(!$("meSec").hidden)withCommunity(C=>C.renderMe($("meSec")));
-    renderNotify();renderWidgetBox();renderAutoBk();renderLureBox();renderLook();renderAngProfile();renderWaterPref();renderPrivacy();
+    renderNotify();renderWidgetBox();renderAutoBk();renderLureBox();renderLook();renderAngProfile();renderWaterPref();renderPrivacy();renderLost();
     { const noN=$("notifySec").hidden&&$("widgetSec").hidden;$("grpNotify").hidden=noN;const nb=document.querySelector('#setNav [data-to="grpNotify"]');if(nb)nb.hidden=noN }
     $("verLine").textContent=appVersionText();
   }
@@ -2213,10 +2252,10 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     // size
     const gS=el("div","fgroup");gS.append(el("div","flabel","Méret"));
     const fs=el("div","fields");
-    const mkNum=(id,label,ph,step,key)=>{const f=el("div","field");const lb=el("label",null,label);lb.htmlFor=id;const i=document.createElement("input");i.id=id;i.type="number";i.inputMode="decimal";i.min="0";i.step=step;i.placeholder=ph;i.className="inp";if(d[key])i.value=d[key];f.append(lb,i);fs.append(f);return i};
-    const wIn=mkNum("edW","Súly (kg)","pl. 2,4","0.01","w");const lIn=mkNum("edL","Hossz (cm)",rule?`min. ${rule.min}`:"pl. 55","1","l");
+    const mkNum=(id,label,ph,key)=>{const f=el("div","field");const lb=el("label",null,label);lb.htmlFor=id;const i=document.createElement("input");decField(i,d[key]);i.id=id;i.placeholder=ph;i.className="inp";f.append(lb,i);fs.append(f);return i};
+    const wIn=mkNum("edW","Súly (kg)","pl. 2,4","w");const lIn=mkNum("edL","Hossz (cm)",rule?`min. ${rule.min}`:"pl. 55","l");
     gS.append(fs);const verdict=el("p","note");verdict.hidden=true;gS.append(verdict);
-    const upS=()=>{const w=parseFloat(String(wIn.value).replace(",",".")),l=parseFloat(String(lIn.value).replace(",","."));
+    const upS=()=>{const w=toNum(wIn.value),l=toNum(lIn.value);
       if(w>0)d.w=Math.round(w*100)/100;else delete d.w;if(l>0)d.l=Math.round(l);else delete d.l;
       const v=sizeVerdict(rule,d.l);if(v){verdict.className="note "+v.cls;verdict.textContent=v.text;verdict.hidden=false}else verdict.hidden=true};
     wIn.oninput=upS;lIn.oninput=upS;upS();sh.append(gS);
@@ -2920,7 +2959,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     if(u){const im=document.createElement("img");im.alt="";im.src=u;im.onerror=()=>{if(l.photo.src&&im.src!==l.photo.src)im.src=l.photo.src};w.append(im)}
     else w.innerHTML=icoSvg("camera");return w}
   let lurePhotoOpen=null;
-  let lureEditOpen=null;
+  let lureEditOpen=null,lureEditEl=null; // the open form stays the same element when the list is drawn again: what is typed or marked in it is not lost
   // edit a lure in place; a new name can be carried over to the earlier catches with it (they store the lure by name)
   function lureEditForm(l){
     const f=el("form","lureform lure-edit");f.autocomplete="off";
@@ -2928,7 +2967,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const ty=el("select");ty.setAttribute("aria-label","Csali típusa");LURE_TYPES.forEach(([k,n])=>{const o=el("option",null,n);o.value=k;ty.append(o)});ty.value=l.type;
     const co=el("select");co.setAttribute("aria-label","Csali színe");const o0=el("option",null,"Szín (nem kötelező)");o0.value="";co.append(o0);
     LURE_COLORS.forEach(([k,n])=>{const o=el("option",null,n);o.value=k;co.append(o)});co.value=l.color||"";
-    const sz=el("input");sz.type="number";sz.inputMode="decimal";sz.min="1";sz.max="40";sz.step="0.5";sz.placeholder="cm";sz.setAttribute("aria-label","Méret (cm)");if(l.size)sz.value=l.size;
+    const sz=decField(el("input"),l.size);sz.placeholder="cm";sz.setAttribute("aria-label","Méret (cm)");
     const fo=el("select");fo.setAttribute("aria-label","Gumi formája");const f0=el("option",null,"Forma (nem kötelező)");f0.value="";fo.append(f0);
     LURE_FORMS.forEach(([k,n])=>{const o=el("option",null,n);o.value=k;fo.append(o)});fo.value=l.form||"";fo.className="lure-form";
     const showForm=()=>{fo.hidden=!FORM_TYPES.includes(ty.value)};ty.addEventListener("change",showForm);showForm();
@@ -2946,15 +2985,16 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     no.onclick=()=>{lureEditOpen=null;renderLureBox()};f.append(ok,no);
     f.onsubmit=e=>{e.preventDefault();const name=nm.value.trim().replace(/\s+/g," ");if(!name)return;
       if(lureBox().some(x=>x.id!==l.id&&norm(x.name)===norm(name))){toast("Ilyen nevű csali már van.");return}
-      const z=parseFloat(String(sz.value).replace(",","."));
+      const z=toNum(sz.value);
       const fishNames=state.species.filter(sp=>fish.has(canon(sp.name))).map(sp=>sp.name).concat((l.fish||[]).filter(n=>!state.species.some(sp=>canon(sp.name)===canon(n))));
-      store.updateLure(l.id,{name,type:ty.value,color:co.value||null,size:z>0?Math.round(z*10)/10:null,form:FORM_TYPES.includes(ty.value)&&fo.value||null,fish:fishNames},!!(carry&&carry.checked));
-      lureEditOpen=null;buzz("confirm");toast("Csali mentve")};
+      lureEditOpen=null;store.updateLure(l.id,{name,type:ty.value,color:co.value||null,size:z>0?Math.round(z*10)/10:null,form:FORM_TYPES.includes(ty.value)&&fo.value||null,fish:fishNames},!!(carry&&carry.checked));
+      buzz("confirm");toast("Csali mentve")};
     return f;
   }
   function renderLureBox(){
     const list=$("lureBoxList");if(!list)return;list.replaceChildren();const L=lureBox();
     $("lureBoxTitle").textContent="Csalitáram"+(L.length?" ("+L.length+")":"");
+    if(!lureEditOpen)lureEditEl=null;
     if(!L.length)list.append(el("div","empty","Még nincs csali felvéve. Írd be lent az elsőt: elég a neve és a típusa."));
     L.forEach(l=>{const r=el("div","myrow");
       const th=el("button","lthumb-btn");th.type="button";th.setAttribute("aria-label",(lureThumb(l)?"Fotó cseréje: ":"Fotó hozzáadása: ")+l.name);th.append(lureImg(l));
@@ -2967,7 +3007,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       t.onclick=()=>{lureEditOpen=lureEditOpen===l.id?null:l.id;lurePhotoOpen=null;renderLureBox()};
       const d=el("button","del","Törlés");d.type="button";d.setAttribute("aria-label",l.name+" törlése");
       d.onclick=()=>{const x=store.removeLure(l.id);if(x)toast(l.name+" törölve",{label:"Visszavonás",fn:()=>store.restoreLure(x)})};r.append(t,d);
-      if(lureEditOpen===l.id)r.append(lureEditForm(l));
+      if(lureEditOpen===l.id){if(!lureEditEl||lureEditEl.lure!==l.id){lureEditEl=lureEditForm(l);lureEditEl.lure=l.id}r.append(lureEditEl)}
       if(lurePhotoOpen===l.id){const m=el("div","lphoto-menu");
         const go=(label,src)=>{const b=el("button","btn-ghost",label);b.type="button";b.onclick=()=>pickPhoto(src,{lure:l.id});m.append(b)};
         go("📷 Fotó","camera");go("🖼 Galéria","gallery");
@@ -2979,7 +3019,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   }
   $("lureForm").addEventListener("submit",e=>{e.preventDefault();const name=$("lureName").value.trim().replace(/\s+/g," ");if(!name)return;
     if(lureBox().some(l=>norm(l.name)===norm(name))){toast("Ez a csali már szerepel a listán.");return}
-    const l={name,type:$("lureType").value};const c=$("lureColor").value;if(c)l.color=c;const z=parseFloat(String($("lureSize").value).replace(",","."));if(z>0)l.size=Math.round(z*10)/10;
+    const l={name,type:$("lureType").value};const c=$("lureColor").value;if(c)l.color=c;const z=toNum($("lureSize").value);if(z>0)l.size=Math.round(z*10)/10;
     store.addLure(l);$("lureName").value="";$("lureSize").value="";$("lureColor").value="";toast("Csali felvéve")});
 
   /* ---------- Kap-ás Kihívások: XP, levels, weekly streak, weekly quests, badges ----------
@@ -3478,10 +3518,9 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     wxTry=Date.now();
     // newest first; old catches without weather get it from the archive, a few dozen per start
     const todo=data.catches.filter(c=>c.wxPending||!c.wx||c.wx.key!==wxKey(c)).sort((a,b)=>a.at<b.at?1:-1);
-    let done=0;for(const c of todo.slice(0,40)){await ensureWx(c.id);if(++done%8===0)render()}
+    for(const c of todo.slice(0,40))await ensureWx(c.id);
     const wtodo=data.catches.filter(c=>!c.water||c.water.key!==waterKey(c)).sort((a,b)=>a.at<b.at?1:-1);
-    for(const c of wtodo.slice(0,40)){await ensureWater(c.id);if(++done%8===0)render()}
-    if(done)render();
+    for(const c of wtodo.slice(0,40))await ensureWater(c.id);
   }
   window.addEventListener("online",()=>retryPendingWx());
   /* ---------- river discharge (Open-Meteo Flood API, GloFAS model, m³/s): for anglers the trend matters, not the number ---------- */
@@ -3758,7 +3797,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   }
   function placePickerEl(){
     const box=el("div","wxpick");
-    const f=el("form","wxsearch");const inp=el("input");inp.type="search";inp.placeholder="Település, pl. Csongrád";inp.setAttribute("aria-label","Település keresése");inp.value=wxPick.q||"";
+    const f=el("form","wxsearch");const inp=el("input");inp.type="search";inp.placeholder="Település, pl. Csongrád";inp.setAttribute("aria-label","Település keresése");inp.value=wxPick.q||"";inp.oninput=()=>{if(wxPick)wxPick.q=inp.value};
     const go=el("button","btn-main","Keresés");go.type="submit";f.append(inp,go);box.append(f);
     const res=el("div","wxres");
     const choose=p=>{setWxPlace(p);wxPick=null;wxDay=0;today.data=null;loadToday(true)};
@@ -4392,6 +4431,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     groups.filter(g=>g&&g[1]&&g[1].length).forEach(([title,lines])=>{d.append(el("div","flabel",title));const ul=el("ul","why-list");lines.forEach(t=>ul.append(el("li",null,t.charAt(0).toUpperCase()+t.slice(1))));d.append(ul)});
     return d;
   }
+  let goalDraft=null; // the half filled goal form (type, fish, number): a tap on a button above it or the arriving forecast draws the page again
   function renderAngProfile(){
     const box=$("angProfBox");if(!box)return;box.replaceChildren();const P=angProfile();
     const pills=(label,items,isOn,toggle,aria)=>{box.append(el("div","flabel",label));const c=el("div","chips quick-pills");c.setAttribute("role","group");c.setAttribute("aria-label",aria||label);
@@ -4429,11 +4469,12 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       const ss=el("select");ss.setAttribute("aria-label","Halfaj");const o0=el("option",null,"bármelyik hal");o0.value="";ss.append(o0);
       state.species.forEach(s=>{const o=el("option",null,s.name);o.value=canon(s.name);ss.append(o)});
       const n=el("input");n.type="number";n.inputMode="numeric";n.min="1";n.max="9999";n.placeholder="szám";n.setAttribute("aria-label","Célszám");
-      const upd=()=>{const k=goalKinds().find(x=>x[0]===ks.value);ss.hidden=!k[3];n.placeholder=k[2]};ks.onchange=upd;upd();
+      if(goalDraft){[ks.value,ss.value,n.value]=goalDraft;if(ss.selectedIndex<0)ss.value=""}
+      const upd=()=>{const k=goalKinds().find(x=>x[0]===ks.value);ss.hidden=!k[3];n.placeholder=k[2]};upd();f.oninput=f.onchange=()=>{upd();goalDraft=[ks.value,ss.value,n.value]};
       const ok=el("button","btn-main","Cél hozzáadása");ok.type="submit";f.append(ks,ss,n,ok);
       f.onsubmit=e=>{e.preventDefault();const v=Math.round(+String(n.value).replace(",","."));if(!(v>0&&v<10000)){toast("Adj meg egy számot.");return}
         const k=goalKinds().find(x=>x[0]===ks.value),sp=k[3]&&ss.value||null;if(ks.value==="meret"&&!sp){toast("A méret-célhoz válassz halfajt.");return}
-        setAngProfile({goals:P.goals.concat({id:"g"+Date.now().toString(36),kind:ks.value,sp,n:v})});buzz("confirm");renderAngProfile();refreshAdvice()};
+        goalDraft=null;setAngProfile({goals:P.goals.concat({id:"g"+Date.now().toString(36),kind:ks.value,sp,n:v})});buzz("confirm");renderAngProfile();refreshAdvice()};
       box.append(f);
     }
     // feedback summary
@@ -4452,6 +4493,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const box=$("privacyBox");if(!box)return;box.replaceChildren();
     const ul=el("ul","w-list priv-list");
     ["A naplód, a fotóid és a csalitárad csak ezen a telefonon vannak (és a saját mentéseidben). A fejlesztő semmit nem kap meg belőlük.",
+     "Amit törölsz, az a telefonon még legfeljebb 30 napig megmarad, hogy vissza tudd hozni. Azonnal is végleg törölheted: Biztonsági mentés → Törölt vagy eltűnt fogások.",
      "Az időjárás a választott település alapján jön, soha nem kér helyet magától.",
      "A Közösségbe csak az kerül, amit te osztasz meg, a bepipált mezőkkel. Pontos hely, koordináta, helynév soha."].forEach(t=>ul.append(el("li",null,t)));
     box.append(ul);
@@ -4665,13 +4707,13 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const ask=$("importAsk");ask.hidden=true;ask.replaceChildren();
     const drive=fromDrive,mk=()=>planImport(d,drive),plan=mk(),nUp=plan.upC.size+plan.upL.size,nCf=plan.conflicts.length;
     if(!plan.newC.length&&!plan.newSp.length&&!plan.newL.length&&!plan.newT.length&&!plan.enrichL.length&&!nUp&&!nCf){$("backupMsg").textContent=(drive?"A Drive-on":"Ebben a fájlban")+" nincs új fogás vagy csali, a naplód már mindent tartalmaz.";
-      if(drive){save();afterDriveMerge(d,plan.skipped)}return}
+      if(drive){save();clearHurt();afterDriveMerge(d,plan.skipped)}return}
     const what=[plan.newC.length?plan.newC.length+" új fogás":"",plan.newSp.length?plan.newSp.length+" új halfaj":"",plan.newL.length?plan.newL.length+" új csali":"",plan.newT.length?plan.newT.length+" horgászat":"",plan.enrichL.length?plan.enrichL.length+" csali kiegészítése (Mire jó?, forma)":"",
       nUp?nUp+" máshol módosított vagy kiegészített adat":""].filter(Boolean).join(", ");
     if(what)ask.append(el("span",null,drive?`A Drive-ról ${what} kerül a naplóba.${nUp?"":" A meglévő fogásaid nem változnak."}`:`A fájlból ${what} kerül a naplóba. A meglévő fogásaid nem változnak.`));
     // the plan is made again at the tap: the log may have changed while the question was open
     const run=how=>{ask.hidden=true;const p=mk();if(p.conflicts.length&&!how){askImport(d);return}
-      settle(p,how);applyImport(p);$("backupMsg").textContent="Visszatöltve"+(what?": "+what:"")+".";toast("Visszatöltve");if(drive)afterDriveMerge(d,p.skipped)};
+      settle(p,how);applyImport(p);clearHurt();$("backupMsg").textContent="Visszatöltve"+(what?": "+what:"")+".";toast("Visszatöltve");if(drive)afterDriveMerge(d,p.skipped)};
     const row=nCf?el("div","btnrow"):ask;
     const btn=(cls,label,fn)=>{const b=el("button",cls,label);b.type="button";b.onclick=fn;row.append(b)};
     if(nCf){
@@ -4697,7 +4739,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     zipBusy=true;renderAutoBk();ANDROID.zipToFolder(zipJson(),zipName(),!!auto);
   }
   function maybeAutoBackup(){
-    if(!hasZip()||!ANDROID.backupFolder()||!data.catches.length)return;
+    if(!hasZip()||!ANDROID.backupFolder()||!data.catches.length||hurt)return;
     const i=autoInfo();if(i.ts&&Date.now()-i.ts<WEEK)return;if(i.failTs&&Date.now()-i.failTs<864e5)return; // after a failure: retry the next day
     backupNow(true);
   }
@@ -4775,6 +4817,67 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     btn("no","Később",()=>{lsSet(NUDGE_KEY,Date.now()+14*864e5);renderBkNudge()});
     box.append(row);
   }
+  /* ---------- deleted or lost (Android) ----------
+     The app puts the log away as it was: before the first save of a day, and before a save that leaves a record out (LogStore.java). What those states
+     have and the log does not is listed here and can be put back, pictures and all, for 30 days. */
+  let lost=null; // null: not looked for, "wait", or {species,catches,lures,trips,when}
+  function findLost(){lost="wait";renderLost();try{ANDROID.findLost()}catch(e){lost=null;renderLost()}}
+  window.__fnLost=r=>{
+    const l=k=>Array.isArray(r&&r[k])?r[k].filter(x=>x&&x.id):[];
+    lost={species:l("species"),catches:l("catches").filter(LOG_LISTS.catches),lures:l("lures").filter(LOG_LISTS.lures),trips:l("trips").filter(LOG_LISTS.trips),when:r&&r.when||{}};renderLost()};
+  // what is still missing now; a lure is there if the box has one of that name
+  function lostNow(){
+    const have=new Set(data.catches.map(c=>c.id)),box=new Set(lureBox().flatMap(l=>[l.id,norm(l.name)])),sp=new Set(lost.species.map(s=>s.id)),by=(a,b)=>(lost.when[b.id]||0)-(lost.when[a.id]||0);
+    return{catches:lost.catches.filter(c=>!have.has(c.id)&&sp.has(c.sp)).sort((a,b)=>by(a,b)||(a.at<b.at?1:-1)),lures:lost.lures.filter(l=>!box.has(l.id)&&!box.has(norm(l.name))).sort(by)}}
+  function bringBack(catches,lures){
+    const need=new Set(catches.map(c=>c.sp)),plan=planImport({species:lost.species.filter(s=>need.has(s.id)),catches,lures,trips:lost.trips});
+    applyImport(plan);const n=plan.newC.length,m=plan.newL.length;
+    toast("Visszahoztam: "+[n?n+" fogás":"",m?m+" csali":""].filter(Boolean).join(", ")+".");
+    if(hurt&&!lostNow().catches.length)clearHurt();renderLost();
+  }
+  function renderLost(){
+    const box=$("lostBox");box.hidden=!(ANDROID&&ANDROID.findLost);if(box.hidden)return;box.replaceChildren();
+    const btn=(to,cls,label,fn)=>{const b=el("button",cls,label);b.type="button";b.onclick=fn;to.append(b);return b},row=el("div","btnrow");
+    const L=lost&&lost!=="wait"?lostNow():null,n=L?L.catches.length:0,m=L?L.lures.length:0;
+    box.append(el("b",null,"Törölt vagy eltűnt fogások"));
+    if(!L){
+      box.append(el("p","hint","Az app 30 napig megőrzi a telefonon, ami a naplóból kikerül, a fotókkal együtt. Ha valami hiányzik, innen visszahozhatod."));
+      btn(row,"btn-ghost",lost?"Keresem…":"Megnézem, mi hiányzik",findLost).disabled=!!lost;box.append(row);return}
+    if(!n&&!m){box.append(el("p","hint","A korábbi állapotokban sincs olyan fogás vagy csali, ami most ne lenne meg a naplódban."));btn(row,"btn-ghost","Keresés újra",findLost);box.append(row);return}
+    box.append(el("p","hint",[n?n+" fogás":"",m?m+" csali":""].filter(Boolean).join(" és ")+" volt korábban a naplódban, ami most nincs benne."));
+    const list=el("div","lost"),name=c=>(lost.species.find(s=>s.id===c.sp)||{}).name||"Fogás",SHOW=20;
+    const line=(img,a,b,fn)=>{const r=el("div","lost-r"),t=el("div");
+      if(img&&!img.startsWith("data:text")){const i=el("img");i.alt="";i.loading="lazy";i.src=img;i.onerror=()=>i.remove();r.append(i)}
+      t.append(el("b",null,a),el("span","hint",b));r.append(t);btn(r,"btn-ghost","Vissza",fn).setAttribute("aria-label",a+" visszahozása");list.append(r)};
+    L.catches.slice(0,SHOW).forEach(c=>line(coverOf(c),name(c)+((c.l?" · "+c.l+" cm":"")+(c.w?" · "+kg(c.w):"")).replace(/ (cm|kg)/g,"\u00a0$1"),fmtDate(c.at)+(c.place&&c.place.name?" · "+c.place.name:""),()=>bringBack([c],[])));
+    L.lures.slice(0,SHOW).forEach(l=>line(l.photo&&(l.photo.thumb||l.photo.src),l.name,"csali",()=>bringBack([],[l])));
+    box.append(list);
+    const more=Math.max(0,n-SHOW)+Math.max(0,m-SHOW);if(more)box.append(el("p","hint","És még "+more+"."));
+    if(n+m>1)btn(row,"btn-main","Mind vissza ("+(n+m)+")",()=>bringBack(L.catches,L.lures));
+    if(!hurt)btn(row,"no","Végleg törlöm",()=>{if(!confirm("Biztos? Ami most nincs a naplódban, azt utána innen már nem lehet visszahozni, és a fotói is törlődnek a telefonról."))return;
+      // their pictures go at once, unless something in the log shows the same one
+      const pics=(cs,ls)=>cs.flatMap(mediaOf).concat(ls.filter(l=>l.photo).map(l=>l.photo)),used=new Set(fileUris(pics(data.catches,lureBox())));
+      try{ANDROID.forgetLost()}catch(e){}dropFiles(pics(L.catches,L.lures).filter(m=>!fileUris([m]).some(u=>used.has(u))));lost=null;renderLost();sweepFiles();toast("Végleg törölve.")});
+    box.append(row);
+  }
+  /* part of the log was damaged (readLogText): what is readable is in use, the original is set aside; the backups wait for the user's decision */
+  function renderHurt(){
+    const box=$("hurtBox");box.hidden=!hurt;box.replaceChildren();if(!hurt)return;
+    const t=el("div","bkn-t"),x=el("div"),states=!!(ANDROID&&ANDROID.findLost);t.append(mkIc("shield"));x.append(el("b",null,"A naplód egy része megsérült."),
+      el("p",null,(hurt.n?hurt.n+" fogást vissza tudtam olvasni.":"Fogást nem tudtam visszaolvasni belőle.")+" A sérült eredetit félretettem, nem írtam felül. "+(states?"A hiányzó fogások a korábbi állapotokból vagy egy mentésből pótolhatók.":"Ha van mentésed, állítsd vissza: pótolja, ami hiányzik.")+
+        " Amíg nem döntöttél, az automatikus mentések állnak, hogy a jó mentésed megmaradjon."));
+    t.append(x);box.append(t);const row=el("div","btnrow");
+    const btn=(cls,label,fn)=>{const b=el("button",cls,label);b.type="button";b.onclick=fn;row.append(b)};
+    if(states)btn("btn-main","Megnézem, mi hiányzik",()=>{goSettings("lostBox");findLost()});
+    if(gAcct().email)btn(states?"btn-ghost":"btn-main","Visszaállítás a Drive-ról",()=>{go("more");driveRestore()});
+    btn(states||gAcct().email?"btn-ghost":"btn-main","Visszaállítás mentésből",()=>{go("more");$("restoreBtn").click()});
+    btn("btn-ghost","Sérült napló mentése fájlba",()=>{const name="fogasnaplo-serult-"+ymd(new Date(hurt.at))+".json";
+      if(!hurt.raw&&ANDROID&&ANDROID.saveBrokenLog){ANDROID.saveBrokenLog(name);return}
+      const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([hurt.raw||""],{type:"application/json"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
+    btn("no","Maradjon így",()=>{if(confirm("Biztos? Ezután a mostani állapot kerül a mentésekbe is, és a hiányzó fogások fotói később törlődnek a telefonról."))clearHurt()});
+    box.append(row);
+  }
+  function clearHurt(){if(!hurt)return;hurt=null;try{localStorage.removeItem(HURT_KEY)}catch(e){}renderHurt();renderLost();renderGAcct();driveSyncSoon(5000)}
   /* ---------- Google account + Drive backup (Android, MainActivity/DriveSync): every photo and video, full size ---------- */
   const GINFO_KEY="fogasnaplo.gdrive",GVIDEO_KEY="fogasnaplo.gvideo";
   const hasGoogle=()=>!!(ANDROID&&ANDROID.googleSignIn);
@@ -4783,7 +4886,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   function setGInfo(o){try{localStorage.setItem(GINFO_KEY,JSON.stringify(o))}catch(e){}}
   const videosOnMobile=()=>{try{return localStorage.getItem(GVIDEO_KEY)==="1"}catch(e){return false}};
   let gLive=null,driveT=null; // the state of the running sync / restore (not kept)
-  function driveSyncNow(){clearTimeout(driveT);driveT=null;if(hasGoogle()&&gAcct().email)try{ANDROID.driveSync(videosOnMobile())}catch(e){}}
+  function driveSyncNow(){clearTimeout(driveT);driveT=null;if(hasGoogle()&&gAcct().email&&!hurt)try{ANDROID.driveSync(videosOnMobile())}catch(e){}}
   const driveSyncSoon=ms=>{if(!hasGoogle())return;clearTimeout(driveT);driveT=setTimeout(driveSyncNow,ms||20000)};
   function driveRestore(){gLive={state:"restoring",done:0,total:0};renderGAcct();try{ANDROID.driveRestore()}catch(e){}}
   window.__fnDrive=function(r){
@@ -4818,6 +4921,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     let msg,cls=null;
     if(gLive&&gLive.state==="syncing")msg=`Feltöltés a Drive-ra… ${gLive.done}/${gLive.total} fájl`;
     else if(gLive&&gLive.state==="restoring")msg=gLive.total?`Letöltés a Drive-ról… ${gLive.done}/${gLive.total} fájl`:"Letöltés a Drive-ról…";
+    else if(hurt){msg="A Drive-mentés áll, amíg a sérült naplóról nem döntöttél (a lap tetején), hogy a jó mentésed megmaradjon.";cls="warn"}
     else if(i.state==="remote"&&i.bad){msg="A Drive-on lévő mentés sérült, nem olvasható. Nem írom felül. Készíthetek mellé új mentést erről a telefonról, a régi fájl is megmarad.";cls="warn"}
     else if(i.state==="remote"&&i.shrunk){msg=`A Drive-on mentett fogások közül ${i.gone} hiányzik erről a telefonról, ezért nem mentettem rá. Ha nem te törölted, töltsd vissza.`;cls="warn"}
     else if(i.state==="remote"){msg=i.newer?`A Drive-on egy másik telefonról újabb mentés van (${i.catches} fogás). Töltsd le és fésüld össze, utána mentek tovább.`:
@@ -4835,7 +4939,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     if(i.state==="remote"&&i.bad)btn("btn-main","Új mentés készítése mellé",keepBoth).disabled=!!gLive;
     else if(i.state==="remote")btn("btn-main","Visszaállítás a Drive-ról",driveRestore).disabled=!!gLive; // no second restore while one runs
     else if(i.state==="needsLogin")btn("btn-main","Bejelentkezés",()=>ANDROID.googleSignIn());
-    else btn("btn-main","Mentés most",driveSyncNow).disabled=!!gLive;
+    else btn("btn-main","Mentés most",driveSyncNow).disabled=!!gLive||!!hurt;
     if(i.state!=="remote")btn("btn-ghost","Visszaállítás a Drive-ról",driveRestore).disabled=!!gLive;
     if(i.state==="remote"&&i.shrunk&&!i.bad)btn("btn-ghost","Én töröltem, mentsd így",keepBoth).disabled=!!gLive;
     btn("no","Kijelentkezés",()=>{if(confirm("Kijelentkezel a Google-fiókból? A Drive-on lévő mentésed megmarad, de ez a telefon nem ment oda tovább."))ANDROID.googleSignOut()});
@@ -4862,7 +4966,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     step();
   }
   function sweepFiles(){
-    if(!ANDROID||!ANDROID.cleanup||!loadedOk||!data.catches.length)return;
+    if(!ANDROID||!ANDROID.cleanup||!loadedOk||!data.catches.length||hurt)return;
     const keep=new Set();data.catches.forEach(c=>fileUris(mediaOf(c).concat(c.photo?[c.photo]:[])).forEach(u=>keep.add(u)));
     lureBox().forEach(l=>{if(l.photo)fileUris([l.photo]).forEach(u=>keep.add(u))});if(ed)fileUris(mediaOf(ed.draft)).forEach(u=>keep.add(u));
     try{ANDROID.cleanup(JSON.stringify([...keep]))}catch(e){}
@@ -4881,7 +4985,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   window.__fnGo=t=>{if(TABS.includes(t))go(t)};
 
   state.catches=data.catches.slice();closeOldTrip();sync();
-  renderAutoBk();renderGAcct();applySeason();applyTheme();
+  renderAutoBk();renderGAcct();renderHurt();renderLost();applySeason();applyTheme();
   if(data.catches.length)driveSyncSoon(5000);
   maybeWelcome();reopenEditor();
   if(ANDROID&&ANDROID.takeCrashes)try{const t=ANDROID.takeCrashes();if(t)t.split("\n").filter(Boolean).forEach(x=>window.__fnLogError&&window.__fnLogError("Natív: "+x,"MainActivity"))}catch(e){}

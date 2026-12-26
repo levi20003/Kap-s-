@@ -46,7 +46,7 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 | 3.2 | 🖼 Galéria: jelölj ki 3 képet egyszerre | Mind a három megjelenik a rácsban |
 | 3.3 | 🎥 Videó: vegyél fel 10 mp-et | Megjelenik egy előnézet ▶ jellel és a hossz (0:10) |
 | 3.4 | Galéria: válassz egy videót | A videó bekerül, a hossza és az előnézet helyes |
-| 3.5 | Távolíts el egy elemet a „×”-szel | Eltűnik; mentés után a fájl is törlődik a telefonról |
+| 3.5 | Távolíts el egy elemet a „×”-szel | Eltűnik a fogásról; a fájl legfeljebb 30 napig még a telefonon marad, hogy a fogás korábbi állapota visszahozható legyen |
 | 3.6 | Mentsd a fogást, koppints rá a listán | Megtekintő kártya nyílik: lapozható képek, a videó lejátszóval; **nem** szerkesztő nyílik |
 | 3.7 | Játszd le a videót a kártyán | Hang és kép megy, a lejátszó vezérlői működnek |
 | 3.8 | „Szerkesztés” gomb a kártyán | Megnyílik a szerkesztő; Mégse után vissza a kártyára |
@@ -92,6 +92,9 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 | 6.4 | Hagyd 7+ napig az automatikus mentést (vagy módosítsd az óra dátumát) | A mappában megjelenik a heti `fogasnaplo-ÉÉÉÉ-HH-NN.zip`; legfeljebb 4 marad |
 | 6.5 | **Visszaállítás** egy másik/tiszta telefonon vagy az app törlése után | Megerősítést kér, majd a fogások és fotók visszajönnek, a meglévőt nem írja felül |
 | 6.6 | Mentés → az app törlése → telepítés újra → Visszaállítás (a Play-es verzióra váltás próbája) | Minden fogás és fotó visszajön; ezt a Play aláírás-átmenet előtt kötelező kipróbálni |
+| 6.7 | Rögzíts egy **próba** fogást fotóval, várj egy percet, töröld, és várd meg, míg a „Visszavonás” sáv eltűnik. Zárd be az appot, nyisd újra, majd Profil → Biztonsági mentés → Törölt vagy eltűnt fogások → „Megnézem, mi hiányzik” | A törölt próba fogás a listában van, a fotójával |
+| 6.8 | „Vissza” a sorában | A fogás minden adatával és fotójával visszakerül a naplóba, a fogások száma eggyel nő |
+| 6.9 | Töröld újra a próba fogást, majd ugyanott „Végleg törlöm” | Rákérdez; igen után a lista üres, a próba fogás többé nem hozható vissza, a többi fogás és fotó sértetlen |
 
 ## 7. Tilalmak, értesítések, időjárás
 
@@ -113,6 +116,8 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 | 8.4 | Statisztika → Kihívások | Heti kihívás, a hónap hala, az évszak kihívása („Új” jelzés 3 napig), egyéni céljaid, heti összefoglaló, szezonális események, mérföldkő- és ritka fogás jelvények; az XP-szám nem változott a frissítés előtti állapothoz képest |
 | 8.5 | Profil → Értesítések → Kihívások és heti összefoglaló | Alapból mind ki; a heti összefoglaló hétfő 8-kor csak akkor jön, ha volt fogásod; kikapcsolva semmi nem jön |
 | 8.6 | Napló → Fogások, sok fogással (vagy egy nagy mentés visszaállítása után): görgetés végig, keresés gépelése | Az első sorok azonnal látszanak, a lista végig görgethető (a többi sor a háttérben töltődik), a keresés gépelés közben nem akad, kis szünet után szűr |
+| 8.7 | Fogás szerkesztése, a súly mezőbe: 2,4 | A fogás 2,4 kg (nem 24), akkor is, ha a telefon nyelve angol |
+| 8.7b | Indítás után azonnal: Profil → Csalitáram → egy csali neve → írd át a nevét, válassz színt, és várj fél percet | Amit beírtál, megmarad, és a billentyűzet sem záródik be, akkor sem, ha közben megjön az időjárás; ugyanígy a félig beírt cél (Profil → Céljaim) |
 
 ## 9. Automatikus frissítés (csak a tesztappnál)
 

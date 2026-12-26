@@ -9,9 +9,9 @@ const server = require('http').createServer((req, res) => {
   const f = path.join(ASSETS, decodeURIComponent(new URL(req.url, 'http://x').pathname));
   if (!f.startsWith(ASSETS) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res);
-}).listen(47821, '127.0.0.1');
+}).listen(17821, '127.0.0.1');
 server.unref();
-const PAGE = process.env.TEST_FILE_URL ? 'file://' + ASSETS + '/index.html' : 'http://127.0.0.1:47821/index.html';
+const PAGE = process.env.TEST_FILE_URL ? 'file://' + ASSETS + '/index.html' : 'http://127.0.0.1:17821/index.html';
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'fn-'));
 const TH = 'data:image/jpeg;base64,' + 'A'.repeat(4000);
 const seed = {species:[{id:'s1',name:'Csuka'},{id:'s2',name:'Süllő'}],
@@ -118,13 +118,17 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
     many.forEach(c => c.at = new Date(Math.min(c.at, Date.now() - 60000)).toISOString());
     await q.addInitScript(d => localStorage.setItem('fogasnaplo.v1', JSON.stringify(d)), { species: [{ id: 's1', name: 'Csuka' }, { id: 's2', name: 'Süllő' }], catches: many });
     await q.goto(PAGE); await q.waitForTimeout(400);
-    await q.evaluate(() => window.__fnGo('list'));
-    const at0 = await q.locator('#catchList .citem').count(); await q.waitForTimeout(600);
-    ok(at0 >= 100 && at0 < 420 && await q.locator('#catchList .citem').count() === 420, 'hosszú lista: először 100 sor, utána darabokban mind (' + at0 + ' → 420)');
-    await q.locator('#catchSearch').fill('Süllő'); await q.waitForTimeout(80);
-    ok((await q.locator('#listTitle').textContent()) === 'Idei fogások (420)', 'keresés: gépelés közben nem rajzol újra minden betűre');
-    await q.waitForTimeout(700);
-    ok((await q.locator('#listTitle').textContent()) === 'Idei fogások (140)' && await q.locator('#catchList .citem').count() === 140, 'keresés: a szünet után szűr, a régi lista maradéka nem kerül vissza');
+    // counted inside the page: from outside a busy machine sees the list only later, and the weather arriving in the background redraws it meanwhile
+    const L = await q.evaluate(async () => {
+      const rows = () => document.querySelectorAll('#catchList .citem').length, title = () => document.getElementById('listTitle').textContent, until = async (f, ms) => { const t = performance.now(); while (!f() && performance.now() - t < ms) await new Promise(r => setTimeout(r, 10)); return f() };
+      window.__fnGo('list'); const first = rows(), all = await until(() => rows() === 420, 8000), i = document.getElementById('catchSearch');
+      i.value = 'Süllő'; i.dispatchEvent(new Event('input', { bubbles: true })); const typing = title();
+      const found = await until(() => title() === 'Idei fogások (140)' && rows() === 140, 8000); let most = 0;
+      for (const t = performance.now(); performance.now() - t < 400;) { most = Math.max(most, rows()); await new Promise(r => setTimeout(r, 10)) }
+      return { first, all, typing, found, most, title: title() } });
+    ok(L.first === 100 && L.all, 'hosszú lista: először 100 sor, utána darabokban mind (' + L.first + ' → 420)');
+    ok(L.typing === 'Idei fogások (420)', 'keresés: gépelés közben nem rajzol újra minden betűre');
+    ok(L.found && L.most === 140 && L.title === 'Idei fogások (140)', 'keresés: a szünet után szűr, a régi lista maradéka nem kerül vissza' + (L.found && L.most === 140 ? '' : ' (' + JSON.stringify(L) + ')'));
     await cx.close();
   }
   // kept / released and the daily limit (fresh page, normal storage)
@@ -308,7 +312,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
     ok(eve && eve[1] + ':' + eve[2] === '17:44' && mins >= 25 && mins <= 45, 'esti rablás: napnyugtától kb. fél óra (' + (eve && eve[0]) + ')');
     ok(await q.locator('#today .wx-explain').count() === 1 && (await q.locator('#today .wx-explain').textContent()).includes('hektopascal'), 'Részletek: magyarázat az értékelésről és a hPa-ról');
     await q.locator('#wxPlaceBtn').click();
-    await q.locator('#today .wxsearch input').fill('Csongrád'); await q.locator('#today .wxsearch button').click(); await q.waitForTimeout(300);
+    await q.locator('#today .wxsearch input').fill('Csongrád'); await q.evaluate(() => { document.activeElement.blur(); window.__fnGo('home') }); await q.locator('#today .wxsearch button').click(); await q.waitForTimeout(300); // drawn again in between: what is typed stays
     await q.locator('#today .wxopt', { hasText: 'Csongrád' }).first().click(); await q.waitForTimeout(400);
     ok((await q.locator('#wxPlaceBtn').innerText()).includes('Csongrád') && wxUrl.includes('latitude=46.710') && await q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.wxplace')).name) === 'Csongrád', 'kézi hely: keresés után arra frissül, és megjegyzi');
     for (const w of [360, 412]) { await q.setViewportSize({ width: w, height: 800 }); await q.waitForTimeout(100);
@@ -834,6 +838,63 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
     ok((await q.evaluate(() => window.__m.writes.length)) > before && (await q.locator('#saveWarn').innerText()).includes('tartalék'),
       'adatbiztonság: megtelt tárhelynél azonnal a belső másolatba ment, és ezt írja ki');
     await ctx.close();
+    // 3b) a damaged log: the app starts, uses what is readable, and nothing overwrites the original
+    {
+      const full = mk(6, 100); full.catches.forEach((c, i) => { c.note = 'süllő { "id": ' + i + ' \\ ]'; c.photo = { src: 'file:///data/photos/p' + i + '.jpg' }; }); full.lures = [{ id: 'l1', name: 'Gumi' }];
+      const raw = JSON.stringify(full), cut = raw.slice(0, raw.indexOf('"id":"m4"') + 40), hole = raw.replace('"id":"m2","sp":"s1"', '"id":"m2","sp""s1"');
+      const broken = JSON.stringify({ ...full, species: [null, ...sp], catches: [null, { id: 'x' }, { ...full.catches[0], id: 'y', at: 'tegnap' }, ...full.catches.slice(0, 2)] });
+      const open = async (local, files, drive) => { const c = await b.newContext(); await c.route('https://**/*', r => r.abort()); const page = await c.newPage(); page.on('pageerror', e => errs.push(e.message));
+        await c.addInitScript(([local, files, drive]) => { if (!localStorage.getItem('__x')) { localStorage.setItem('__x', '1'); if (local != null) localStorage.setItem('fogasnaplo.v1', local); }
+          window.__m = { kept: [], writes: [], sync: 0, sweep: 0, saved: null };
+          if (files != null) window.FogasnaploAndroid = { saveThumb() { return ''; }, cleanup() { window.__m.sweep++; }, getLocation() {}, readLog() { return files; }, writeLog(j) { window.__m.writes.push(j); return true; },
+            keepBrokenLog(t) { window.__m.kept.push(t); return true; }, saveBrokenLog(n) { window.__m.saved = n; }, googleSignIn() {}, googleAccount() { return drive ? '{"email":"x@y.hu"}' : '{}'; }, driveSync() { window.__m.sync++; }, driveRestore() { window.__m.restore = 1; } };
+        }, [local, files, drive]); await page.goto(PAGE); await page.waitForTimeout(400); return { c, page, log: () => page.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.v1'))) }; };
+      let r = await open(cut, null);
+      ok(await r.page.locator('#totalN').count() === 1 && (await r.page.locator('#hurtBox').innerText()).includes('4 fogást vissza tudtam olvasni'), 'sérült napló: a félbevágott naplóból az ép fogások visszajönnek, és szól');
+      await r.page.evaluate(() => window.__fnQuick({ sp: 's1', trusted: true })); await r.page.waitForTimeout(100);
+      ok((await r.log()).catches.length === 5 && await r.page.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.serult')).raw) === cut, 'sérült napló: mentés után is megvan az eredeti szöveg');
+      await r.page.reload(); await r.page.waitForTimeout(300);
+      ok(await r.page.locator('#hurtBox').isVisible() && (await r.log()).catches.length === 5, 'sérült napló: a figyelmeztetés újraindítás után is ott van');
+      await r.c.close();
+      r = await open(hole, null); ok((await r.page.locator('#hurtBox').innerText()).includes('5 fogást'), 'sérült napló: egy hibás rekord után a többi (és a csali) megmarad'); await r.c.close();
+      r = await open(broken, null); ok((await r.page.locator('#hurtBox').innerText()).includes('2 fogást') && await r.page.locator('.row').count() === 1, 'sérült napló: üres vagy dátum nélküli rekordok miatt nem áll le az app'); await r.c.close();
+      r = await open('null', null); ok(!(await r.page.locator('#hurtBox').isVisible()) && await r.page.evaluate(() => typeof window.__fnBack) === 'function', 'sérült napló: a „null” tartalom üres napló, nem hiba'); await r.c.close();
+      // Android: a good second copy wins without alarm; with both damaged the fuller one is read, Drive and the clean-up wait
+      r = await open(cut, raw); ok((await r.log()).catches.length === 6 && !(await r.page.locator('#hurtBox').isVisible()) && (await r.page.evaluate(() => window.__m.kept.length)) === 1, 'sérült napló: ép belső másolatból minden visszajön, a sérült eredeti félre van téve'); await r.c.close();
+      r = await open(raw.slice(0, 300), cut, true); await r.page.waitForTimeout(5400); const M = await r.page.evaluate(() => window.__m);
+      ok((await r.log()).catches.length === 4 && M.kept.length === 2 && M.kept.includes(cut), 'sérült napló: két sérült példányból a teljesebbet olvassa, mindkettőt félreteszi');
+      ok(M.sync === 0 && M.sweep === 0, 'sérült napló: amíg nincs döntés, nincs Drive-mentés és fotótakarítás');
+      await r.page.locator('#hurtBox button', { hasText: 'Sérült napló mentése' }).click(); ok(/^fogasnaplo-serult-.*json$/.test(await r.page.evaluate(() => window.__m.saved)), 'sérült napló: az eredeti fájlba menthető');
+      await r.page.locator('#hurtBox button', { hasText: 'Visszaállítás a Drive-ról' }).click(); await r.page.evaluate(j => window.__fnZipIn({ drive: true, logs: [j], md5: ['x'], photos: 'file:///p/', thumbs: 'file:///t/' }), raw);
+      await r.page.locator('#importAsk .btn-main').click(); await r.page.waitForTimeout(100);
+      ok((await r.log()).catches.length === 6 && !(await r.page.locator('#hurtBox').isVisible()), 'sérült napló: a Drive-mentés pótolja a hiányzókat, a figyelmeztetés eltűnik');
+      await r.c.close();
+      r = await open(cut, '', true); r.page.on('dialog', x => x.accept()); await r.page.evaluate(() => window.__fnGo('more'));
+      const saveNow = r.page.locator('#gAcct button', { hasText: 'Mentés most' }); ok(await saveNow.isDisabled() && (await r.page.locator('#gAcct').innerText()).includes('A Drive-mentés áll'), 'sérült napló: a Drive-mentés áll, és a Profil is megmondja, miért');
+      await r.page.locator('#hurtBox button', { hasText: 'Maradjon így' }).click(); await saveNow.click();
+      ok(!(await r.page.locator('#hurtBox').isVisible()) && await r.page.evaluate(() => window.__m.sync) === 1, 'sérült napló: „Maradjon így” után a Drive-mentés újra megy'); await r.c.close();
+    }
+    // 3c) deleted or lost catches: listed from the earlier states of the log (the native side is a made-up one here, see naplo.test.js for the real one)
+    {
+      ctx = await b.newContext({ viewport: { width: 320, height: 700 } }); await ctx.route('https://**/*', r => r.abort()); q = await ctx.newPage(); q.on('pageerror', e => errs.push(e.message)); const ask = []; let yes = false; q.on('dialog', d => { ask.push(d.message()); return yes ? d.accept() : d.dismiss(); });
+      const log = mk(3, 100); log.lures = [{ id: 'l1', name: 'Gumi' }]; const y = new Date().getFullYear();
+      const old = { species: [...sp, { id: 's9', name: 'Fogassüllő a legnagyobb névvel' }], lures: [{ id: 'l1b', name: 'gumi' }, { id: 'l2', name: 'Nagyon hosszú nevű wobbler a régi dobozból, piros hátú', type: 'minnow' }], trips: [],
+        catches: [...Array.from({ length: 23 }, (_, i) => ({ id: 'x' + i, sp: i ? 's1' : 's9', at: new Date(y, 0, 1, i).toISOString(), y, l: 30 + i, w: 1.25, media: [{ src: 'file:///data/photos/x' + i + '.jpg', thumb: 'file:///data/thumbs/x' + i + '.jpg' }], place: { name: 'Alsó-Tisza, a nagy kanyar alatti kövezés', lat: 46.2, lng: 20.1 } })), { id: 'm0', sp: 's1', at: log.catches[0].at, y }, { id: 'rossz', sp: 's1', at: 'tegnap' }, null], when: { x5: 9e12 } };
+      await ctx.addInitScript(([log, old]) => { if (!localStorage.getItem('__x')) { localStorage.setItem('__x', '1'); localStorage.setItem('fogasnaplo.welcome', '1'); localStorage.setItem('fogasnaplo.v1', JSON.stringify(log)); }
+        window.__m = { forgot: 0, sweep: 0, dropped: [] }; window.FogasnaploAndroid = { saveThumb() { return ''; }, cleanup() { window.__m.sweep++; }, deletePhoto(u) { window.__m.dropped.push(u.split('/data/')[1]); }, getLocation() {}, readLog() { return ''; }, writeLog() { return true; }, findLost() { window.__m.asked = 1; }, forgetLost() { window.__m.forgot++; } }; window.__old = old; }, [log, old]);
+      await q.goto(PAGE); await q.waitForTimeout(300); await q.evaluate(() => window.__fnGo('more')); const L = q.locator('#lostBox'), rows = q.locator('#lostBox .lost-r'), n = () => q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.v1')));
+      ok((await L.innerText()).includes('30 napig') && await rows.count() === 0, 'törölt fogások: alapból csak egy gomb, magától nem keres');
+      await L.locator('button').click(); ok(await L.locator('button').isDisabled() && await q.evaluate(() => window.__m.asked) === 1, 'törölt fogások: amíg keres, a gomb nem nyomható'); await q.evaluate(() => window.__fnLost(window.__old));
+      ok((await L.innerText()).includes('23 fogás és 1 csali') && await rows.count() === 21 && (await L.innerText()).includes('És még 3.'), 'törölt fogások: csak az látszik, ami most hiányzik; hibás és meglévő rekord nem');
+      ok(/35\scm/.test(await rows.first().innerText()) && await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'törölt fogások: a legutóbb törölt elöl, 320 px-en sem lóg ki');
+      await rows.first().locator('button').click(); let l = await n(); ok(l.catches.length === 4 && l.catches.some(c => c.id === 'x5' && c.place && c.w === 1.25), 'törölt fogások: egy koppintásra visszajön minden adatával');
+      await L.locator('.no').click(); ok(ask.length === 1 && await q.evaluate(() => window.__m.forgot) === 0 && await rows.count() === 21, 'törölt fogások: a végleges törlés rákérdez, nemre semmi sem történik');
+      await L.locator('.btn-main').click(); l = await n(); ok(l.catches.length === 26 && l.lures.length === 2 && l.species.some(s => s.id === 's9') && (await L.innerText()).includes('sincs olyan fogás'), 'törölt fogások: „Mind vissza” a halfajt és a csalit is pótolja, utána nincs mit visszahozni');
+      await q.evaluate(() => { const o = window.__old.catches; o[0].id = 'uj'; o[1].id = 'uj2'; o[1].media[0] = { src: 'file:///data/photos/uj2.jpg' }; window.__fnLost(window.__old); }); yes = true; await q.waitForFunction(() => window.__m.sweep > 0); const sw = await q.evaluate(() => window.__m.sweep); await L.locator('.no').click();
+      ok(await q.evaluate(() => window.__m.forgot) === 1 && await q.evaluate(() => window.__m.sweep) === sw + 1 && await rows.count() === 0, 'törölt fogások: igenre végleg törli, és a fotók takarítása is elindul');
+      ok((await q.evaluate(() => window.__m.dropped)).join() === 'photos/uj2.jpg', 'törölt fogások: a fotóik azonnal törlődnek, kivéve amit a napló még mutat (' + await q.evaluate(() => window.__m.dropped.join()) + ')');
+      await q.evaluate(() => { document.querySelector('#lostBox button').click(); window.__fnLost({}); }); ok((await L.innerText()).includes('sincs olyan fogás'), 'törölt fogások: sikertelen keresésnél sincs hiba'); await ctx.close();
+    }
     // 4) the nudge: 3+ catches and no copy off the phone -> Kezdőlap card; "Később" hides it; a backup folder makes it go away
     ctx = await b.newContext(); q = await ctx.newPage(); q.on('pageerror', e => errs.push(e.message));
     await q.addInitScript(l => localStorage.setItem('fogasnaplo.v1', l), JSON.stringify(mk(4)));
@@ -922,6 +983,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
     const rec = await q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.v1')).catches.find(c => c.l === 52));
     ok(rec && (await q.evaluate(() => window.__h)).includes('success') && (await q.locator('#toast').innerText()).includes('Új rekord! Balin, 52 cm') && await q.locator('canvas.confetti').count() === 0,
       'ünneplés: rekordnál dupla rezgés és „Új rekord!”; csökkentett mozgásnál konfetti nélkül');
+    // typed on the number keyboard: a number field drops the comma on a phone set to English, 2,4 kg became 24 kg
+    await q.locator('#list .row .plus').first().click(); await q.waitForTimeout(150);
+    await q.locator('#edW').pressSequentially('2,4'); await q.locator('#edL').pressSequentially('51'); await q.locator('#sheet .btn-main', { hasText: 'Mentés' }).click(); await q.waitForTimeout(150);
+    let kg = await q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.v1')).catches.find(c => c.l === 51)); ok(kg && kg.w === 2.4, 'súly: tizedesvesszővel beírva 2,4 kg, nem 24 (' + (kg && kg.w) + ')');
+    await q.evaluate(id => { const d = JSON.parse(localStorage.getItem('fogasnaplo.v1')); d.catches = d.catches.filter(c => c.id !== id); localStorage.setItem('fogasnaplo.v1', JSON.stringify(d)); }, kg.id); await q.reload(); await q.waitForTimeout(250);
     // swipe: left deletes (with undo), a short drag does nothing, right opens the editor
     await q.locator('.tabbar button[data-tab="list"]').click(); await q.waitForTimeout(150);
     const drag = async (sel, dx) => { const bx = await q.locator(sel).boundingBox(); const y = bx.y + bx.height / 2, x = bx.x + bx.width / 2;
@@ -978,15 +1044,41 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
     ok(await q.locator('#lureBoxList .lure-edit').count() === 1 && (await q.locator('#lureBoxList .lure-carry').innerText()).includes('2 korábbi fogásnál'), 'csali szerkesztése: a névre koppintva szerkesztő nyílik, a korábbi fogások számával');
     await q.locator('#lureEditName').fill('Popper'); await q.locator('#lureBoxList .lure-edit .btn-main').click(); await q.waitForTimeout(100);
     ok((await q.locator('#toast').innerText()).includes('Ilyen nevű csali már van'), 'csali szerkesztése: foglalt névre nem menti');
-    await q.locator('#lureEditName').fill('Spintail kék'); await q.locator('#lureBoxList .lure-edit select').nth(1).selectOption('sotet');
-    await q.locator('#lureBoxList .lure-edit input[type="number"]').fill('6.5'); await q.locator('#lureBoxList .lure-edit .btn-main').click(); await q.waitForTimeout(150);
+    await q.locator('#lureEditName').fill('Spintail kék'); await q.locator('#lureBoxList .lure-edit select').nth(1).selectOption('sotet'); await q.evaluate(() => { document.activeElement.blur(); window.__fnGo('more') });
+    ok(await q.locator('#lureEditName').inputValue() === 'Spintail kék' && await q.locator('#lureBoxList .lure-edit select').nth(1).inputValue() === 'sotet', 'csali szerkesztése: a háttérben érkező adat (újrarajzolás) nem dobja el, amit beírtál');
+    await q.locator('#lureBoxList .lure-edit input[inputmode="decimal"]').fill('6,5'); await q.locator('#lureBoxList .lure-edit .btn-main').click(); await q.waitForTimeout(150);
     let d = await q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.v1')));
     let l1 = d.lures.find(l => l.id === 'l1');
     ok(l1.name === 'Spintail kék' && l1.color === 'sotet' && l1.size === 6.5 && l1.type === 'spintail' && d.catches.every(c => c.lure === 'Spintail kék'), 'csali szerkesztése: név, szín, méret mentve, a korábbi fogásoknál is átírva');
+    ok(await q.locator('#lureBoxList .lure-edit').count() === 0, 'csali szerkesztése: mentés után a szerkesztő bezárul');
     await q.locator('#lureBoxList .lure-edit-btn').first().click(); await q.locator('#lureEditName').fill('Spintail 2'); await q.locator('#lureBoxList .lure-carry input').uncheck();
     await q.locator('#lureBoxList .lure-edit select').nth(1).selectOption(''); await q.locator('#lureBoxList .lure-edit .btn-main').click(); await q.waitForTimeout(150);
     d = await q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.v1'))); l1 = d.lures.find(l => l.id === 'l1');
     ok(l1.name === 'Spintail 2' && !('color' in l1) && d.catches.every(c => c.lure === 'Spintail kék'), 'csali szerkesztése: kikapcsolva a fogások nem változnak; a szín törölhető');
+    await ctx.close();
+  }
+  // what the app fills in by itself (the weather and the river of a dozen catches) takes nothing away from the user: not the text being typed, not the keyboard, not the button held down
+  {
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const q = await ctx.newPage(); q.on('pageerror', e => errs.push(e.message));
+    await q.addInitScript(() => { if (sessionStorage.getItem('s')) return; sessionStorage.setItem('s', 1); const catches = [];
+      for (let i = 0; i < 12; i++) { const at = new Date(Date.now() - (i + 1) * 36e5); catches.push({ id: 'c' + i, sp: 's1', at: at.toISOString(), y: at.getFullYear(), lure: 'Spintail' }); }
+      localStorage.setItem('fogasnaplo.v1', JSON.stringify({ species: [{ id: 's1', name: 'Balin' }], catches, lures: [{ id: 'l1', name: 'Spintail', type: 'spintail' }] })); });
+    let letWx, letRiver; const wx = new Promise(r => letWx = r), river = new Promise(r => letRiver = r); // the answers come when the test lets them
+    await q.route('https://**/*', async r => { if (!r.request().url().includes('flood-api')) { await wx; return r.abort(); }
+      await river; return r.fulfill({ contentType: 'application/json', body: JSON.stringify([{ daily: { time: ['a', 'b', 'c', 'd'], river_discharge: [5, 5, 5, 5] } }]) }); });
+    const all = k => q.waitForFunction(k => JSON.parse(localStorage.getItem('fogasnaplo.v1')).catches.every(c => c[k]), k, { timeout: 15000 });
+    await q.goto(PAGE); await q.evaluate(() => { window.__fnGo('more'); window.dispatchEvent(new Event('online')); window.__draws = 0;
+      new MutationObserver(() => window.__draws++).observe(document.getElementById('lureBoxList'), { childList: true }); });
+    await q.locator('#lureBoxList .lure-edit-btn').click(); await q.locator('#lureEditName').fill('Spin'); await q.evaluate(() => { window.__draws = 0; });
+    letWx(); await all('wxPending'); await q.waitForTimeout(900); await q.keyboard.type('tail kék');
+    const name = () => q.evaluate(() => { const i = document.getElementById('lureEditName'); return { v: i && i.value, on: document.activeElement === i, draws: window.__draws }; }), n1 = await name();
+    ok(n1.v === 'Spintail kék' && n1.on && n1.draws === 0, 'gépelés közben érkező időjárás: a szöveg, a mező és a billentyűzet is marad (' + JSON.stringify(n1) + ')');
+    await q.evaluate(() => document.activeElement.blur()); await q.waitForFunction(() => window.__draws > 0, null, { timeout: 5000 }).catch(() => {}); const n2 = await name();
+    ok(n2.draws === 1 && n2.v === 'Spintail kék', 'gépelés után: a 12 fogás válasza egyetlen újrarajzolás, a félig szerkesztett csali megmarad (' + JSON.stringify(n2) + ')');
+    const save = q.locator('#lureBoxList .lure-edit .btn-main'); await save.evaluate(e => e.scrollIntoView({ block: 'center' })); const r = await save.boundingBox();
+    await q.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await q.mouse.down(); letRiver(); await all('water'); await q.waitForTimeout(900); await q.mouse.up(); await q.waitForTimeout(150);
+    const d = await q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.v1')));
+    ok(d.lures[0].name === 'Spintail kék' && d.catches.length === 12 && d.catches.every(c => c.lure === 'Spintail kék' && c.water && c.wxPending), 'nyomva tartott gomb: a közben érkező adat nem nyeli el a koppintást, és az is megmarad');
     await ctx.close();
   }
   // "Mire jó?": a lure marked for a fish comes first in the advisor for that fish, with the reason; an imported list keeps the marks
@@ -1840,7 +1932,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
     ok(await q.locator('#toast').innerText() === 'A méret-célhoz válassz halfajt.', 'célok: méret-célhoz halfaj kell');
     await gf.locator('select').nth(1).selectOption('fogassüllő'); await gf.locator('button').click(); await q.waitForTimeout(100);
     await q.locator('#angProfBox .goalform select').first().selectOption('db'); await q.locator('#angProfBox .goalform select').nth(1).selectOption('fogassüllő');
-    await q.locator('#angProfBox .goalform input').fill('5'); await q.locator('#angProfBox .goalform button').click(); await q.waitForTimeout(100);
+    // the page is drawn again before the tap on the button, as when the forecast arrives: what is filled in stays
+    await q.locator('#angProfBox .goalform input').fill('5'); await q.evaluate(() => { document.activeElement.blur(); window.__fnGo('more') }); await q.locator('#angProfBox .goalform button').click(); await q.waitForTimeout(100);
     const goals = await q.locator('#angProfBox .goal').allInnerTexts();
     ok(goals.length === 2 && goals[0].includes('Eddigi legnagyobb: 61 cm') && goals[1].includes('2 / 5'), 'célok: a haladás a naplóból (61 cm, 2/5)');
     ok(await q.locator('#angProfBox .goal-bar').first().getAttribute('aria-valuenow') === '61', 'célok: haladásjelző');

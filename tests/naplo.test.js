@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
 const { compile } = require('./java');
 const crypto = require('crypto'), fs = require('fs'), http = require('http'), os = require('os'), path = require('path');
 const ROOT = path.resolve(__dirname, '..'), ASSETS = path.join(ROOT, 'app/src/main/assets'), JAVA = path.join(ROOT, 'app/src/main/java/hu/fogasnaplo/app');
-const WEB = 'http://127.0.0.1:47851', TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'kapas-naplo-'));
+const WEB = 'http://127.0.0.1:17851', TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'kapas-naplo-'));
 let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails++; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const sha = f => crypto.createHash('sha1').update(fs.readFileSync(f)).digest('hex');
@@ -37,7 +37,7 @@ function age(dir, uris) { const at = new Date(Date.now() - 72e5); for (const u o
     if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
     r.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' });
     if (f.endsWith('.html')) r.end(fs.readFileSync(f, 'utf8').replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '')); else fs.createReadStream(f).pipe(r); // the bridge below is a server
-  }).listen(47851, '127.0.0.1').unref();
+  }).listen(17851, '127.0.0.1').unref();
   const run = await compile([path.join(JAVA, 'LogStore.java'), path.join(__dirname, 'naplo/LogHarness.java')], path.join(TMP, 'out')), LOG = 'hu.fogasnaplo.app.LogHarness';
   const b = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
   const errs = []; let phones = 0;
@@ -61,6 +61,7 @@ function age(dir, uris) { const at = new Date(Date.now() - 72e5); for (const u o
         window.__n = { picks: [], gone: [], late: 0, swept: 0 };
         window.FogasnaploAndroid = { isNight: () => false, setTheme() {}, setReminders() {}, getLocation() {}, saveThumb: () => '', readLog: () => call('read'),
           writeLog: j => { if (any) call('own'); return call('write', j) === 'true'; }, keepOpen: j => { call('keepOpen', j); }, readOpen: () => call('open'),
+          findLost: () => { const r = JSON.parse(call('lost')); setTimeout(() => window.__fnLost(r), 0); }, forgetLost: () => { call('forget'); }, keepBrokenLog: s => call('broken', s) === 'true', saveBrokenLog() {},
           cleanup: j => { if (any) call('own'); call('cleanup', j); window.__n.swept++; }, deletePhoto: u => { window.__n.gone.push(u); call('delete', u); }, pickPhoto: s => { window.__n.picks.push(s); }, latePhoto: () => { window.__n.late++; } };
       }, { H, any: !!how.any });
     };
@@ -248,11 +249,50 @@ function age(dir, uris) { const at = new Date(Date.now() - 72e5); for (const u o
     await whole(t, all(await t.log()), 'szerkesztő elhagyása többféleképp', pics); await t.end();
   });
 
+  /* ---------- brought back: deleted by the user, or lost in any other way ---------- */
+  const lostList = async p => { await p.evaluate(() => { window.__fnGo('home'); window.__fnGo('more'); }); await p.locator('#lostBox button', { hasText: 'Megnézem, mi hiányzik' }).click(); await p.locator('#lostBox button', { hasText: 'Megnézem' }).waitFor({ state: 'detached' }); return p.locator('#lostBox .lost-r'); };
+  const remove = async (p, id) => { await openCatch(p, id); await p.locator('#sheet .danger-link').click(); await p.locator('#sheet .confirm .yes').click(); };
+  cases.push(async () => { // five of eighteen deleted, their pictures released by the page, the app stopped, the clean-up over: all five come back
+    let log; const t = await phone(d => log = makeLog(18, d)), p = await t.open(), pics = pictures(t.dir, log), want = all(log), five = want.slice(3, 8);
+    for (const id of five) await remove(p, id);
+    await p.waitForFunction(() => window.__n.gone.length >= 10, null, { timeout: 12000 }); // 6 s after the last one its pictures are given up, too
+    await t.kill(); const q = await t.open(); await swept(t); const rows = await lostList(q);
+    ok((await t.log()).catches.length === 13 && await rows.count() === 5 && (await rows.first().innerText()).includes('cm'), 'öt törölt fogás leállás és fotótakarítás után is látszik a „Törölt vagy eltűnt” listában');
+    await rows.first().locator('button').click(); ok((await t.log()).catches.length === 14 && await rows.count() === 4, 'egyenként is visszahozható');
+    await q.locator('#lostBox .btn-main', { hasText: 'Mind vissza (4)' }).click();
+    const l = await t.log(), own = c => JSON.stringify(Object.entries(c).filter(([k]) => !/^(wx|water)/.test(k)).sort()); // the weather and the river are the app's own business
+    ok(l.catches.every(c => own(c) === own(log.catches.find(x => x.id === c.id))), 'a visszahozott fogások minden adata a régi');
+    await whole(t, want, '18 fogásból 5 törölve, majd visszahozva', pics); await t.end();
+  });
+  cases.push(async () => { // a mistake of the app writes a log with three catches over the one with eighteen, to both places
+    let log; const t = await phone(d => log = makeLog(18, d)), p = await t.open(), pics = pictures(t.dir, log), want = all(log); await swept(t);
+    await p.evaluate(() => { const l = JSON.parse(localStorage.getItem('fogasnaplo.v1')); l.catches = l.catches.slice(0, 3); l.species = l.species.slice(0, 1); l.rev = Date.now() + 5; const s = JSON.stringify(l); localStorage.setItem('fogasnaplo.v1', s); window.FogasnaploAndroid.writeLog(s); });
+    const q = await t.open(); await swept(t); const n = (await t.log()).catches.length; await quick(t); await sleep(700); const rows = await lostList(q);
+    ok(n === 3 && await rows.count() === 15, `egy elképzelt hiba 18 fogásból 3-at hagy (${n}): a hiányzó 15 a korábbi állapotban megvan`);
+    await q.locator('#lostBox .btn-main', { hasText: 'Mind vissza' }).click(); await whole(t, all(await t.log()), 'a hiba után minden visszahozva', pics); ok(want.every(id => t.file().catches.some(c => c.id === id)) && t.file().species.length === 2, 'a hiba előtti 18 fogás és a törölt halfaj is megvan');
+    await t.end();
+  });
+  cases.push(async () => { // both copies are cut in half
+    let log; const t = await phone(d => log = makeLog(18, d)), p0 = await t.open(), pics = pictures(t.dir, log); await swept(t); await quick(t); await sleep(600);
+    const raw = JSON.stringify(await t.log()), cut = raw.slice(0, raw.indexOf('"id":"c5"') + 30); await t.flush(); await p0.close(); // (an open page would put the good log back)
+    t.disk.find(x => x.name === 'fogasnaplo.v1').value = cut; for (const f of ['naplo.json', 'naplo.prev.json']) fs.writeFileSync(path.join(t.dir, f), cut.slice(0, -40)); await t.kill();
+    const p = await t.open(); await p.waitForTimeout(1200);
+    ok(await p.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.serult')).n) === 5 && (await p.locator('#hurtBox').innerText()).includes('5 fogást vissza tudtam olvasni') && await p.evaluate(() => window.__n.swept) === 0, 'sérült napló: az ép fogások betöltve, szól, és addig nincs fotótakarítás');
+    await p.evaluate(() => { window.__fnQuick({ sp: 's1' }); window.__fnBack(); window.__fnGo('home'); }); await p.locator('#hurtBox .btn-main', { hasText: 'Megnézem, mi hiányzik' }).click(); await p.locator('#lostBox .btn-main', { hasText: 'Mind vissza' }).click();
+    ok(!await p.locator('#hurtBox').isVisible() && fs.readdirSync(path.join(t.dir, 'allapot')).filter(f => f.startsWith('serult-')).length === 2, 'sérült napló: a korábbi állapotból minden visszajön, a sérült eredetik félre vannak téve');
+    const back = all(await t.log()); ok(all(log).every(id => back.includes(id)) && back.length === 19, `sérült napló: mind a 18 korábbi fogás megvan, és az azóta rögzített is (${back.length})`); await whole(t, back, 'sérült napló után', pics); await t.end();
+  });
+  cases.push(async () => { // for good
+    let log; const t = await phone(d => log = makeLog(18, d)), p = await t.open(), want = all(log); p.on('dialog', d => d.accept()); await remove(p, want[2]); await remove(p, want[4]); await p.waitForFunction(() => window.__n.gone.length >= 4, null, { timeout: 12000 });
+    const pic = i => path.join(t.dir, `photos/p${i}.jpg`), had = fs.existsSync(pic(2)) && fs.existsSync(pic(4)); await lostList(p); await p.locator('#lostBox .no', { hasText: 'Végleg törlöm' }).click(); await quick(t); await quick(t); await t.kill(); const q = await t.open(); await swept(t); const rows = await lostList(q);
+    ok(had && await rows.count() === 0 && !fs.existsSync(pic(2)) && !fs.existsSync(pic(4)) && fs.existsSync(pic(3)), '„Végleg törlöm”: a két törölt fogás és a fotóik eltűnnek, a többi fotó megmarad'); await t.end();
+  });
+
   /* ---------- by chance: the same with random steps, against what the user has seen ---------- */
   const rnd = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   let steps = 0, runs = 0; const broken = [];
   async function chance(seed) {
-    const r = rnd(seed), how = [CLOSED, ALIVE, NAKED][seed % 3]; let log; const t = await phone(d => log = makeLog(18, d), how), pics = pictures(t.dir, log), done = []; await t.open();
+    const r = rnd(seed), how = [CLOSED, ALIVE, NAKED][seed % 3]; let log; const t = await phone(d => log = makeLog(18, d), how), pics = pictures(t.dir, log), done = [], out = new Map(); await t.open(); // out: deleted by the user, with the length it had
     const want = new Map(log.catches.map(c => [c.id, c.l])); // what the user has on the screen: the catches and their lengths
     const check = (l, where) => { for (const [id, len] of want) { const c = l.catches.find(c => c.id === id); if (!c || c.l !== len) return `${where}: ${!c ? 'hiányzó fogás' : 'régi hossz'} (${id})`; } if (l.catches.length !== want.size) return `${where}: ${l.catches.length} fogás ${want.size} helyett`; return ''; };
     let bad = '';
@@ -261,7 +301,7 @@ function age(dir, uris) { const at = new Date(Date.now() - 72e5); for (const u o
       if (x < .22) { done.push('fogás'); want.set(await quick(t), undefined); }
       else if (x < .3) { done.push('fogás fotóval'); want.set(await quickWithPhoto(t, p, 'r' + i, pics), undefined); }
       else if (x < .42) { done.push('hossz'); const len = 30 + Math.floor(r() * 90); await openCatch(p, pick); await p.locator('#edL').fill(String(len)); await p.locator('#sheet .btn-main', { hasText: 'Mentés' }).click(); want.set(pick, len); await p.evaluate(() => { window.__fnBack(); window.__fnGo('home'); }); }
-      else if (x < .5) { done.push('törlés'); await openCatch(p, pick); await p.locator('#sheet .danger-link').click(); await p.locator('#sheet .confirm .yes').click(); want.delete(pick); await p.evaluate(() => window.__fnGo('home'));
+      else if (x < .5) { done.push('törlés'); await openCatch(p, pick); await p.locator('#sheet .danger-link').click(); await p.locator('#sheet .confirm .yes').click(); out.set(pick, want.get(pick)); want.delete(pick); await p.evaluate(() => window.__fnGo('home'));
         const c = log.catches.find(c => c.id === pick); for (const m of (c && c.media) || []) { pics.delete(m.src); pics.delete(m.thumb); } for (const u of [...pics.keys()]) if (!c && !JSON.stringify(await t.log()).includes(u)) pics.delete(u); }
       else if (x < .62) { done.push('késői válasz'); const ps = t.pages.filter(p => !p.isClosed()); await late(ps[Math.floor(r() * ps.length)]); }
       else if (x < .84) { done.push('Vissza, újranyitás'); await back(t); await t.open(); bad = check(await t.log(), 'újranyitás után'); }
@@ -270,7 +310,9 @@ function age(dir, uris) { const at = new Date(Date.now() - 72e5); for (const u o
       if (!bad && x < .5) bad = check(t.file(), 'a fájlban');
     }
     if (!bad) { for (const p of t.pages) await late(p); await sleep(500); await t.kill(); await t.open(); await swept(t); const l = await t.log(); bad = check(l, 'a végén');
-      const gone = [...pics].filter(([u, h]) => { const f = path.join(t.dir, u.replace('file:///data/', '')); return !fs.existsSync(f) || sha(f) !== h; }).length; if (!bad && gone) bad = gone + ' képfájl hiányzik vagy sérült'; }
+      const gone = [...pics].filter(([u, h]) => { const f = path.join(t.dir, u.replace('file:///data/', '')); return !fs.existsSync(f) || sha(f) !== h; }).length; if (!bad && gone) bad = gone + ' képfájl hiányzik vagy sérült';
+      if (!bad) { const r = await t.page().evaluate(() => new Promise(done => { window.__fnLost = done; window.FogasnaploAndroid.findLost(); })); const miss = [...out].filter(([id, len]) => !r.catches.some(c => c.id === id && c.l === len));
+        if (miss.length) bad = miss.length + ' törölt fogás nem hozható vissza'; else if (r.catches.flatMap(c => c.media || []).some(m => !fs.existsSync(path.join(t.dir, m.src.replace('file:///data/', ''))))) bad = 'egy törölt fogás fotója nincs meg'; } }
     runs++; if (bad) broken.push(`#${seed} (${how.t}): ${bad} – ${done.join(', ')}`); await t.end();
   }
   const openCatch = async (p, id) => { const nth = await p.evaluate(id => { window.__fnGo('list'); const l = JSON.parse(localStorage.getItem('fogasnaplo.v1')).catches.slice().sort((a, b) => a.at < b.at ? 1 : -1); return l.findIndex(c => c.id === id); }, id);
@@ -278,14 +320,15 @@ function age(dir, uris) { const at = new Date(Date.now() - 72e5); for (const u o
   const RUNS = +process.env.RUNS || 24, FROM = +process.env.SEED || 1;
 
   /* ---------- LogStore.java alone ---------- */
-  cases.push(async () => { const p = run(LOG, 'check', path.join(TMP, 'check')); let out = ''; p.stdout.on('data', d => out += d); await new Promise(r => p.once('close', r));
-    const ls = out.split('\n').filter(Boolean); ls.forEach(l => ok(l.startsWith('OK'), l.slice(5))); ok(ls.length === 14, 'LogStore: minden ellenőrzés lefutott (' + ls.length + ')'); });
+  for (const [what, n] of [['check', 26], ['broken', 3]]) cases.push(async () => { const p = run(LOG, what, path.join(TMP, what)); let out = ''; p.stdout.on('data', d => out += d); await new Promise(r => p.once('close', r));
+    const ls = out.split('\n').filter(Boolean); ls.forEach(l => ok(l.startsWith('OK'), l.slice(5))); ok(ls.length === n, `LogStore (${what}): minden ellenőrzés lefutott (${ls.length})`); });
   // killed while saving without a pause: whatever it had reported as saved is there
+  // "shed": every one of these saves puts an earlier state away first
   const kills = []; const kill = async n => { const dir = path.join(TMP, 'kill' + n); let last = -1;
-    for (let i = 0; i < 4; i++) { const p = run(LOG, 'loop', dir); let out = ''; p.stdout.on('data', d => out += d); await line(p); await sleep(20 + (n * 37 + i * 53) % 160); p.kill('SIGKILL'); await new Promise(r => p.once('close', r));
-      const said = +out.trim().split('\n').pop(), q = run(LOG, 'serve', dir), port = await line(q), l = JSON.parse(await (await fetch(`http://127.0.0.1:${port}/read`, { method: 'POST' })).text()); q.kill();
-      kills.push(l.rev >= said && said > last && l.catches.length === 18); last = l.rev; } };
-  for (let n = 0; n < 6; n++) cases.push(() => kill(n));
+    for (let i = 0; i < 4; i++) { const p = run(LOG, n % 2 ? 'shed' : 'loop', dir); let out = ''; p.stdout.on('data', d => out += d); await line(p); await sleep(20 + (n * 37 + i * 53) % 160); p.kill('SIGKILL'); await new Promise(r => p.once('close', r));
+      const said = +out.trim().split('\n').pop(), q = run(LOG, 'serve', dir), port = await line(q), ask = async w => JSON.parse(await (await fetch(`http://127.0.0.1:${port}/${w}`, { method: 'POST' })).text()), l = await ask('read'), old = await ask('lost'); q.kill();
+      kills.push(l.rev >= said && said > last && l.catches.length === 18 && (n % 2 && l.rev > 0 ? old.catches.length >= 18 : !old.catches.length)); last = l.rev; } };
+  for (let n = 0; n < 8; n++) cases.push(() => kill(n));
 
   // four at a time
   const todo = cases.map((f, i) => [f, i + 1]); for (let s = FROM; s < FROM + RUNS; s++) todo.push([() => chance(s), 'véletlen ' + s]);

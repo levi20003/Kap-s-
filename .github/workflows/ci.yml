@@ -2,6 +2,7 @@
 # The real build only proves it works. The phone-testable APK is a separate app (hu.fogasnaplo.app.teszt, "Kapás")
 # that installs next to the real one; its CI-only key comes from the FOGASNAPLO_TESZT_SEED passphrase (fallback: Actions cache),
 # and version.json carries its certificate digest so the app can tell a key change from a normal update.
+# The test app on the phones updates itself from the "teszt" release, so a build gets there only when every test has passed (job "kozzetetel").
 name: CI
 
 on:
@@ -29,7 +30,7 @@ jobs:
   apk:
     runs-on: ubuntu-24.04 # pinned: ubuntu-latest moves to Ubuntu 26, the build was tested on 24.04
     permissions:
-      contents: write # publish the test build to the "teszt" release
+      contents: read
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -97,14 +98,84 @@ jobs:
           name: Fogasnaplo-TESZT-telefonra
           path: out/Fogasnaplo-TESZT.apk
           retention-days: 14
-      # stable link for the phone (no login, no zip), and what the test app's update check reads
-      - name: Publish test build to the "teszt" release
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/fejlesztesek' || github.ref == 'refs/heads/main')
+      # what the next two jobs need: this build with its version.json, and the build the phones have now
+      - name: version.json and the build before this one
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 -c 'import json,os,subprocess; print(json.dumps({"versionCode":1000+int(os.environ["GITHUB_RUN_NUMBER"]),"versionName":os.environ["GITHUB_SHA"][:7],"notes":subprocess.check_output(["git","log","-1","--pretty=%s"],text=True).strip()[:120],"sha":os.environ["GITHUB_SHA"],"cert":open("out/cert.txt").read().strip()},ensure_ascii=False))' > out/version.json
           cat out/version.json
+          gh release download teszt -p Fogasnaplo-TESZT.apk -O out/elozo.apk || echo "::notice::Nincs korábbi tesztbuild"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: kozzetetel
+          path: |
+            out/Fogasnaplo-TESZT.apk
+            out/version.json
+            out/elozo.apk
+          retention-days: 3
+
+  # The build before this one on a real Android, 18 made-up catches, the update to this one, then leaving and opening the app again and again:
+  # 18 must stay. It only gives a signal for now, publishing does not wait for it.
+  emulator:
+    needs: apk
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v7
+        with:
+          name: kozzetetel
+          path: build
+      # the limits are on the steps: a step that is out of time is a failure (its log is shown, the run stays green), a job out of time cancels the whole run
+      - name: Emulator (Android 14, with KVM)
+        timeout-minutes: 8
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          BIN="$ANDROID_HOME/cmdline-tools/latest/bin"; IMAGE="system-images;android-34;default;x86_64"
+          # GitHub sets XDG_CONFIG_HOME: without this avdmanager would make the device below that folder, where the emulator does not look for it
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          yes | "$BIN/sdkmanager" "platform-tools" "emulator" "$IMAGE" > /dev/null
+          echo no | "$BIN/avdmanager" create avd -n teszt -k "$IMAGE" -d pixel_5
+          nohup "$ANDROID_HOME/emulator/emulator" -avd teszt -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -no-metrics > emulator.log 2>&1 &
+          sleep 10; kill -0 $! || { cat emulator.log; exit 1; } # it gave up at once: say why instead of waiting for it
+      - name: 18 fogás, frissítés, kilépés és újranyitás
+        timeout-minutes: 18
+        run: PATH="$ANDROID_HOME/platform-tools:$PATH" bash tests/emulator/run.sh build/Fogasnaplo-TESZT.apk build/elozo.apk
+      - if: failure()
+        run: tail -50 emulator.log
+
+  # stable link for the phone (no login, no zip), and what the test app's update check reads
+  kozzetetel:
+    needs: [tests, apk]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/fejlesztesek' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # publish the test build to the "teszt" release
+    concurrency:
+      group: teszt-kozzetetel # one at a time
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: kozzetetel
+          path: out
+      - name: Publish test build to the "teszt" release
+        run: |
+          # a run that finishes late must not put an older build over a newer one
+          mkdir -p fent && gh release download teszt -p version.json -D fent || true
+          code() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["versionCode"])' "$1" 2>/dev/null || echo 0; }
+          if [ "$(code fent/version.json)" -ge "$(code out/version.json)" ]; then echo "::notice::Már egy újabb build van kint ($(code fent/version.json)), ez a $(code out/version.json)-es nem kerül ki."; exit 0; fi
           gh release view teszt > /dev/null 2>&1 || gh release create teszt --prerelease --target "$GITHUB_SHA" --title "Kapás – tesztbuild" \
             --notes "A legutóbbi tesztverzió. Telefonon: koppints a Fogasnaplo-TESZT.apk fájlra. A valódi app mellé települ, annak adataihoz nem nyúl."
           gh release upload teszt out/Fogasnaplo-TESZT.apk --clobber   # the APK first, so version.json never points ahead of it

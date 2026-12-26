@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "perf": "node perf.test.js",
-    "test": "node rules.test.js && node browser.test.js && node login.test.js && node naplo.test.js && node drive.test.js && node community.test.js"
+    "test": "node run.js"
   },
   "devDependencies": {
     "playwright": "1.56.1"
