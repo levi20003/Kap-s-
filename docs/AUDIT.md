@@ -15,11 +15,17 @@ Prioritás: **P0** kritikus, azonnal · **P1** publikálás előtt kötelező ·
 | Google-bejelentkezés és Drive-mentés felülete | `tests/login.test.js`, 5 szélesség × 2 téma | 1115 ellenőrzés, 0 hiba |
 | WebView-beállítások, JS-híd, fájlelérés, ZIP-visszaállítás, manifest | kódolvasás | lásd C |
 | Felhasználói adat HTML-be kerülése (XSS) | minden `innerHTML` átnézve | csak saját ikon-SVG és fix szöveg; a felhasználói szöveg mindenhol `textContent` |
-| Valódi telefon, natív részek futás közben | **nem futott** (nincs emulátor ebben a környezetben) | `store/TELEFONOS-TESZT.md` szerint kézzel |
+| Valódi telefon, natív részek futás közben | az audit idején **nem futott**; 2026. dec. óta a kilépés–újranyitás–frissítés sora emulátoron (Android 14) is: `tests/emulator/run.sh` | az emulátor nem helyettesíti a telefont: `store/TELEFONOS-TESZT.md` szerint kézzel |
 
 ## A. Kritikus hibák
 
-Nincs nyitott P0. A korábbi körökben javítva (🔧): a tesztapp aláírókulcs-váltása miatti adatvesztés, a hálózati tesztek valódi API-hívásai,
+**2026. 12. 25-i állapot: két P0 vár telefonos igazolásra**, addig egyik sem lezárt:
+
+- **Kilépés és újranyitás után eltűnő fogás** (az 1082-es tesztbuildben 18-ból 17 maradt: a háttérben tovább élő régi lap felülírta az újabb naplót). Javítva: `ad2e102`,
+  az 1083-as tesztbuildben. Az 1082-es build tesztelésre nem alkalmas.
+- **Drive-mentés két telefonnal** (R1: egy telefon felülírhatta vagy kidobhatta a másik mentését). Javítva: `45ff703`, `b8193e5`. Állapota: MANUÁLIS TESZTRE VÁR.
+
+Az audit idején (2026. nov.) nem volt ismert nyitott P0. A korábbi körökben javítva (🔧): a tesztapp aláírókulcs-váltása miatti adatvesztés, a hálózati tesztek valódi API-hívásai,
 a Drive-fiókválasztó megszakítása miatti kijelentkezés, a 320 px-es túlcsordulás.
 
 ## B. Publikálást akadályozó hibák

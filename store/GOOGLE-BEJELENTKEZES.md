@@ -55,6 +55,8 @@ A beállítás után pár perc, mire érvényes lesz.
 
 - A napló minden változás után kb. 20 mp-cel, induláskor és előtérbe jövéskor szinkronizál; csak az új vagy változott fájl megy fel.
 - A videók alapból csak wifin mennek fel („Videók feltöltése mobilneten is” kapcsoló).
-- Üres napló sosem írja felül a Drive-on lévőt; másik telefon újabb mentését sem: ilyenkor az app összefésülést kínál.
-- A naplóból kikerült fájlok a Drive kukájába kerülnek (30 napig visszahozhatók), nem törlődnek azonnal.
+- Minden naplómentés új fájl: az app feltöltés után ellenőrzi (méret + MD5), és csak ezután kerül az előző a Drive kukájába. Félbeszakadt feltöltésnél a régi mentés marad.
+- Másik telefon mentését sosem írja felül, akármilyen régi vagy rövid: a mentés megáll, és az app összefésülést kínál. Üres napló, vagy olyan, amelyből
+  egyszerre eltűnt a fogások többsége, sem kerül magától a mentés helyére.
+- A naplóból kikerült fotók és videók a Drive kukájába kerülnek (30 napig visszahozhatók), de csak azok, amelyeket ennek a telefonnak az előző mentése használt.
 - Kijelentkezéskor a hozzáférés a Google-nál is visszavonódik; a Drive-on lévő mentés megmarad.

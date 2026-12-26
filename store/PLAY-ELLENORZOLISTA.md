@@ -1,4 +1,4 @@
-# Kapás – Google Play-kiadás: ellenőrzőlista (2026. december 19.)
+# Kapás – Google Play-kiadás: ellenőrzőlista (2026. december 25.)
 
 Ez a lap azt mutatja, mi **ellenőrzött** és mi **akadályozza még** a megjelenést. A lépések sorrendje: `store/KIADAS.md`;
 a bemásolható szövegek és a Play Console-válaszok: `store/play-aruhaz.md`; telefonos tesztlista: `store/TELEFONOS-TESZT.md`.
@@ -13,14 +13,14 @@ Jelölés: ✅ ellenőrizve (és hogyan) · 🟡 kész, de a tulajdonosnak még 
 | Csomagnév `hu.fogasnaplo.app` | ✅ | `build.sh` alapértéke; a kiadási workflow `aapt2 dump badging`-gel ellenőrzi. Nem változott, és nem is szabad megváltoztatni (a telepített app és az adatai ehhez kötődnek). |
 | targetSdk 36, minSdk 24, compileSdk 36 | ✅ | CI-napló, 2026. 12. 19. (`bbbe850`): `targetSdkVersion:'36'`, `compileSdkVersion='36'` az APK-ban és az AAB-ból készült universal APK-ban is. |
 | versionCode / versionName | 🟡 | A kiadási workflow bemenete (csak szám / betű, pont, kötőjel). Javaslat az első Play-kiadásra: **versionCode 10, versionName 2.0** (a telefonokon lévő saját aláírású app 9-es). Minden újabb feltöltésnél nagyobb versionCode kell. |
-| AAB build | ✅ | CI minden pushnál: `OK: out/Fogasnaplo.aab`, `bundletool validate`, universal APK-vá alakítva (CI-kulccsal). A valódi kulccsal aláírt AAB-t a „Kiadás (Play Áruház)” workflow adja – **ez még soha nem futott**; 2026. 12. 22. óta indítható (B1 ✅), a valódi kulcshoz a B5 secretjei kellenek. |
-| Release-aláírás | 🟡 | `apksigner` (APK) és `jarsigner` SHA-256 (AAB) a `fogasnaplo.keystore`-ral, a jelszó a GitHub-secretből. A secretek meglétét innen nem lehet ellenőrizni (a GitHub nem adja ki). A kulcs nem változott. |
+| AAB build | ✅ | CI minden pushnál: `OK: out/Fogasnaplo.aab`, `bundletool validate`, universal APK-vá alakítva (CI-kulccsal). A valódi kulccsal aláírt AAB-t a „Kiadás (Play Áruház)” workflow adja – **ez még soha nem futott**; 2026. 12. 22. óta indítható (B1 ✅), a valódi kulcshoz a B5 secretjei kellenek. Az ellenőrzéseit (`tools/kiadas-ellenorzes.sh`) a CI minden pushnál kipróbálja a CI-kulccsal. |
+| Release-aláírás | 🟡 | A workflow csak a `store/alairokulcs-sha256.txt`-ben rögzített kulcsot fogadja el; ez **még üres**, az első próbacsomag után kell kitölteni (`KIADAS.md` 3.). `apksigner` (APK) és `jarsigner` SHA-256 (AAB) a `fogasnaplo.keystore`-ral, a jelszó a GitHub-secretből. A secretek meglétét innen nem lehet ellenőrizni (a GitHub nem adja ki). A kulcs nem változott. |
 | Play App Signing | ❌ | Döntés az első feltöltéskor: a **saját kulcs feltöltése (PEPK)** ajánlott, hogy a telefonodon lévő app adatostul ráfrissülhessen (`KIADAS.md` 4.). Egyszeri, nem visszavonható. |
 | Debug kizárva | ✅ | Nincs `android:debuggable`, nincs `setWebContentsDebuggingEnabled`, a `d8 --release` módban fordít. |
 | Teszt-részek kizárva | ✅ | A `<!--TESZT:…-->` sorokat (telepítési engedélyek, `UpdateReceiver`) a `build.sh` csak a tesztcsomagnévnél kapcsolja be; a kiadási workflow ellenőrzi, hogy nincs `REQUEST_INSTALL_PACKAGES`. Az önfrissítő kód futáskor `isTestBuild()`-del tiltva. |
 | 16 KB-os memórialap (Android 15+) | ✅ | Nincs natív könyvtár: a 32 rögzített függőség (play-services-auth 20.7.0 és társai) egyikében sincs `.so` (megszámolva 2026. 12. 19-én). |
 | Engedélyek | ✅ | INTERNET, hely (csak előtérben, nincs `ACCESS_BACKGROUND_LOCATION`), POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED. Nincs pontos riasztás-engedély (`setAndAllowWhileIdle`), nincs média-olvasási engedély (rendszer-kamera és -galéria), nincs foreground service. |
-| Build ebben a környezetben | ❌ nem futott | Itt nincs Android SDK; a fenti build-eredmények a GitHub Actions naplójából valók. |
+| Több kódfájl (65 536 metódus felett) | ✅ | A `build.sh` minden `classes*.dex`-et becsomagol az APK-ba és az AAB-ba; mesterségesen felnövelt apppal kipróbálva (3 fájl), a kiadási ellenőrzés a darabszámot is nézi. Ma egy fájl van. |
 
 ## 2. Google Play-követelmények
 
@@ -34,7 +34,7 @@ Jelölés: ✅ ellenőrizve (és hogyan) · 🟡 kész, de a tulajdonosnak még 
 | Adatvédelmi tájékoztató (nyilvános URL, a fejlesztő neve és elérhetősége) | ✅ | `docs/adatvedelem.html` kész. 2026. 12. 20.: a kapcsolattartó e-mail-cím és az áruházi név („Kapás”) szerepel, a Play feltétele (az áruházi név + kapcsolattartó) ezzel teljesül; az adatkezelő teljes nevén szerepel (Paulik Levente), így a GDPR 13. cikk (1) a) pontja szerinti azonosítás (kilét + elérhetőség) is megvan. 2026. 12. 22.: nyilvánosan elérhető (B4): `https://levi20003.github.io/Kap-s-/adatvedelem.html`, fióktörlés: `https://levi20003.github.io/Kap-s-/fiok-torles.html`. A közösségi rész **jogászi átnézést** igényel, mielőtt a Közösség élesedik. |
 | Felhasználási feltételek | 🟡 nem kell az 1. kiadáshoz | A Play csak felhasználói tartalomnál (Közösség) követeli meg. Vázlat: `docs/FELHASZNALASI-FELTETELEK-VAZLAT.md` (jogász + szolgáltatói adatok kellenek). |
 | Hirdetési nyilatkozat | ✅ | Nincs hirdetés, nincs hirdetési SDK, nincs analitika (a függőséglista ellenőrizve). |
-| Fióktörlés | ✅ 1. kiadás / 🟡 Közösség | Az 1. kiadásban az app nem hoz létre fiókot a fejlesztőnél (a Google-belépés csak a saját Drive-hoz ad hozzáférést) → „nem teszi lehetővé fiók létrehozását”. A Közösséghez kész az appon belüli törlés és a `docs/fiok-torles.html` (helyőrző e-mail-cím). |
+| Fióktörlés | ✅ 1. kiadás / 🟡 Közösség | Az 1. kiadásban az app nem hoz létre fiókot a fejlesztőnél (a Google-belépés csak a saját Drive-hoz ad hozzáférést) → „nem teszi lehetővé fiók létrehozását”. A Közösséghez kész az appon belüli törlés és a `docs/fiok-torles.html` (az e-mail-cím 2026. 12. 20. óta kitöltve). |
 | Alkalmazás-hozzáférés (bírálóknak) | ✅ | Minden funkció belépés nélkül elérhető; a Google-belépés választható. |
 | Zárt teszt (személyes fiók, 2023. nov. 13. után nyitva): 12 tesztelő, 14 egymást követő nap | ⛔ | Csak a Play Console-ban teljesíthető; 14 napnál hamarabb nem lehet éles. |
 | Fejlesztői fiók, személyazonosság-ellenőrzés | ❌ nem ellenőrizhető innen | A tulajdonos Play Console-fiókja. |
@@ -53,7 +53,7 @@ Jelölés: ✅ ellenőrizve (és hogyan) · 🟡 kész, de a tulajdonosnak még 
 | Keresőszavak | ✅ | Táblázat a `play-aruhaz.md`-ben (a Play a szövegből indexel; kulcsszóhalmozás tilos). |
 | Ikon 512×512, 32 bites PNG | ✅ | `store/kepek/ikon-512.png`, RGBA, 16 KB. |
 | Kiemelt grafika 1024×500, alfacsatorna nélkül | ✅ | `kiemelt-grafika.png`, RGB. |
-| Képernyőképek (2–8 db, 9:16, alfacsatorna nélkül) | 🟡 | 8 db 1080×1920 RGB, 2026. nov. 15-i felületről. A kivágásokon a fülsáv nem látszik, a tartalom a mostanival egyezik. Ha frissíted: `node tools/aruhaz-kepek.js <munkamappa> <csalitár.json>` **a saját csalitárad mentésével** (nélküle a 3. kép üres csalitárat mutat – 2026. 12. 19-én kipróbálva). |
+| Képernyőképek (2–8 db, 9:16, alfacsatorna nélkül) | 🟡 | 8 db 1080×1920 RGB, 2026. nov. 15-i felületről. A 3. csomag (kényelem, 2026. dec.) után újra kell készíteni, mert megváltozott a fogáskártya, a gyors lap és a Statisztika. Ha frissíted: `node tools/aruhaz-kepek.js <munkamappa> <csalitár.json>` **a saját csalitárad mentésével** (nélküle a 3. kép üres csalitárat mutat – 2026. 12. 19-én kipróbálva). |
 | Kategória | ✅ | Sport (címkék: Horgászat, Időjárás). |
 
 ## 4. Tesztkiadás
@@ -79,7 +79,7 @@ Jelölés: ✅ ellenőrizve (és hogyan) · 🟡 kész, de a tulajdonosnak még 
 | B5 | GitHub secretek: `FOGASNAPLO_KEYSTORE_B64`, `FOGASNAPLO_KEYSTORE_PASS` | tulajdonos | ⛔ |
 | B6 | Play Console-fiók, személyazonosság-ellenőrzés | tulajdonos | ⛔ |
 | B7 | Play App Signing döntés (PEPK ajánlott) | tulajdonos | ⛔ az első feltöltéskor |
-| B8 | Telefonos tesztlista végigvitele (`TELEFONOS-TESZT.md`) | tulajdonos | ⛔ |
+| B8 | Telefonos tesztlista végigvitele (`TELEFONOS-TESZT.md`), benne a két adatvesztési javítás igazolása két telefonon (P0: `ad2e102`; R1: Drive-mentés, MANUÁLIS TESZTRE VÁR) | tulajdonos | ⛔ |
 | B9 | Zárt teszt 12 tesztelővel, 14 nap | tulajdonos | ⛔ |
 | B10 | Google Cloud OAuth-kliens (valódi SHA-1 + Play aláíró SHA-1) | tulajdonos | ⛔ a Drive-mentéshez |
 | R1 | ~~Közösség fül szerver nélkül~~ – elrejtve (2026. 12. 19.) | – | megoldva |

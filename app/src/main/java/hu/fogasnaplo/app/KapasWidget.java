@@ -25,7 +25,8 @@ import java.util.Locale;
 
 /**
  * Home-screen widget. The page hands over the next 7 days' ratings (setWidget), so the widget shows the right day for a
- * week even without opening the app. Buttons: "+ fish" (the shortcut path), "Horgászat" / "Befejezés" (trip), the body opens the app.
+ * week even without opening the app. Buttons: two "+ fish" (the shortcut path) and "Megnyitás"; the body opens the app too.
+ * trip is always null: the Horgászat mode is gone, only a widget drawn by an older version still has its button (it opens the app).
  * json: {place, days:[{d:"yyyy-MM-dd", lv:1-5, label, win:"Esti rablás 19:47", tx, tn, now?, sky, w, g, r, rp, sun:"16:09", wat}],
  *        sp:[{id,name}], trip:{start, n} | null, cfg:{rating, temp, wind, rain, sun, water, btns}}  (cfg: what the user chose to see)
  */

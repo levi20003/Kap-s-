@@ -1,6 +1,7 @@
-# Kapás – esti ellenőrzés a kiadás előtt
+# Kapás – esti ellenőrzés a kiadás előtt (régi lista, 2026. november)
 
-Sorrendben. Ami pipát kap, az kész. A részletek a hivatkozott fájlokban vannak.
+**Ez a lap már nem él.** A mai telefonos teszt: `store/TELEFONOS-TESZT.md`, a kiadás lépései: `store/KIADAS.md`, a nyitott akadályok: `store/PLAY-ELLENORZOLISTA.md`.
+A lentiek a 2026. novemberi állapotot írják le, a kipipált pontok miatt maradtak meg.
 
 ## A. Telefonon (tesztapp, kb. 30 perc)
 
@@ -12,10 +13,10 @@ Sorrendben. Ami pipát kap, az kész. A részletek a hivatkozott fájlokban vann
 - [ ] **Visszaállítás próbája:** második telefon (vagy az app törlése, újratelepítés), bejelentkezés ugyanazzal a fiókkal → rákérdez → minden fogás, fotó és videó visszajön.
 - [ ] **Visszajelzés gomb:** Profil → Az appról → Visszajelzés küldése: a levél végén „Hibák: nincs” (vagy a hibák listája).
 - [ ] **Új ikon:** a kezdőképernyőn a Tisza-kanyar (nap + folyó); ha a régi látszik, indítsd újra a telefont. Téma-ikon: Beállítások → Háttérkép és stílus → Témájú ikonok.
-- [ ] **Horgászat-mód:** Kezdőlap → Horgászat indítása → az értesítési sávban futó stopper; zárolt képernyőn „+ Balin”; „Befejezés” → összefoglaló.
-- [ ] **Widget:** kezdőképernyő hosszan nyomva → Modulok → Kapás – horgászidő; „+ hal” és „Horgászat” gomb.
+- ~~Horgászat-mód~~ – kikerült az appból (2026. nov.).
+- [ ] **Widget:** kezdőképernyő hosszan nyomva → Modulok → Kapás – horgászidő; „+ hal” és „Megnyitás” gomb.
 - [ ] **Állandó kártya:** Profil → Értesítések → Állandó kártya be → lehúzott értesítési sávban és zárolt képernyőn: mai horgászidő,
-  esti rablás, „+ hal”, „Horgászat”. Horgászat indításakor eltűnik (a stopper van helyette), befejezéskor visszajön; telefon-újraindítás után is ott van.
+  esti rablás, „+ hal”; telefon-újraindítás után is ott van.
 - [ ] **Okos értesítés:** Profil → Értesítések → Jó horgászidő bekapcsolása; a „Következő:” sor mutatja, mikor szól.
 - [ ] **Húzás, rezgés, konfetti:** Fogások listán elhúzni egy elemet; egy rekordnál nagyobb hossz mentése.
 - [ ] **Csali szerkesztése:** Profil → Csalitáram → a csali nevére koppintva; átnevezésnél „a korábbi fogásoknál is átírom”.

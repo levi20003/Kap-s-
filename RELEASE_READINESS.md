@@ -2,6 +2,9 @@
 
 > **Google Play-kiadás:** az ellenőrzött állapot és a megjelenést még akadályozó pontok (B1–B10) a `store/PLAY-ELLENORZOLISTA.md`-ben.
 
+> **2026. 12. 25-i állapot:** két adatvesztési hiba (P0: kilépés utáni felülírás, javítva `ad2e102`; R1: Drive-mentés két telefonnal, javítva `45ff703`, `b8193e5`) valódi telefonon még nincs igazolva.
+> Kiadás addig nem lehet, amíg mindkettő két telefonon rendben nem volt. Részletek: `docs/AUDIT.md`, A. pont. A lenti QA-jelentés a december 19-i állapotot írja le.
+
 Ág: `fejlesztesek`. A QA-kör (`bbbe850`) pusholva, a CI zöld (tesztek + APK + AAB). **Nincs kiadva.**
 A push és a kiadás a tulajdonos döntése.
 Jelölés: ✅ kész · 🟡 részben kész · ❌ nem kész · ⛔ blokkoló (nélküle nem adható ki).
@@ -9,7 +12,7 @@ Jelölés: ✅ kész · 🟡 részben kész · ❌ nem kész · ⛔ blokkoló (n
 ## QA- és teljesítménykör – jelentés (2026. 12. 19.)
 
 ### Kritikus hibák
-- **Kódban nyitott kritikus hiba nincs.** A kiadást a lenti ⛔ tételek blokkolják (valódi telefonos próba, aláírókulcs, zárt teszt), nem programhiba.
+- **Kódban nyitott kritikus hiba nem volt ismert** (december 19-én; a két későbbi P0: fent). A kiadást a lenti ⛔ tételek blokkolják (valódi telefonos próba, aláírókulcs, zárt teszt), nem programhiba.
 - Az előző környezetváltáskor elveszett közösségi munka (szerver: 0005, 0006; kliens) újraépítve és tesztelve.
 
 ### Magas prioritású hibák (mind javítva)
@@ -74,7 +77,7 @@ Nyitott (nem blokkoló):
 | Adatmegőrzés, migráció | ✅ | a `fogasnaplo.v1` formátuma nem változott; a közösség külön kulcsot használ, migráció nem kellett |
 | Teljesítmény (1000 fogás) | ✅ | fülváltás 0,15–0,4 mp, 4× lassított CPU-val |
 | Biztonság: CSP, a JS-híd fájlelérése, ZIP-visszaállítás | ✅ | `docs/AUDIT.md` C |
-| Valódi telefonos próba | ⛔ | `store/TELEFONOS-TESZT.md` – itt nincs emulátor |
+| Valódi telefonos próba | ⛔ | `store/TELEFONOS-TESZT.md`; a kilépés–újranyitás–frissítés sora emulátoron is fut (`tests/emulator/run.sh`), de ez nem helyettesíti a telefont |
 
 ## Közösség
 
@@ -95,7 +98,7 @@ Nyitott (nem blokkoló):
 
 | Terület | Állapot | Megjegyzés |
 |---|---|---|
-| Adatkezelési tájékoztató (napló + Drive) | 🟡 | `docs/adatvedelem.html`; az e-mail-cím helyőrző ⛔ |
+| Adatkezelési tájékoztató (napló + Drive) | ✅ | `docs/adatvedelem.html`; a kapcsolattartó e-mail-cím és az adatkezelő neve kitöltve (2026. 12. 20.) |
 | Adatkezelési tájékoztató – közösségi rész | 🟡 | vázlat a `docs/adatvedelem.html`-ben, **jogászi ellenőrzés kell** |
 | Felhasználási feltételek | 🟡 | `docs/FELHASZNALASI-FELTETELEK-VAZLAT.md`, **jogászi ellenőrzés kell** |
 | GitHub Pages (az adatvédelmi oldal URL-je) | ✅ | 2026. 12. 22. óta él a `fejlesztesek` / `docs` forrásból: `https://levi20003.github.io/Kap-s-/adatvedelem.html`, `https://levi20003.github.io/Kap-s-/fiok-torles.html` (HTTPS, 200, tartalom = `559b4ab`) |
@@ -109,8 +112,8 @@ Nyitott (nem blokkoló):
 | Terület | Állapot | Megjegyzés |
 |---|---|---|
 | Csomagnév `hu.fogasnaplo.app`, targetSdk 36, minSdk 24 | ✅ | a Play 2026. aug. 31-i követelménye teljesül |
-| `build.sh` (APK) | 🟡 | korábban lefordult; a mostani konténerben nincs Android SDK, a CI a push után építi |
-| AAB, kiadási workflow | ✅ | a CI-ban ellenőrizve |
+| `build.sh` (APK) | ✅ | a CI minden pushnál megépíti |
+| AAB, kiadási workflow | 🟡 | az AAB-t és a kiadási ellenőrzést (`tools/kiadas-ellenorzes.sh`) a CI minden pushnál kipróbálja a CI-kulccsal; maga a „Kiadás (Play Áruház)” még soha nem futott |
 | R8 / ProGuard | ✅ nem szükséges | WebView-app, kis méret; a Play-szolgáltatás könyvtárai miatt később szűkíthető |
 | Splash screen | ✅ | Android 12+ rendszer-splash az ikonnal |
 | Összeomlás-naplózás | ✅ | helyi hibanapló a visszajelző levélben + Play Console Vitals; harmadik fél nélkül |
@@ -124,7 +127,7 @@ Lásd fent: „QA- és teljesítménykör – jelentés” → Sikeres / Sikerte
 
 ## Megmaradt kockázatok
 
-- A natív részek (értesítés, widget, kamera, videó, Drive, Google-belépés) csak kódszinten ellenőrzöttek.
+- A natív részek közül az értesítések, a mentés és a helyválasztás döntései JVM-en, a kilépés–újranyitás–frissítés emulátoron ellenőrzött; a widget, a kamera, a videó, a Drive és a Google-belépés csak telefonon próbálható ki.
 - A tiltottszó-szűrő egyszerű szólista: a moderátori munkát nem váltja ki.
 - A ranglista hitelessége a moderátor ellenőrzésén múlik (fotó + méret); visszaélésnél a jelentés és a kitiltás a védelem.
 - Az `eval`-t a CSP `file://` alatt a Chromium nem tiltotta; a fő XSS-védelem az, hogy más szövege soha nem kerül HTML-ként az oldalba.
