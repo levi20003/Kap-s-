@@ -22,7 +22,7 @@ import java.util.Date;
 import java.util.Locale;
 
 /**
- * The optional always-on card in the notification shade (Beállítások → Értesítések → "Állandó kártya").
+ * The optional always-on card in the notification shade (Profil → Értesítések → "Állandó kártya").
  * It reads the same data the home-screen widget gets (KapasWidget.push: the next 7 days' ratings), so it shows the right
  * day without the app: an alarm rebuilds it every 3 hours and just after midnight, and boot / app update bring it back.
  * Silent (low importance, no sound or vibration). While a trip runs it steps aside for the trip notification.

@@ -20,6 +20,13 @@ const Y2027 = { 'csuka': '2-1..3-31', 'balin': '3-1..4-30', 'sügér': '3-1..4-3
 for (const [k, v] of Object.entries(Y2027)) ok(span(k, 2027) === v, `2027 ${k}: ${span(k, 2027)}`);
 ok(api.holidays(2027).has('12-24') && !api.holidays(2025).has('1-2') && api.holidays(2026).has('1-2'), 'december 24. munkaszüneti nap (2027-től), az áthelyezett pihenőnapok évenként');
 ok(span('csuka', 2025) === '2-3..3-31', '2025 csuka 02.03. (febr. 1. szombat)');
+// endings after a year and after a fish or lure name, the article before a number or a name
+const say = new Function(cut(SRC, '  const inYear=', '\n  function').slice(0) + '\n' + cut(SRC, '  function onTo(', '\n') + '; return {inYear, onTo, az, Az};')();
+ok([1, 2, 5, 10, 15, 50, 100, 500, 1000, 2026, 'Effzett 3', 'Spintail', 'ősz', '3-as körforgó'].map(say.az).join() ===
+  'az 1,a 2,az 5,a 10,a 15,az 50,a 100,az 500,az 1000,a 2026,az Effzett 3,a Spintail,az ősz,a 3-as körforgó' && say.Az(5) === 'Az 5' && say.Az(4) === 'A 4', 'névelő: az 5 hetes, a 4 hetes, az Effzett');
+ok([2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027, 2028, 2029, 2030, 2040].map(say.inYear).join() === '2020-ban,2021-ben,2022-ben,2023-ban,2024-ben,2025-ben,2026-ban,2027-ben,2028-ban,2029-ben,2030-ban,2040-ben', 'évszám ragja: 2026-ban, 2027-ben');
+ok(['Balin', 'Süllő', 'Csuka', 'Harcsa', 'Sügér', 'Domolykó', 'Ponty', 'Kősüllő', 'Márna', 'Garda', 'Paduc', 'Compó', 'Jászkeszeg', 'Sebes pisztráng'].map(say.onTo).join() ===
+  'Balinra,Süllőre,Csukára,Harcsára,Sügérre,Domolykóra,Pontyra,Kősüllőre,Márnára,Gardára,Paducra,Compóra,Jászkeszegre,Sebes pisztrángra', 'halnév ragja: Süllőre, Csukára, Balinra');
 ok(span('ponty', 2025) === '5-5..5-30', '2025 ponty 05.05–05.30 (máj. 2. hídnap, máj. 31. szombat)');
 ok(span('ponty', 2027) === '5-3..5-31', '2027 ponty 05.03–05.31 (máj. 2. vasárnap)');
 ok([2025, 2026, 2027].map(y => f(api.easter(y))).join() === '4-20,4-5,3-28', 'húsvét 2025–2027');

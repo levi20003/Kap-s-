@@ -1,7 +1,7 @@
 # Kapás – tesztlista valódi telefonra
 
 Ezt a listát a tesztelő végigjárja egy valódi Android-telefonon, **mielőtt** a zárt tesztbe (Play Console) kerül a csomag.
-Minden pont mellett ott a várt eredmény. Ha valami nem stimmel: **Beállítások → Visszajelzés küldése**, a levél a verziót,
+Minden pont mellett ott a várt eredmény. Ha valami nem stimmel: **Profil → Visszajelzés küldése**, a levél a verziót,
 a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hozzá, melyik pontnál tart (pl. „3.4”).
 
 ## 0. Előkészület
@@ -9,9 +9,9 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 - [ ] Android 7 vagy újabb. Ha lehet, két különböző telefonon: egy régebbin (pl. Android 9–11) és egy újabbon (Android 14–16).
 - [ ] Wi-Fi vagy mobilnet, a helymeghatározás bekapcsolva.
 - [ ] A tesztapp telepítve (`Fogasnaplo-TESZT.apk`, a Releases oldalról: `…/releases/download/teszt/Fogasnaplo-TESZT.apk`). A telepítésnél engedélyezd az ismeretlen forrásokat.
-- [ ] Beállítások → Verzió: felírod (pl. `1.8-abc1234 (1042)`).
+- [ ] Profil → Verzió: felírod (pl. `1.8-abc1234 (1042)`).
 - [ ] **Csak eldobható tesztnaplóval és teszt Google-fiókkal tesztelj, valódi naplóval soha.** Ha a tesztappban valódi napló van, előbb mentsd ki
-  (Profil → Biztonsági mentés → Mentés most), és a fájlt másold le a telefonról; csak utána ürítsd a tesztappot.
+  (Profil → Biztonsági mentés → „Mentés fájlba”, az 1083-as és régebbi buildekben „Mentés most”), és a fájlt másold le a telefonról; csak utána ürítsd a tesztappot.
 - [ ] Az 1082-es (`1.8-b8193e5`) tesztbuilddel ne tesztelj: kilépés és újranyitás után fogást veszíthet.
 
 ## 1. Első indítás és alapok
@@ -19,7 +19,7 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 | # | Lépés | Várt eredmény |
 |---|---|---|
 | 1.1 | Indítsd el az appot | Megjelenik a Kezdőlap („Szép napot!”), nincs hibaüzenet, a fejlécben a Kapás név látszik |
-| 1.2 | Váltogass az öt fül között | Mind az öt fül (Kezdőlap, Fogások, Statisztika, Térkép, Beállítások) megnyílik, az aktív alatt zöld pirula |
+| 1.2 | Váltogass a fülek között | Mind a négy fül (Kezdőlap, Napló, Térkép, Profil) megnyílik, az aktív alatt színes pirula; a Közösség füle csak beállított szervernél látszik |
 | 1.3 | Fordítsd el a telefont | Az app álló marad (fekvő nézet nincs engedélyezve), nem törik el semmi |
 | 1.4 | Váltsd át a telefont sötét módra, majd vissza | Az app követi (sötét ↔ világos), a rendszersáv ikonjai olvashatók maradnak |
 | 1.5 | Nyomd meg a nap/hold gombot a fejlécben | Kézzel vált, újraindítás után is megmarad |
@@ -64,7 +64,7 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 | 4.1 | Megtekintő kártya → Megosztás | Pár másodpercen belül megnyílik az Android megosztás-menü a képpel |
 | 4.2 | Válaszd a Messenger, WhatsApp vagy Galéria mentést | A kép a fogás fotójával (vagy a zöld háttérrel) és a méret, dátum, hely felirattal érkezik |
 | 4.3 | Fotó nélküli fogás megosztása | A kártya a folyóvölgyes háttérrel készül, a szöveg olvasható |
-| 4.4 | Statisztika → „Évösszefoglaló megosztása” | Függőleges (sztori-méretű) kép: év, fogásszám, az év hala, top fajok |
+| 4.4 | Napló → Statisztika → Összkép → „Évösszefoglaló megosztása” | Függőleges (sztori-méretű) kép: év, fogásszám, az év hala, top fajok |
 | 4.5 | Nagyon hosszú helynév vagy csali | A szöveg levágódik vagy összezsugorodik, nem lóg ki a képből |
 
 ## 5. Offline működés és tárolás
@@ -88,10 +88,10 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 
 | # | Lépés | Várt eredmény |
 |---|---|---|
-| 6.1 | Beállítások → Mentés most | Fájlválasztóval ZIP-et ment, a siker visszajelzést ad |
-| 6.2 | Beállítások → Mappa kiválasztása (pl. SD-kártya vagy Letöltések; a Drive itt nem választható, arra a Google-bejelentkezés való) | A kiválasztott mappa látszik az állapotsorban |
-| 6.3 | Mentés most, ha van kiválasztott mappa | Közvetlenül oda ment, fotókkal együtt |
-| 6.3b | Nyomj még egyszer Mentés most-ot ugyanazon a napon, majd nézd meg a mappát a Fájlok appban | Ebből a napból egyetlen `fogasnaplo-ÉÉÉÉ-HH-NN.zip` van, `-uj` végű fájl nem maradt |
+| 6.1 | Profil → Mentés fájlba | Fájlválasztóval ZIP-et ment, a siker visszajelzést ad |
+| 6.2 | Profil → Mappa kiválasztása (pl. SD-kártya vagy Letöltések; a Drive itt nem választható, arra a Google-bejelentkezés való) | A kiválasztott mappa látszik az állapotsorban |
+| 6.3 | Mentés fájlba, ha van kiválasztott mappa | Közvetlenül oda ment, fotókkal együtt |
+| 6.3b | Nyomd meg még egyszer a „Mentés fájlba” gombot ugyanazon a napon, majd nézd meg a mappát a Fájlok appban | Ebből a napból egyetlen `fogasnaplo-ÉÉÉÉ-HH-NN.zip` van, `-uj` végű fájl nem maradt |
 | 6.4 | Hagyd 7+ napig az automatikus mentést (vagy módosítsd az óra dátumát) | A mappában megjelenik a heti `fogasnaplo-ÉÉÉÉ-HH-NN.zip`; legfeljebb 4 marad |
 | 6.5 | **Visszaállítás** egy másik/tiszta telefonon vagy az app törlése után | Megerősítést kér, majd a fogások és fotók visszajönnek, a meglévőt nem írja felül |
 | 6.6 | Mentés → az app törlése → telepítés újra → Visszaállítás (a Play-es verzióra váltás próbája) | Minden fogás és fotó visszajön; ezt a Play aláírás-átmenet előtt kötelező kipróbálni |
@@ -104,7 +104,7 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 | # | Lépés | Várt eredmény |
 |---|---|---|
 | 7.1 | Halfaj-kártyák a Kezdőlapon | Címkék: „Fogható”, „Tilalom kezdete…”, „Tilalom …-ig”, a mai napnak megfelelően |
-| 7.2 | Beállítások → Értesítések bekapcsolása | Android 13+: engedélyt kér; utána „Bekapcsolva. Következő: …” |
+| 7.2 | Profil → Értesítések bekapcsolása | Android 13+: engedélyt kér; utána „Bekapcsolva. Következő: …” |
 | 7.3 | Várj a tilalom előtti estére | 18:00 után legfeljebb 10 perccel értesítés érkezik („Holnaptól tilalom: …”); alvó, nem használt telefonon ritkán később |
 | 7.3b | A tilalom előtti estén 17:30-kor kapcsold ki a telefont, 19:00-kor vissza | Bekapcsolás után magától megjön a „Holnaptól tilalom: …”; ha csak másnap kapcsolod vissza, akkor „Tilalom kezdődött: …” |
 | 7.3c | Legyen bekapcsolva a „Jó horgászidő” is, 18 órára. Olyan estén nézd, amikor mindkettő esedékes | Mindkét értesítés látszik, egyik sem tünteti el a másikat |
@@ -116,14 +116,20 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 
 | # | Lépés | Várt eredmény |
 |---|---|---|
-| 8.1 | Lebegő „+” gomb → csali és hal | A fogás azonnal mentődik a választott csalival, a szerkesztő megnyílik |
+| 8.1 | Lebegő „+” gomb → csali és hal | A csaliknál elöl ★-gal a mai ajánlás, mellette a legutóbbi csalijaid és a kedvenceid, legfeljebb hat; a többi a „Mind” alatt. A halra koppintva a fogás azonnal mentődik a választott csalival, a szerkesztő megnyílik |
 | 8.2 | Tartsd nyomva az app ikonját a kezdőképernyőn | A leggyakoribb 4 faj gyorsgombja látszik; rájuk koppintva új fogás indul |
-| 8.3 | Statisztika → Kap-ás Kihívások | XP, szint, heti sorozat, jelvények; új fogás után értesítés („+XP”) |
-| 8.4 | Statisztika → Kihívások | Heti kihívás, a hónap hala, az évszak kihívása („Új” jelzés 3 napig), egyéni céljaid, heti összefoglaló, szezonális események, mérföldkő- és ritka fogás jelvények; az XP-szám nem változott a frissítés előtti állapothoz képest |
+| 8.3 | Napló → Statisztika → Kihívások | XP, szint, heti sorozat, jelvények; új fogás után értesítés („+XP”) |
+| 8.4 | Ugyanott, lejjebb | Heti kihívás, a hónap hala, az évszak kihívása („Új” jelzés 3 napig), egyéni céljaid, heti összefoglaló, szezonális események, mérföldkő- és ritka fogás jelvények; az XP-szám nem változott a frissítés előtti állapothoz képest |
 | 8.5 | Profil → Értesítések → Kihívások és heti összefoglaló | Alapból mind ki; a heti összefoglaló hétfő 8-kor csak akkor jön, ha volt fogásod; kikapcsolva semmi nem jön |
 | 8.6 | Napló → Fogások, sok fogással (vagy egy nagy mentés visszaállítása után): görgetés végig, keresés gépelése | Az első sorok azonnal látszanak, a lista végig görgethető (a többi sor a háttérben töltődik), a keresés gépelés közben nem akad, kis szünet után szűr |
 | 8.7 | Fogás szerkesztése, a súly mezőbe: 2,4 | A fogás 2,4 kg (nem 24), akkor is, ha a telefon nyelve angol |
 | 8.7b | Indítás után azonnal: Profil → Csalitáram → egy csali neve → írd át a nevét, válassz színt, és várj fél percet | Amit beírtál, megmarad, és a billentyűzet sem záródik be, akkor sem, ha közben megjön az időjárás; ugyanígy a félig beírt cél (Profil → Céljaim) |
+| 8.8 | Napló → Statisztika: Összkép, Mintázatok, Kihívások | Mindhárom rész megnyílik; az Összképen a „Halfajonként” is látszik |
+| 8.9 | Napfényben, a telefont egy kézben tartva nyomkodd végig a Kezdőlap, a Napló és a Profil gombjait | Elsőre a megnyomott gomb nyílik meg, nem a szomszédja; minden gombnak egyenletes kerete van, minden felirat olvasható |
+| 8.10 | Napló: görgess lefelé, majd kicsit vissza | Lefelé a „+” gomb kisebb lesz, felfelé újra nagy; a lista végén az utolsó fogás sem marad alatta |
+| 8.11 | Profil → Betűméret → „Legnagyobb”, majd Napló | A fogások kártyáin semmi nem takar mást, kis kijelzőn a méret a hal neve mellett áll |
+| 8.12 | Kezdőlap a frissítés után egy eddig is használt telefonon | Ugyanazok a kártyák vannak, ugyanabban a sorrendben, mint a frissítés előtt |
+| 8.13 | Első indítás üres naplóval (tiszta telefon vagy ürített tesztapp) | Rövid Kezdőlap: gyorselérés, összesítő, időjárás, a nap legjobbja, halfajok; a „Mire menj?” és a „Csaliajánló” gomb megnyitja a saját kártyáját |
 
 ## 9. Automatikus frissítés (csak a tesztappnál)
 
@@ -144,7 +150,7 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 | 10a.5 | Régi fogás kártyája (néhány perc internet után) | „Víz” sor a fogás napjának vízhozamával |
 | 10a.6 | Statisztika → Hivatalos fogási napló | Az elvitt halak naponta; jelöletlen fogásoknál „Elvittem / Elengedtem”; víztérkód helyenként megmarad |
 | 10a.7 | „Összesítő másolása”, majd beillesztés egy jegyzetbe | Soronként: dátum, víztérkód, halfaj, db, kg, a végén összesítő |
-| 10a.8 | Beállítások → Bejelentkezés Google-fiókkal (Google Cloud beállítva) | Fiókválasztó, engedélykérés; utána név és e-mail, „Feltöltés a Drive-ra…”, majd „Minden fent van” |
+| 10a.8 | Profil → Bejelentkezés Google-fiókkal (Google Cloud beállítva) | Fiókválasztó, engedélykérés; utána név és e-mail, „Feltöltés a Drive-ra…”, majd „Minden fent van” |
 | 10a.9 | drive.google.com → Kapás mentés mappa | Benne a `fogasnaplo.json`, a fotók, a videók (wifin) és az előnézetek |
 | 10a.10 | App törlése, újratelepítés, bejelentkezés ugyanazzal a fiókkal | Magától letölti, rákérdez, és minden fogás, fotó és videó visszajön |
 | 10a.11 | Mobilneten új videós fogás | „1 videó wifire vár”; wifin (vagy a kapcsolóval) felmegy |
@@ -172,7 +178,7 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 
 | # | Lépés | Várt eredmény |
 |---|---|---|
-| 10d.1 | Beállítások → Értesítések → Jó horgászidő bekapcsolása, időpont | „Következő: …” sor; jó napon a választott időben értesítés okokkal és csalival |
+| 10d.1 | Profil → Értesítések → Jó horgászidő bekapcsolása, időpont | „Következő: …” sor; jó napon a választott időben értesítés okokkal és csalival |
 | 10d.2 | Fogás mentése, törlése | Rövid rezgés (ha a telefonon be van kapcsolva az érintési visszajelzés) |
 | 10d.3 | Egy fajnál a rekordnál nagyobb hossz mentése | Konfetti és „Új rekord!” |
 | 10d.4 | Fogások lista: elem húzása jobbra / balra | Jobbra: szerkesztő; balra: törlés, a sávon „Visszavonás” |
@@ -181,7 +187,7 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 
 ## 10e. Állandó kártya
 
-- [ ] Beállítások → Értesítések → **Állandó kártya** be (Android 13+ engedélyt kér) → az értesítési sávban: „Horgászidő ma: … ●●●○○”, esti rablás, hely.
+- [ ] Profil → Értesítések → **Állandó kártya** be (Android 13+ engedélyt kér) → az értesítési sávban: „Horgászidő ma: … ●●●○○”, esti rablás, hely.
 - [ ] Lenyitva: „Holnap: …”, gombok: „+ hal” ×2 (a gyakori halaid), „Horgászat”. Mindegyik a megfelelő helyre visz.
 - [ ] Zárolt képernyőn is látszik; nem csörög, nem rezeg.
 - [ ] Horgászat indításakor eltűnik (csak a stopperes értesítés marad), befejezés után visszajön.

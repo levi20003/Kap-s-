@@ -39,10 +39,10 @@ A beállítás után pár perc, mire érvényes lesz.
 
 ## 4. Kipróbálás
 
-1. Tesztapp → Beállítások → Biztonsági mentés → **Bejelentkezés Google-fiókkal** → fiók kiválasztása → engedélyezés.
+1. Tesztapp → Profil → Biztonsági mentés → **Bejelentkezés Google-fiókkal** → fiók kiválasztása → engedélyezés.
 2. Megjelenik a neved és a címed, majd: „Feltöltés a Drive-ra… x/y fájl”, végül „Minden fent van a Drive-on”.
 3. drive.google.com → **Kapás mentés** mappa: `fogasnaplo.json`, a fotók (`….jpg`), a videók (`….mp4`), az előnézetek (`thumb-….jpg`).
-4. Visszaállítás próbája: Beállítások → **Visszaállítás a Drive-ról** (vagy egy másik telefonon / újratelepítés után bejelentkezés: üres naplónál magától letölt, és megerősítést kér).
+4. Visszaállítás próbája: Profil → **Visszaállítás a Drive-ról** (vagy egy másik telefonon / újratelepítés után bejelentkezés: üres naplónál magától letölt, és megerősítést kér).
 
 | Hibaüzenet | Ok |
 |---|---|

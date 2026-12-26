@@ -5,7 +5,7 @@ A szövegek és válaszok a `play-aruhaz.md`-ben, a képek a `kepek/` mappában 
 ## 0a. Mielőtt bármit kiadsz (egyszer, ellenőrző lista)
 
 1. **Tesztelés valódi telefonon:** `store/TELEFONOS-TESZT.md`, az 1–6. szakasz minden pontja rendben, legalább két telefonon.
-2. ✅ **Visszajelzési cím** (2026. 12. 20.): `app/src/main/assets/index.html`, `FEEDBACK_EMAIL` kitöltve. A Beállítások
+2. ✅ **Visszajelzési cím** (2026. 12. 20.): `app/src/main/assets/index.html`, `FEEDBACK_EMAIL` kitöltve. A Profil
    „Visszajelzés küldése” gombja erre küld, előre kitöltött levéllel (verzió, build-azonosító, képernyőméret, a telefon azonosítója; a naplód,
    a helyed és a fotóid nincsenek benne). A kiadási workflow **megáll**, ha ez üres.
 3. ✅ **Adatvédelmi oldal** (2026. 12. 20.): a kapcsolattartó e-mail-cím a `docs/adatvedelem.html`-ben és a `docs/fiok-torles.html`-ben kitöltve
@@ -42,8 +42,8 @@ telefonon lévő tesztappra (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Hogy mindig 
    - név: `FOGASNAPLO_TESZT_SEED`
    - érték: egy általad kitalált, legalább 12 karakteres jelmondat (pl. négy-öt szó). Tedd el a jelszókezelődbe.
 2. Actions → **CI** → a legutóbbi futás → **Re-run all jobs** (vagy egy új push). Ettől kezdve a tesztapp kulcsa ebből jön, és soha nem változik.
-3. A telefonon **egyszer** újra kell telepíteni a tesztappot: tesztapp → Beállítások → **Mentés most** (ZIP), a tesztapp törlése,
-   az új `Fogasnaplo-TESZT.apk` telepítése a Releases oldalról, végül Beállítások → **Visszaállítás**.
+3. A telefonon **egyszer** újra kell telepíteni a tesztappot: tesztapp → Profil → **Mentés fájlba** (ZIP; az 1083-as és régebbi buildekben „Mentés most”), a tesztapp törlése,
+   az új `Fogasnaplo-TESZT.apk` telepítése a Releases oldalról, végül Profil → **Visszaállítás**.
 
 Secret nélkül a CI a kulcsot az Actions cache-ben tartja, amit a GitHub 7 nap tétlenség után töröl; ilyenkor a tesztapp sávja szól, hogy újratelepítés kell.
 A valódi app (`hu.fogasnaplo.app`) kulcsát ez nem érinti.
@@ -82,7 +82,7 @@ ráfrissülni a telefonodon lévő Kapásra (csak törlés után telepíthető, 
   (a jelszavakat az eszköz kérdezi; a kulcstár jelszava a `keystore-jelszo.txt`-ben van). A keletkező `kapas-kulcs.zip`-et töltsd fel a Console-ban.
   Ez a fájl a titkosított kulcsod: nem kerül a repóba, a feltöltés után töröld. Így a Play a te mostani kulcsoddal ír alá,
   és a telefonodon lévő app adatostul frissíthető marad. Az eljárás egyszeri és **nem visszavonható**, ezért előtte csinálj mentést (6.6 pont).
-- Vagy: a Play-es telepítés előtt a régi appban **Mentés most** (ZIP), töröld a régit, telepítsd a Play-ből, majd **Visszaállítás**.
+- Vagy: a Play-es telepítés előtt a régi appban **Mentés fájlba** (ZIP), töröld a régit, telepítsd a Play-ből, majd **Visszaállítás**.
 
 **Az alkalmazás beállítása** (Irányítópult → feladatlista), a válaszok a `play-aruhaz.md`-ben:
 - Adatvédelmi irányelvek URL-je (2. lépés)

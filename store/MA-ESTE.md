@@ -4,21 +4,21 @@ Sorrendben. Ami pipát kap, az kész. A részletek a hivatkozott fájlokban vann
 
 ## A. Telefonon (tesztapp, kb. 30 perc)
 
-- [ ] **Frissült-e:** Beállítások → Az appról → Verzió: `…-605f81a` vagy újabb.
+- [ ] **Frissült-e:** Profil → Az appról → Verzió: `…-605f81a` vagy újabb.
 - [ ] **Üdvözlő:** egy másik (üres) telefonon vagy az app adatainak törlése után: 3 lépés (halfajok + víz, Google-mentés, értesítések). Meglévő naplónál nem jön elő.
-- [ ] **Google Drive:** Beállítások → Biztonsági mentés: a neved, „Minden fent van a Drive-on (x/x fájl)”. drive.google.com → Kapás mentés mappa.
+- [ ] **Google Drive:** Profil → Biztonsági mentés: a neved, „Minden fent van a Drive-on (x/x fájl)”. drive.google.com → Kapás mentés mappa.
 - [ ] **Fiókválasztó bezárása:** bejelentkezve Bejelentkezés gomb → a választót Vissza gombbal bezárni → a fiók megmarad.
 - [ ] **Videó:** egy rövid videós fogás wifin felmegy (a Drive-on `….mp4`).
 - [ ] **Visszaállítás próbája:** második telefon (vagy az app törlése, újratelepítés), bejelentkezés ugyanazzal a fiókkal → rákérdez → minden fogás, fotó és videó visszajön.
-- [ ] **Visszajelzés gomb:** Beállítások → Az appról → Visszajelzés küldése: a levél végén „Hibák: nincs” (vagy a hibák listája).
+- [ ] **Visszajelzés gomb:** Profil → Az appról → Visszajelzés küldése: a levél végén „Hibák: nincs” (vagy a hibák listája).
 - [ ] **Új ikon:** a kezdőképernyőn a Tisza-kanyar (nap + folyó); ha a régi látszik, indítsd újra a telefont. Téma-ikon: Beállítások → Háttérkép és stílus → Témájú ikonok.
 - [ ] **Horgászat-mód:** Kezdőlap → Horgászat indítása → az értesítési sávban futó stopper; zárolt képernyőn „+ Balin”; „Befejezés” → összefoglaló.
 - [ ] **Widget:** kezdőképernyő hosszan nyomva → Modulok → Kapás – horgászidő; „+ hal” és „Horgászat” gomb.
-- [ ] **Állandó kártya:** Beállítások → Értesítések → Állandó kártya be → lehúzott értesítési sávban és zárolt képernyőn: mai horgászidő,
+- [ ] **Állandó kártya:** Profil → Értesítések → Állandó kártya be → lehúzott értesítési sávban és zárolt képernyőn: mai horgászidő,
   esti rablás, „+ hal”, „Horgászat”. Horgászat indításakor eltűnik (a stopper van helyette), befejezéskor visszajön; telefon-újraindítás után is ott van.
-- [ ] **Okos értesítés:** Beállítások → Értesítések → Jó horgászidő bekapcsolása; a „Következő:” sor mutatja, mikor szól.
+- [ ] **Okos értesítés:** Profil → Értesítések → Jó horgászidő bekapcsolása; a „Következő:” sor mutatja, mikor szól.
 - [ ] **Húzás, rezgés, konfetti:** Fogások listán elhúzni egy elemet; egy rekordnál nagyobb hossz mentése.
-- [ ] **Csali szerkesztése:** Beállítások → Csalitáram → a csali nevére koppintva; átnevezésnél „a korábbi fogásoknál is átírom”.
+- [ ] **Csali szerkesztése:** Profil → Csalitáram → a csali nevére koppintva; átnevezésnél „a korábbi fogásoknál is átírom”.
 - [ ] **Logó a fejlécben:** sötét módban is jól látszik (vékony keret, halvány fény).
 - [ ] **Helyeim / Ma neked:** Térkép fül teteje és Kezdőlap (kell 2+ fogás ugyanazon a néven mentett helyen).
 - [ ] **A teljes lista:** `store/TELEFONOS-TESZT.md`, legalább az 1–6. és a 10a–10d. szakasz.
@@ -53,4 +53,4 @@ Sorrendben. Ami pipát kap, az kész. A részletek a hivatkozott fájlokban vann
 
 ## Ha valami nem stimmel
 
-Beállítások → Visszajelzés küldése: a levélben benne a verzió, a telefon és az utolsó hibák. Képernyőkép + a lépés száma ebből a listából.
+Profil → Visszajelzés küldése: a levélben benne a verzió, a telefon és az utolsó hibák. Képernyőkép + a lépés száma ebből a listából.

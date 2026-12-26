@@ -63,24 +63,24 @@ const LOG = { species: [{ id: 's1', name: 'Balin' }], catches: [{ id: 'c1', sp: 
     // 4. signed in, this phone has a log → backs up at once
     await signIn('horgasz.teszt@gmail.com', 'Horgász Teszt'); const c1 = await calls();
     ok(c1.includes('sync:false') && !c1.includes('restore'), `${tag} bejelentkezés után (van napló): mentés indul, nem visszaállítás (${c1})`);
-    await check('bejelentkezve', ['Horgász Teszt', 'horgasz.teszt@gmail.com', 'Az első mentés hamarosan indul.'], ['Mentés most', 'Visszaállítás a Drive-ról', 'Kijelentkezés']);
+    await check('bejelentkezve', ['Horgász Teszt', 'horgasz.teszt@gmail.com', 'Az első mentés hamarosan indul.'], ['Mentés a Drive-ra', 'Visszaállítás a Drive-ról', 'Kijelentkezés']);
     await p.evaluate(() => window.__fnDrive({ state: 'syncing', done: 3, total: 12 }));
-    await check('feltoltes', ['Feltöltés a Drive-ra… 3/12 fájl'], ['Mentés most(tiltva)', 'Visszaállítás a Drive-ról(tiltva)', 'Kijelentkezés']);
+    await check('feltoltes', ['Feltöltés a Drive-ra… 3/12 fájl'], ['Mentés a Drive-ra(tiltva)', 'Visszaállítás a Drive-ról(tiltva)', 'Kijelentkezés']);
     await p.evaluate(() => window.__fnDrive({ state: 'synced', up: 12, total: 12, waiting: 1, ts: Date.now() }));
-    await check('kesz', ['Minden fent van a Drive-on (12/12 fájl)', '1 videó wifire vár'], ['Mentés most', 'Visszaállítás a Drive-ról', 'Kijelentkezés']);
+    await check('kesz', ['Minden fent van a Drive-on (12/12 fájl)', '1 videó wifire vár'], ['Mentés a Drive-ra', 'Visszaállítás a Drive-ról', 'Kijelentkezés']);
     // a picture that is nowhere: never "Minden fent van"; a log that lost catches: restore, or keep it so on purpose
     await p.evaluate(() => window.__fnDrive({ state: 'synced', up: 11, total: 12, lost: 1, ts: Date.now() }));
-    await check('hianyzo-foto', ['1 kép- vagy videófájl nincs meg sem itt, sem a Drive-on (11/12 fájl van fent)'], ['Mentés most', 'Visszaállítás a Drive-ról', 'Kijelentkezés']);
+    await check('hianyzo-foto', ['1 kép- vagy videófájl nincs meg sem itt, sem a Drive-on (11/12 fájl van fent)'], ['Mentés a Drive-ra', 'Visszaállítás a Drive-ról', 'Kijelentkezés']);
     ok(!(await box.innerText()).includes('Minden fent van'), `${tag} hiányzó fotónál nincs „Minden fent van”`);
     await p.evaluate(() => window.__fnDrive({ state: 'remote', catches: 4, shrunk: true, gone: 4 }));
     await check('eltunt-fogasok', ['A Drive-on mentett fogások közül 4 hiányzik erről a telefonról'], ['Visszaállítás a Drive-ról', 'Én töröltem, mentsd így', 'Kijelentkezés']);
     await p.evaluate(() => window.__fnDrive({ state: 'synced', up: 12, total: 12, waiting: 1, ts: Date.now() }));
-    await box.locator('button', { hasText: 'Mentés most' }).click(); ok((await calls()).join() === 'sync:false', `${tag} Mentés most: szinkron`);
+    await box.locator('button', { hasText: 'Mentés a Drive-ra' }).click(); ok((await calls()).join() === 'sync:false', `${tag} Mentés a Drive-ra: szinkron`);
     await box.locator('input[type=checkbox]').check(); ok((await calls()).join() === 'sync:true', `${tag} videó mobilneten: bekapcsolva újra szinkronizál`);
     await box.locator('input[type=checkbox]').uncheck(); await calls();
     // 5. a very long name and address must wrap, not overflow
     await signIn('nagyon.hosszu.email.cim.a.tesztelesrol@gmail.com', 'Szentgyörgyvölgyi-Kiskunfélegyházi Bartholomeusz Ferdinánd'); await calls();
-    await check('hosszu-nev', ['Szentgyörgyvölgyi'], ['Mentés most', 'Visszaállítás a Drive-ról', 'Kijelentkezés']);
+    await check('hosszu-nev', ['Szentgyörgyvölgyi'], ['Mentés a Drive-ra', 'Visszaállítás a Drive-ról', 'Kijelentkezés']);
     // 6. another phone's newer backup → restore, no overwrite
     await p.evaluate(() => window.__fnDrive({ state: 'remote', catches: 40, newer: true }));
     await check('masik-telefon', ['másik telefonról újabb mentés van (40 fogás)'], ['Visszaállítás a Drive-ról', 'Kijelentkezés']);
@@ -89,7 +89,7 @@ const LOG = { species: [{ id: 's1', name: 'Balin' }], catches: [{ id: 'c1', sp: 
     await p.evaluate(() => window.__fnDrive({ state: 'restoring', done: 5, total: 20 }));
     await check('letoltes-2', ['Letöltés a Drive-ról… 5/20 fájl'], ['Visszaállítás a Drive-ról(tiltva)', 'Kijelentkezés']);
     await p.evaluate(() => window.__fnDrive({ state: 'restored', files: 18, missing: 2 }));
-    await check('visszaallitva', ['2 fájl nem volt meg a Drive-on'], ['Mentés most', 'Visszaállítás a Drive-ról', 'Kijelentkezés']);
+    await check('visszaallitva', ['2 fájl nem volt meg a Drive-on'], ['Mentés a Drive-ra', 'Visszaállítás a Drive-ról', 'Kijelentkezés']);
     // 7. Google asks to sign in again (weekly in Testing) → one button; the picker closed → still signed in
     await p.evaluate(() => window.__fnDrive({ state: 'needsLogin' }));
     await check('ujra-kell', ['A Google újra kéri a bejelentkezést.'], ['Bejelentkezés', 'Visszaállítás a Drive-ról', 'Kijelentkezés']);
@@ -98,7 +98,7 @@ const LOG = { species: [{ id: 's1', name: 'Balin' }], catches: [{ id: 'c1', sp: 
     await check('ujra-mégse', ['A Google újra kéri a bejelentkezést.', 'Szentgyörgyvölgyi'], ['Bejelentkezés', 'Visszaállítás a Drive-ról', 'Kijelentkezés']);
     // 8. full Drive, API off: readable message, buttons stay
     await p.evaluate(() => window.__fnDrive({ state: 'error', error: 'Megtelt a Google Drive-od, nem fér fel több fájl.' }));
-    await check('megtelt', ['Megtelt a Google Drive-od'], ['Mentés most', 'Visszaállítás a Drive-ról', 'Kijelentkezés']);
+    await check('megtelt', ['Megtelt a Google Drive-od'], ['Mentés a Drive-ra', 'Visszaállítás a Drive-ról', 'Kijelentkezés']);
     // 9. sign out (confirm) → back to the start
     await box.locator('button', { hasText: 'Kijelentkezés' }).click(); await p.waitForTimeout(150);
     ok((await calls()).join() === 'signOut', `${tag} kijelentkezés: megerősítés után a natív kijelentkezés`);
