@@ -70,6 +70,15 @@
     @apply text-base px-5 py-2.5;
   }
   #quick .pill { min-height: 44px; }
+  /* "Még egy ugyanilyen": today's last catch once more */
+  .again-btn {
+    @apply flex w-full items-center gap-3 rounded-2xl border px-4 py-2.5 text-left;
+    min-height: 56px; background: var(--surface); border-color: var(--water); color: inherit; font: inherit;
+  }
+  .again-btn .ico { @apply flex h-8 w-8 flex-none items-center justify-center rounded-full; background: var(--water); color: var(--on-water); }
+  .again-btn svg { @apply h-5 w-5; }
+  .again-btn .tx { @apply flex min-w-0 flex-col; }
+  .again-btn small { @apply truncate text-xs; color: var(--muted); }
   .pill.more-pill { border-style: dashed; background: none; color: var(--water); }
 
   /* Lure ranking */
@@ -236,7 +245,24 @@
   .lure-edit { @apply w-full; }
   .lure-edit input:first-child, .lure-edit .lure-carry, .lure-edit .lure-fish { @apply col-span-2; }
   .lure-fish { @apply flex flex-col gap-1.5; }
-  .spec.lure-for { color: var(--accent-txt); }
+  .headbtns { @apply flex flex-wrap justify-end gap-x-4; }
+  .confirm.rows span { flex-basis: 100%; }
+  .confirm.rows button { @apply flex-1; }
+  /* a blank day in the list: as quiet as it was */
+  .citem.blank { background: none; box-shadow: none; border-style: dashed; border-color: var(--line); }
+  .citem.blank:active { transform: none; }
+  .citem.blank .t1 { @apply font-semibold; color: var(--muted); }
+  .citem.blank .thumb { background: var(--tint); color: var(--muted); }
+  .citem.blank .thumb svg { @apply h-6 w-6; }
+  .wt-form { @apply grid grid-cols-2 gap-2; }
+  .wt-form .flabel, .wt-form .err { @apply col-span-2 m-0; }
+  .wt-form input { @apply col-span-2; }
+  .lure-gone { @apply col-span-2; }
+  .myrow .spec.lure-out { background: var(--warn-soft); color: var(--warn); }
+  .lure-buy { @apply rounded-xl border border-dashed p-3; border-color: var(--line); }
+  .lure-buy[hidden] { display: none; }
+  .lure-buy h3 { @apply m-0 text-base font-semibold; }
+  .myrow .spec.lure-for { color: var(--accent-txt); }
   .lure-edit-btn { @apply min-w-0 flex-1 border-0 bg-transparent p-0 text-left; color: inherit; font: inherit; }
   .lureform input#lureName { @apply col-span-2; }
   .lureform select, .lureform input { @apply min-w-0; }

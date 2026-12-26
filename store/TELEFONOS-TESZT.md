@@ -221,6 +221,18 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 - [ ] Cél: „Süllő legalább 70 cm” és „idén 10 fogás” → a haladás a naplódból jön; a süllőnél az ajánló megemlíti a célt.
 - [ ] Csak „Hétvégén” kijelölve: a „Jó horgászidő” értesítés hétköznapra nem jön.
 
+## 10i. A vízparton: gyors és pontos napló
+
+- [ ] ＋ → hal → „Kihagyás” → lent a sávon **„Még egy ugyanilyen”** → új fogás ugyanazzal a csalival és hellyel, a mostani idővel; a „Visszavonás” leveszi. A sáv nem takarja el a ＋ gombot.
+- [ ] Törölj egy próbafogást, és rögtön nyiss meg egy másikat: a „Fogás törölve | Visszavonás” sáv a képernyő tetejére kerül, a kártya minden gombja megnyomható, és a „Visszavonás” onnan is működik.
+- [ ] Gyors dupla koppintás a „Még egy ugyanilyen”-re: egy új fogás lesz, nem tűnik el.
+- [ ] ＋ lap teteje és a mai fogás kártyája: ott is van „Még egy ugyanilyen”; a tegnapi fogásnál nincs.
+- [ ] Profil → Csalitáram → egy csali neve → **„Elfogyott (beszakadt, elveszett)”** → „Beszerzendő (1)” felül, a „Mivel horgássz?” és a ＋ lap nem kínálja; „Megvettem” → újra kínálja.
+- [ ] Napló → **„+ Üres nap”** → mai nap, hely → a listában szaggatott keretes sor az időjárással; fogásos napra nem engedi, és megírja, miért; × → „Visszavonás” visszahozza.
+- [ ] Kezdőlap → A nap legjobbja: ha van elég időjárásos fogásod, alul **„Hasonló napok a naplódban”**; a „Miért ezt ajánlom?” megmondja, mit hasonlít össze. Egy ismert napot ellenőrizz fejben.
+- [ ] Kezdőlap → „Mire menj?” → **„Megmérted? Írd be”** → pl. 4,5 → a sor a mérésedet írja („a mérésed (4,5 °C, ma) alapján”); másik vízre váltva becslés; „Új mérés” → „Mérés törlése” → újra becslés.
+- [ ] Napló → „+ Fogás utólag” → Galéria → egy régi, a telefonnal készült fotó → **„A kép ideje: … Ezt állítsam be?”** → „Beállítom” → a dátum és az idő átíródik. Üzenetben kapott képnél (nincs dátuma) nem kérdez.
+
 ## 11. Közösség (ha a Supabase be van állítva)
 - [ ] Profil → Közösségi fiók → **Vized, vízszakaszod** → mentés után a Kezdőlap „Mire menj?” is arra áll; a profilodon látszik.
 

@@ -476,7 +476,10 @@ textarea.inp{resize:vertical;min-height:68px}
 .picker-bottom{padding:12px max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:10px;background:var(--surface);border-top:1px solid var(--line-soft)}
 .picker-hint{font-size:.85rem;color:var(--muted)}
 .gps{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));top:calc(72px + env(safe-area-inset-top,0px));z-index:1200;border:1px solid var(--line);background:var(--surface-2);color:var(--fg);border-radius:12px;min-height:44px;padding:10px 13px;font-weight:600;font-size:.88rem;box-shadow:0 6px 16px rgba(0,0,0,.45)}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tabbar) + 18px + env(safe-area-inset-bottom,0px));z-index:1300;background:var(--water);color:var(--on-water);font-weight:600;padding:10px 18px;border-radius:999px;font-size:.9rem;width:max-content;max-width:calc(100vw - 32px);text-align:center;box-shadow:0 8px 20px rgba(0,0,0,.45)}
+/* above the + button, so the next fish can be logged while it is there; while a sheet is open at the top of the screen, because the sheet's buttons are further down */
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tabbar) + 84px + env(safe-area-inset-bottom,0px));z-index:1300;background:var(--water);color:var(--on-water);font-weight:600;padding:10px 18px;border-radius:999px;font-size:.9rem;width:max-content;max-width:calc(100vw - 32px);text-align:center;box-shadow:0 8px 20px rgba(0,0,0,.45)}
+.overlay:not([hidden])~.toast{bottom:auto;top:calc(8px + env(safe-area-inset-top,0px))}
+.picker:not([hidden])~.toast{top:auto;bottom:calc(var(--tabbar) + 18px + env(safe-area-inset-bottom,0px))}
 .toast.act{display:flex;align-items:center;gap:14px;padding:6px 6px 6px 18px}
 .toast button{border:0;border-radius:999px;min-height:44px;background:var(--on-water);color:var(--water);font-weight:700;padding:8px 14px}
 /* moon + sun */
@@ -808,7 +811,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     <section>
       <div class="sechead">
         <h2><span class="ic" data-ic="list"></span><span id="listTitle">Fogások</span></h2>
-        <button class="linkbtn" id="addLater">+ Fogás utólag</button>
+        <span class="headbtns"><button class="linkbtn" type="button" id="addLater">+ Fogás utólag</button><button class="linkbtn" type="button" id="addBlank">+ Üres nap</button></span>
       </div>
       <input class="inp search" id="catchSearch" type="search" maxlength="40" placeholder="Keresés: csali, hely, megjegyzés…" aria-label="Fogások keresése" hidden>
       <div class="chips" id="activeFilters"></div>
@@ -938,6 +941,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       <div class="sechead"><h2><span class="ic" data-ic="bolt"></span><span id="lureBoxTitle">Csalitáram</span></h2></div>
       <div class="panel">
         <p class="hint">A csalijaid alapján állítja össze a Kezdőlap „Mivel horgássz?” ajánlását, és a fogásoknál is ezek közül választhatsz.</p>
+        <div class="mylist lure-buy" id="lureBuy" hidden></div>
         <div class="mylist" id="lureBoxList"></div>
         <form class="lureform" id="lureForm" autocomplete="off">
           <input id="lureName" maxlength="50" placeholder="Csali neve, pl. Spintail kék-ezüst" aria-label="Csali neve">
@@ -1081,9 +1085,12 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
   // a field for a decimal number is a text field with the number keyboard: on a phone set to English a number field drops the comma, and 2,4 kg became 24 kg
   const toNum=v=>parseFloat(String(v).replace(",",".")),decField=(i,v)=>{i.type="text";i.inputMode="decimal";i.maxLength=6;i.autocomplete="off";if(v)i.value=String(v).replace(".",",");return i};
-  function toast(t,act){const x=$("toast");x.replaceChildren(t);x.classList.toggle("act",!!act);
-    if(act){const b=el("button",null,act.label);b.type="button";b.onclick=()=>{clearTimeout(toast._t);x.hidden=true;act.fn()};x.append(b)}
+  function toast(t,act){const x=$("toast"),t0=Date.now();x.replaceChildren(t);x.classList.toggle("act",!!act);toast.act=act||null;
+    if(act){const b=el("button",null,act.label);b.type="button";b.onclick=()=>{if(act.after&&Date.now()-t0<400)return; // the second tap of a double tap, meant for the button before it
+      clearTimeout(toast._t);x.hidden=true;act.fn()};x.append(b)}
     x.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>x.hidden=true,act?6000:2600)}
+  // a sheet opens: no need for the "Még egy ugyanilyen" bar any more, the catch's card and the quick sheet have the same button
+  const noAgain=()=>{if(toast.act&&toast.act.again){clearTimeout(toast._t);toast.act=null;$("toast").hidden=true}};
   const inYear=y=>{const t=String(y),z=t[3]==="0";return t+((z?"2368":"368").includes(z?t[2]:t[3])?"-ban":"-ben")}; // 2026-ban, 2027-ben
   const az=w=>(/^([aáeéiíoóöőuúüű5]|1(\d{3})?(?!\d))/i.test(w)?"az ":"a ")+w,Az=w=>az(w).replace("a","A"); // az 5 hetes, a 3 hetes, az Effzett
   function onTo(w){let e="re";for(const v of w.toLocaleLowerCase("hu").match(/[aáoóuúeöőüű]/g)||[])e=/[aáoóuú]/.test(v)?"ra":"re";return w.replace(/a$/,"á").replace(/e$/,"é")+e}
@@ -1287,8 +1294,9 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     removeLure(id){lost=null;const i=lureBox().findIndex(l=>l.id===id);if(i<0)return null;const [l]=data.lures.splice(i,1);save();return{l,i}},
     restoreLure(x){if(!Array.isArray(data.lures))data.lures=[];if(!data.lures.some(l=>l.id===x.l.id)){data.lures.splice(Math.min(x.i,data.lures.length),0,x.l);save()}},
     startTrip(t){if(!Array.isArray(data.trips))data.trips=[];const n={id:rid(),...t};data.trips.push(n);save();return n.id},
-    updateTrip(id,patch){if(!Array.isArray(data.trips))return;data.trips=data.trips.map(t=>t.id===id?{...t,...patch}:t);save()},
-    deleteTrip(id){if(!Array.isArray(data.trips))return;data.trips=data.trips.filter(t=>t.id!==id);save()}
+    updateTrip(id,patch,auto){if(!Array.isArray(data.trips))return;data.trips=data.trips.map(t=>t.id===id?{...t,...patch}:t);save(auto)},
+    deleteTrip(id){lost=null;if(!Array.isArray(data.trips))return;data.trips=data.trips.filter(t=>t.id!==id);save()},
+    restoreTrip(t){if(!tripList().some(x=>x.id===t.id)){data.trips=tripList().concat(t);save()}}
   };
   // photos and videos of a catch: c.media = [{src,thumb,video?,dur?}]; older catches only have one c.photo
   const mediaOf=c=>Array.isArray(c.media)?c.media:c.photo&&(c.photo.src||c.photo.thumb)?[{src:c.photo.src,thumb:c.photo.thumb}]:[];
@@ -1305,8 +1313,8 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   function buzz(kind){if(ANDROID&&ANDROID.haptic)try{ANDROID.haptic(kind||"confirm")}catch(e){}}
   const reducedMotion=()=>{if(document.documentElement.dataset.motion==="reduce")return true;try{return matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){return false}};
   // a record, a level, a badge: a short confetti burst in the season's colours (only a message when motion is reduced)
-  function celebrate(msg){
-    buzz("success");setTimeout(()=>toast(msg),60);
+  function celebrate(msg,act){
+    buzz("success");setTimeout(()=>toast(msg,act),60);
     if(reducedMotion())return;
     const cv=document.createElement("canvas"),dpr=window.devicePixelRatio||1,W=innerWidth,H=innerHeight;
     cv.className="confetti";cv.width=W*dpr;cv.height=H*dpr;cv.setAttribute("aria-hidden","true");document.body.append(cv);
@@ -1348,7 +1356,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   function knownLures(){
     const cnt=new Map();state.catches.forEach(c=>{if(c.lure){const k=c.lure.trim();cnt.set(k,(cnt.get(k)||0)+1)}});
     const used=[...cnt.entries()].sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
-    const out=[];lureBox().map(l=>l.name).concat(used,LURES).forEach(l=>{if(!out.some(u=>norm(u)===norm(l)))out.push(l)});return out.slice(0,lureBox().length?24:12);
+    const out=[];stock().concat(lureBox().filter(l=>l.out)).map(l=>l.name).concat(used,LURES).forEach(l=>{if(!out.some(u=>norm(u)===norm(l)))out.push(l)});return out.slice(0,lureBox().length?24:12);
   }
 
   /* ---------- icons ---------- */
@@ -1566,22 +1574,29 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const box=$("catchList"),key=[y,state.filterSp,state.month,q].join("|"),same=listKey===key,now=new Map(shown.map(c=>[c.id,JSON.stringify(c)])),have=new Map();listKey=key;
     [...box.children].forEach(n=>{if(n._k&&now.get(n._id)===n._k)have.set(n._id,n);else n.remove()});
     if(!same)box.replaceChildren();
+    const blanks=state.filterSp||q?[]:blankDays().filter(b=>{const d=new Date(b.at);return d.getFullYear()===y&&(state.month==null||d.getMonth()===state.month)});
     // empty states with the next step right there (no hunting for the button)
     const emptyCard=(title,text,acts)=>{const e=el("div","empty-card empty-act");e.append(el("b",null,title),el("p","hint",text));
       if(acts.length){const r=el("div","btnrow");acts.forEach(([l,fn,main])=>{const x=el("button",main?"btn-main":"btn-ghost",l);x.type="button";x.onclick=fn;r.append(x)});e.append(r)}box.append(e)};
     if(!shown.length&&yearCatches.length){emptyCard("Nincs a szűrésnek megfelelő fogás.","Próbálj más keresést, vagy töröld a szűrőket.",
-      [["Szűrők törlése",()=>{state.q="";$("catchSearch").value="";state.filterSp=null;state.month=null;render()},true]]);return}
-    if(!shown.length){
+      [["Szűrők törlése",()=>{state.q="";$("catchSearch").value="";state.filterSp=null;state.month=null;render()},true]]);if(!blanks.length)return}
+    else if(!shown.length){
       if(!state.species.length)emptyCard("Még nincs halfajod.","Vegyél fel egy halfajt, és már rögzítheted is az első fogást.",[["Halfaj felvétele",()=>goSettings("speciesPrefSec"),true]]);
       else if(state.year===NOW_Y)emptyCard("Idén még nincs fogás.","A + gombbal két koppintás egy fogás; a régebbieket utólag is beírhatod.",[["Fogás most",()=>$("fab").click(),true],["Fogás utólag",()=>openEditor({mode:"create"})]]);
       else emptyCard("Ebben az évben nincs fogás.","Ha volt, utólag is beírhatod, a dátummal együtt.",[["Fogás utólag",()=>openEditor({mode:"create"}),true]]);
-      return}
+      if(!blanks.length)return}
+    const rows=blanks.length?shown.concat(blanks).sort((a,b)=>a.at<b.at?1:-1):shown;
     // a long list: the first rows at once (and all that are already there), the rest in slices after the first paint (a new render cancels the pending slices)
-    let lastMonth="",pos=box.firstChild;
+    let lastMonth="",pos=shown.length?box.firstChild:null; // under an empty-list card the blank days follow
     const put=n=>{if(n===pos)pos=n.nextSibling;else box.insertBefore(n,pos)};
     const row=c=>{
       const d=new Date(c.at),mkey=d.getFullYear()+"-"+d.getMonth();
       if(mkey!==lastMonth){lastMonth=mkey;put(el("div","month",d.toLocaleDateString("hu-HU",{year:"numeric",month:"long"})))}
+      if(c.blank){const it=el("div","citem blank"),th=el("div","thumb"),mid=el("div","cmid"),x=el("button","xbtn","×");th.innerHTML=icoSvg("waves");
+        mid.append(el("div","t1","Nem volt kapás"),el("div","t2",fmtShort(c.at)));if(c.place&&c.place.name){const s=el("div","specs");s.append(el("span","spec",c.place.name));mid.append(s)}
+        if(c.wx)mid.append(el("div","t3",wxLine(c.wx)));x.type="button";x.setAttribute("aria-label","Üres nap törlése: "+fmtShort(c.at));
+        x.onclick=()=>{const L=tripList().filter(t=>t.none&&blankView(t).day===c.day);L.forEach(t=>store.deleteTrip(t.id));toast("Üres nap törölve",{label:"Visszavonás",fn:()=>L.forEach(t=>store.restoreTrip(t))})};
+        it.append(th,mid,x);put(it);return}
       if(have.has(c.id)){put(have.get(c.id));return}
       const it=el("button","citem");it.onclick=()=>openViewer(c.id);
       const th=el("div","thumb");
@@ -1599,9 +1614,9 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       const sw=el("div","swipe"),under=el("div","swipe-under");sw._id=c.id;sw._k=now.get(c.id);under.append(el("span","sw-edit","Szerkesztés"),el("span","sw-del","Törlés"));
       sw.append(under,it);put(sw);swipeable(it,sw,{right:()=>openEditor({mode:"edit",id:c.id}),left:()=>deleteWithUndo(c.id,spName(c.sp)+": fogás törölve")});
     };
-    const FIRST=same?Math.max(100,have.size):100,SLICE=150;shown.slice(0,FIRST).forEach(row);
-    const more=i=>{if(gen!==listGen||i>=shown.length)return;shown.slice(i,i+SLICE).forEach(row);setTimeout(()=>more(i+SLICE),16)};
-    if(shown.length>FIRST)setTimeout(()=>more(FIRST),16);
+    const FIRST=same?Math.max(100,have.size+blanks.length):100,SLICE=150;rows.slice(0,FIRST).forEach(row);
+    const more=i=>{if(gen!==listGen||i>=rows.length)return;rows.slice(i,i+SLICE).forEach(row);setTimeout(()=>more(i+SLICE),16)};
+    if(rows.length>FIRST)setTimeout(()=>more(FIRST),16);
   }
   function swipeable(card,wrap,act){
     let x0=null,y0=0,dx=0,lock=null,id=null;const TH=84;
@@ -1778,6 +1793,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       const facts=el("div","spot-facts");const f=t=>facts.append(el("span","spec",t));
       if(td&&td.best)f("Ma "+td.best.from+"–"+td.best.to+" óra");if(td&&td.water)f("Víz "+WATER_ARROW[td.water.k]+" "+WATER_TXT[td.water.k]);
       f(s.catches.length+" fogás");
+      const bl=blankDays().filter(b=>b.place&&b.place.name.trim()===s.name).length,gd=new Set(s.catches.map(c=>ymd(new Date(c.at)))).size;if(bl)f(gd+bl+" horgásznapból "+gd+" fogásos");
       card.append(facts);
       const why=[st.lure&&"legjobb csali: "+st.lure[0]+" ("+st.lure[1]+")",st.part&&st.part[1]>=2&&"leginkább "+st.part[0],s.last&&"utoljára "+fmtDate(s.last)].filter(Boolean);
       if(why.length)card.append(el("p","hint",why.join(" · ").replace(/^./,c=>c.toUpperCase())));
@@ -1803,7 +1819,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     if(td.water)bits.push("A víz "+WATER_TXT[td.water.k]+" ("+Math.round(td.water.q)+" m³/s).");
     if(st.part&&st.part[1]>=2)bits.push("Itt a fogásaid többsége "+st.part[0]+" jött.");
     const sp=st.sp&&state.species.find(x=>x.id===st.sp),shut=sp&&(ruleStatus(ruleFor(sp.name),new Date())||{}).kind==="closed"; // no lure for a fish that has to go back
-    if(sp&&!shut&&lureBox().length){try{const parts=td.best&&td.best.from>=17?["alkony"]:td.best&&td.best.from<8?["hajnal"]:["nappal"];
+    if(sp&&!shut&&stock().length){try{const parts=td.best&&td.best.from>=17?["alkony"]:td.best&&td.best.from<8?["hajnal"]:["nappal"];
       const r=rankLures(sp,new Date(),parts,planWx(new Date(),parts));if(r.top&&r.top[0])bits.push("Csali "+onTo(sp.name.toLowerCase())+": "+r.top[0].l.name+".")}catch(e){}}
     else if(st.lure)bits.push("Itt eddig "+az(st.lure[0])+" vált be legjobban.");
     if(bits.length)card.append(el("p","hint",bits.join(" ")));
@@ -1837,6 +1853,42 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     return ids;
   }
   let lastTripNotif=null;
+  /* "Üres nap": out on the water, no bite. One record a day, also in data.trips: {id, none:true, start, end, place?, wx?, water?}. It counts as blank while the day
+     has no catch. The log holds only the good days otherwise; with these it can tell where and in what weather it really goes well. No points for it. */
+  const catchDays=()=>new Set(state.catches.map(c=>ymd(new Date(c.at))));
+  const blankView=t=>{const d=new Date(t.start);d.setHours(12,0,0,0);return{...t,at:d.toISOString(),t:false,blank:true,day:ymd(d)}}; // looks like a catch without a time: noon
+  function blankDays(){const L=tripList().filter(t=>t.none&&t.end);if(!L.length)return[];
+    const have=catchDays();return L.map(blankView).filter(b=>!have.has(b.day)&&have.add(b.day))} // two phones may both have written the same day: it counts once
+  async function ensureBlank(id){ // its weather and river, the same way as for a catch
+    const get=()=>{const t=tripList().find(x=>x.id===id);return t&&t.none?blankView(t):null};
+    if(!get()||wxBusy.has(id))return;wxBusy.add(id);
+    for(const [k,key,load] of [["wx",wxKey,fetchWx],["water",waterKey,fetchWater]])try{const x=get(),w0=x&&key(x);if(!w0||(x[k]&&x[k].key===w0))continue;
+      const w=await load(x),now=get();if(w&&now&&key(now)===w0)store.updateTrip(id,{[k]:w},"again")}catch(e){}
+    wxBusy.delete(id);
+  }
+  function openBlank(){noAgain();$("quickWrap").hidden=false;document.body.style.overflow="hidden";renderBlank({day:ymd(new Date()),place:null,err:""})}
+  function renderBlank(B){
+    const box=$("quick");box.replaceChildren();const h=el("h3",null,"Nem volt kapás");h.id="quickTitle";
+    box.append(h,el("div","sub","Az üres nap is számít: ezekből látszik, hol és milyen időben jársz jól."));
+    const f=el("div","field"),lab=el("label",null,"Melyik nap?"),i=document.createElement("input");i.type="date";i.id="blankDay";i.className="inp";i.max=ymd(new Date());i.value=B.day;lab.htmlFor=i.id;
+    i.onchange=()=>{B.day=i.value;B.err="";renderBlank(B)};f.append(lab,i);
+    if(B.err){const e=el("p","hint err",B.err);e.id="blankErr";e.setAttribute("role","alert");i.setAttribute("aria-invalid","true");i.setAttribute("aria-describedby",e.id);f.append(e)}
+    box.append(f);
+    const kp=knownPlaces().filter(p=>p.name);
+    if(kp.length){const g=el("div","fgroup"),c=el("div","chips quick-pills");g.append(el("div","flabel","Hol? (nem kötelező)"),c);
+      kp.forEach(p=>{const on=!!B.place&&B.place.name===p.name,b=el("button","pill"+(on?" on":""),p.name);b.type="button";b.setAttribute("aria-pressed",String(on));b.onclick=()=>{B.place=on?null:p;renderBlank(B)};c.append(b)});box.append(g)}
+    const act=el("div","sheet-actions"),no=el("button","btn-ghost","Mégse"),ok=el("button","btn-main","Üres nap mentése");no.type=ok.type="button";no.onclick=closeQuick;
+    ok.onclick=()=>{const day=B.day,[Y,M,D]=(day||"").split("-").map(Number);
+      B.err=!D||day>ymd(new Date())?"Válassz egy napot: a mait vagy egy korábbit.":catchDays().has(day)?"Ezen a napon van fogásod, ez nem üres nap.":
+        tripList().some(t=>t.none&&ymd(new Date(t.start))===day)?"Ezt a napot már felvetted.":"";
+      if(B.err){renderBlank(B);return}
+      state.year=Y;state.month=null;const id=store.startTrip({none:true,start:new Date(Y,M-1,D).toISOString(),end:new Date(Y,M-1,D,23,59,59).toISOString(),...(B.place?{place:{...B.place}}:{})});
+      closeQuick();buzz("confirm");ensureBlank(id);toast("Üres nap felvéve: "+fmtShort(new Date(Y,M-1,D,12).toISOString()),{label:"Visszavonás",fn:()=>store.deleteTrip(id)})};
+    act.append(no,ok);box.append(act);
+  }
+  // days out on the water: with a catch and blank, all together or of one year
+  function daysOut(y){const of=d=>y==null||+d.slice(0,4)===y,good=[...catchDays()].filter(of).length,blank=blankDays().filter(b=>of(b.day)).length;return{good,blank,all:good+blank}}
+
   // the Horgászat mode is gone from the app: this only removes a trip notification an older version left behind
   function pushTripNotif(){if(ANDROID&&ANDROID.setTripNotification&&lastTripNotif!==""){lastTripNotif="";try{ANDROID.setTripNotification("")}catch(e){}}}
   window.__fnTripNotify=function(){lastTripNotif=null;pushTripNotif();lastWidget=null;pushWidget();if(typeof renderNotify==="function"&&state.tab==="more")renderNotify()};
@@ -1993,12 +2045,24 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     });
     return out.sort((a,b)=>b.share-a.share);
   }
+  // of the days out, how many brought fish: per place and per direction of the pressure. Only with the blank days recorded (2+), and from 3 days on per line.
+  function goodDays(){
+    const bl=blankDays();if(bl.length<2||daysOut().all<5)return[];
+    const m=new Map(),add=(k,label,day,ok)=>{const o=m.get(k)||{label,good:new Set(),bad:new Set()};o[ok?"good":"bad"].add(day);m.set(k,o)};
+    state.catches.concat(bl).forEach(x=>{const day=x.day||ymd(new Date(x.at)),ok=!x.blank,t=x.wx?trendOf(x.wx.dp):null;
+      if(x.place&&x.place.name)add("p:"+norm(x.place.name),x.place.name,day,ok);if(t)add("t:"+t,PAT_DIMS[1][2][t],day,ok)});
+    const list=[...m.entries()].map(([k,o])=>({k,label:o.label,good:o.good.size,all:o.good.size+o.bad.size})).filter(o=>o.all>=3);
+    const by=p=>list.filter(o=>o.k[0]===p).sort((a,b)=>b.good/b.all-a.good/a.all||b.all-a.all);
+    return by("p").slice(0,4).concat(by("t"));
+  }
   function renderPatterns(){
     const box=$("patStats");box.replaceChildren();
     const all=state.catches.filter(c=>state.species.some(s=>s.id===c.sp));
     const groups=state.species.map(s=>({name:s.name,cs:all.filter(c=>c.sp===s.id)})).filter(g=>g.cs.length>=5).sort((a,b)=>b.cs.length-a.cs.length);
     if(groups.length!==1&&all.length>=5)groups.unshift({name:"Minden fogás",cs:all});
     let shown=0;
+    { const L=goodDays();if(L.length){shown++;const r=el("div","pat"),o=daysOut(),ul=el("ul");r.append(el("b",null,"Mikor jársz jól? · "+o.all+" horgásznapból "+o.good+" fogásos"));
+      L.forEach(x=>{const li=el("li");li.append(el("span","pat-n",x.good+"/"+x.all)," "+x.label);ul.append(li)});r.append(ul);box.append(r)} }
     groups.forEach(g=>{
       const ps=patternsOf(g.cs);if(!ps.length)return;shown++;
       const r=el("div","pat");r.append(el("b",null,g.name+" · "+g.cs.length+" fogás"));
@@ -2164,6 +2228,17 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       });
     }
   }
+  /* "Még egy ugyanilyen": they are biting, the next one of the same fish is one tap. The same fish, lure and place at the present time; the size, the photo,
+     the note and whether it was kept belong to each fish. Only after a catch of today (or of the last hours, at night): later the place would be a guess. */
+  const canAgain=c=>{const d=new Date(c.at),ms=Date.now()-d;return !!c.t&&ms>=0&&(ymd(d)===ymd(new Date())||ms<6*36e5)};
+  function sameAgain(id){
+    const c=state.catches.find(x=>x.id===id);if(!c)return;buzz("confirm");
+    const now=new Date(),n={sp:c.sp,at:now.toISOString(),y:now.getFullYear(),t:true};
+    if(c.lure)n.lure=c.lure;if(c.place)n.place={...c.place};if(c.gps)n.gps={...c.gps};
+    state.year=NOW_Y;bumpId=c.sp;const nid=store.addCatch(n);ensureWx(nid);
+    toast("Még egy "+spName(c.sp).toLowerCase()+" rögzítve",{label:"Visszavonás",after:true,fn:()=>{if(store.deleteCatch(nid))toast("Visszavonva")}});
+  }
+  const againAct=id=>{const c=state.catches.find(x=>x.id===id);return c&&canAgain(c)?{label:"Még egy ugyanilyen",again:true,fn:()=>sameAgain(id)}:null};
   function removeLatest(sp){
     const mine=state.catches.filter(c=>c.sp===sp&&c.y===state.year).sort((a,b)=>a.at<b.at?1:-1);
     if(!mine.length)return;deleteWithUndo(mine[0].id,spName(sp)+": utolsó fogás törölve");
@@ -2185,7 +2260,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     ed={...opts,draft,confirmDel:false,added:[],key:rid()};
     showEditor();ed.was=edText();
   }
-  function showEditor(){$("sheetWrap").hidden=false;document.body.style.overflow="hidden";renderSheet()}
+  function showEditor(){noAgain();$("sheetWrap").hidden=false;document.body.style.overflow="hidden";renderSheet()}
   function closeEditor(){discardAdded();const back=ed&&ed.fromView&&state.catches.some(c=>c.id===ed.id)?ed.id:null;
     ed=null;keepEditor();$("sheetWrap").hidden=true;document.body.style.overflow="";render();if(back)openViewer(back)}
   // what the user has entered (without what the app fills in by itself)
@@ -2209,7 +2284,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
 
   /* ---------- catch card (read-only); editing is a separate step ---------- */
   let view=null; // {id}
-  function openViewer(id){if(!state.catches.some(c=>c.id===id))return;view={id};$("sheetWrap").hidden=false;document.body.style.overflow="hidden";renderViewer()}
+  function openViewer(id){if(!state.catches.some(c=>c.id===id))return;noAgain();view={id};$("sheetWrap").hidden=false;document.body.style.overflow="hidden";renderViewer()}
   function closeViewer(){view=null;$("sheetWrap").hidden=true;document.body.style.overflow="";
     $("sheet").querySelectorAll("video").forEach(v=>{try{v.pause()}catch(e){}});render()}
   function renderViewer(){
@@ -2249,6 +2324,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const share=el("button","btn-ghost","Kártya megosztása");share.type="button";share.onclick=()=>{view.card=cardPref();renderViewer()};
     const edit=el("button","btn-main","Szerkesztés");edit.type="button";edit.onclick=()=>{const id=c.id;view=null;sh.classList.remove("viewing");openEditor({mode:"edit",id,fromView:true})};
     act.append(share,edit);sh.append(act);
+    if(canAgain(c)){const ag=el("button","btn-ghost","Még egy ugyanilyen");ag.type="button";ag.id="again";ag.onclick=()=>{const id=c.id;closeViewer();sameAgain(id)};sh.append(ag)}
     if(window.__kapas.cfg().url){const cm=el("button","btn-ghost","Megosztás a Közösségben");cm.type="button";cm.id="shareCommunity";
       cm.onclick=()=>{const id=c.id;withCommunity(C=>C.shareCatch(id))};sh.append(cm)}
   }
@@ -2333,6 +2409,10 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       const add=(label,src)=>{const b=el("button","btn-ghost",label);b.type="button";b.onclick=()=>pickPhoto(src,{ed:ed.key});row.append(b)};
       add("📷 Fotó","camera");if(ANDROID&&ANDROID.pickPhoto)add("🎥 Videó","video");add("🖼 Galéria","gallery");
       gF.append(row)}
+    const tk=ed.taken&&new Date(ed.taken);
+    if(tk&&(!d.t||Math.abs(tk-dt)>6e5)){const cf=el("div","confirm rows");cf.id="photoTime";cf.append(el("span",null,"A kép ideje: "+fmtDate(ed.taken)+" "+fmtTime(ed.taken)+". Ezt állítsam be?"));
+      const y=el("button","btn-ghost","Beállítom"),n=el("button","btn-ghost","Nem");y.type=n.type="button";
+      y.onclick=()=>{d.at=ed.taken;d.t=true;d.y=tk.getFullYear();ed.taken=null;renderSheet()};n.onclick=()=>{ed.taken=null;renderSheet()};cf.append(y,n);gF.append(cf)}
     sh.append(gF);
 
     // moon + sun, weather
@@ -2354,12 +2434,12 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
 
     const act=el("div","sheet-actions"+(ed.asking?" asking":""));
     if(ed.asking){const q=el("p",null,ed.mode==="create"?"Elmented a fogást?":"Elmented a változásokat?");q.setAttribute("role","alert");act.append(q)}
-    const cancel=el("button","btn-ghost",ed.asking?"Elvetés":ed.fresh?"Kihagyás":"Mégse");cancel.onclick=()=>{discardAdded();closeEditor()};
+    const cancel=el("button","btn-ghost",ed.asking?"Elvetés":ed.fresh?"Kihagyás":"Mégse");cancel.onclick=()=>{const id=ed.fresh&&!ed.asking&&ed.id,sp=id&&state.catches.find(c=>c.id===id);discardAdded();closeEditor();if(sp)toast(spName(sp.sp)+" rögzítve",againAct(id))};
     const ok=el("button","btn-main","Mentés");ok.onclick=saveEditor;
     act.append(cancel,ok);sh.append(act);
   }
   function saveEditor(){
-    const d=ed.draft;const {id,...rest}=d;
+    const d=ed.draft,isNew=ed.fresh||ed.mode==="create";const {id,...rest}=d;
     // the species' best so far (without this catch): beating it is a record worth celebrating
     let prevBest=null;state.catches.forEach(c=>{if(c.sp===d.sp&&c.id!==ed.id&&(c.w||c.l)&&better(c,prevBest))prevBest=c});
     const isRecord=!!(prevBest&&(d.w||d.l)&&better(d,prevBest));
@@ -2373,7 +2453,8 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     setTimeout(()=>ensureWx(sid),0);
     if(d.y!==state.year&&ed.mode!=="edit")state.year=d.y;
     ed.added=[];closeEditor();
-    if(isRecord)celebrate("Új rekord! "+spName(d.sp)+", "+(d.w&&prevBest.w?kg(d.w):d.l?d.l+" cm":kg(d.w)));else{buzz("confirm");toast("Mentve")}
+    const again=isNew?againAct(sid):null;
+    if(isRecord)celebrate("Új rekord! "+spName(d.sp)+", "+(d.w&&prevBest.w?kg(d.w):d.l?d.l+" cm":kg(d.w)),again);else{buzz("confirm");toast("Mentve",again)}
   }
 
   /* ---------- photo ---------- */
@@ -2395,7 +2476,10 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   }
   function loadImg(u){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=u})}
   function scale(img,max,q){const r=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);c.getContext("2d").drawImage(img,0,0,c.width,c.height);return c.toDataURL("image/jpeg",q)}
-  // the app hands over a picture or clip: {src,thumb,video?,dur?}, {error}, or {} when none was taken; more: others of the same choice follow
+  // when a picture was taken, from its EXIF data ("2024:06:12 05:14:33": local time, no zone); the app never sets it by itself, the editor asks
+  function exifDate(s){const m=/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)/.exec(s||"");if(!m)return null;const [Y,M,D,h,i]=m.slice(1).map(Number),d=new Date(Y,M-1,D,h,i);
+    return Y>=1990&&d.getMonth()===M-1&&d.getDate()===D&&d<=Date.now()?d.toISOString():null}
+  // the app hands over a picture or clip: {src,thumb,video?,dur?,taken?}, {error}, or {} when none was taken; more: others of the same choice follow
   window.__fnPhoto=function(p){const to=photoFor;if(!p||!p.more||(to&&to.lure))photoFor=null;takePhoto(p,to);keepEditor()};
   function takePhoto(p,to){
     if(!p||p.error){toast(p&&p.error?p.error:"A fotó nem sikerült.");return}
@@ -2407,7 +2491,9 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const m={src:p.src,thumb:p.thumb};if(p.video){m.video=true;if(p.dur)m.dur=p.dur}
     const add=c=>{const list=mediaOf(c).slice();if(list.length>=MEDIA_MAX){dropFiles([p]);toast("Legfeljebb "+MEDIA_MAX+" fotó vagy videó fér egy fogáshoz.");return false}
       list.push(m);setMedia(c,list);return true};
-    if(ed&&(!to||to.ed===ed.key)){if(add(ed.draft)){ed.added.push(m.src);renderSheet()}return}
+    if(ed&&(!to||to.ed===ed.key)){if(add(ed.draft)){ed.added.push(m.src);
+      const t=exifDate(p.taken);if(t&&(!ed.taken||t<ed.taken))ed.taken=t; // of several pictures the first one taken is the closest to the catch
+      renderSheet()}return}
     // its editor is closed by now: saved → the picture goes to that catch; cancelled → it is not needed
     const c=to&&to.catch&&data.catches.find(x=>x.id===to.catch);if(!c){dropFiles([p]);return}
     if(add(c)){if(ed&&ed.id===c.id){add(ed.draft);renderSheet()}save();toast(p.video?"A videó a fogáshoz került.":"A fotó a fogáshoz került.")}
@@ -2520,9 +2606,9 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const mo=count(c=>String(new Date(c.at).getMonth()+1))[0];
     return{y,total:cs.length,species:count(c=>spName(c.sp)),rec,month:mo?[MONTHS_L[mo[0]-1],mo[1]]:null,
       lure:count(c=>c.lure&&c.lure.trim())[0]||null,place:count(c=>c.place&&c.place.name)[0]||null,
-      days:new Set(cs.map(c=>ymd(new Date(c.at)))).size,released:cs.filter(c=>c.kept===false).length};
+      days:new Set(cs.map(c=>ymd(new Date(c.at)))).size,blank:daysOut(y).blank,released:cs.filter(c=>c.kept===false).length};
   }
-  const yearFacts=S=>[S.month&&["Legjobb hónap",S.month[0]+" · "+S.month[1]+" hal"],["Horgásznapok",S.days+" nap"],
+  const yearFacts=S=>[S.month&&["Legjobb hónap",S.month[0]+" · "+S.month[1]+" hal"],["Horgásznapok",S.days+S.blank+" nap"+(S.blank?", "+S.days+" fogásos":"")],
     S.lure&&["Kedvenc csali",S.lure[0]],S.place&&["Kedvenc hely",S.place[0]],S.released&&["Visszaengedve",S.released+" hal"],
     S.species.length>1&&["Fajok",S.species.length+" féle"]].filter(Boolean).slice(0,4);
   const recText=c=>c?spName(c.sp)+", "+(c.l?c.l+" cm":kg(c.w)):"";
@@ -2583,6 +2669,9 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   const LURE_COLORS=[["ezust","Ezüst, holo"],["natur","Natúr, élethű"],["arany","Arany, narancs"],["fluo","Élénk (fluo, firetiger)"],["piros","Piros fej, fehér"],["sotet","Sötét, fekete"]];
   const typeName=k=>(LURE_TYPES.find(t=>t[0]===k)||[k,k])[1],colorName=k=>(LURE_COLORS.find(t=>t[0]===k)||[k,k])[1];
   const lureBox=()=>Array.isArray(data.lures)?data.lures:[];
+  // lure.out: true = lost or worn out, to be bought; it keeps its photo and its marks, but the advice leaves it out. Bought again: false (not removed,
+  // so that a merge with the log of another phone carries it over).
+  const stock=()=>lureBox().filter(l=>!l.out);
   const PARTS=[["hajnal","Hajnal"],["nappal","Nappal"],["alkony","Alkony"],["ejjel","Éjszaka"]];
   // how well a lure type suits a fish (0–10), river predators of the Tisza
   const LURE_FIT={
@@ -2615,13 +2704,41 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   const WATER_CLIM=[2,3,7,12,17,21,23,23,19,13,8,4],AIR_CLIM=[-0.5,1.5,6.5,12,17,20.5,22.5,22,17,11.5,6,1];
   function climAt(arr,d){const m=d.getMonth(),dim=new Date(d.getFullYear(),m+1,0).getDate(),f=(d.getDate()-0.5)/dim-0.5,w=Math.abs(f);
     return arr[m]*(1-w)+arr[(m+(f<0?11:1))%12]*w}
+  /* A measured value: true on its day, then its weight runs out in 10 days. What is kept is how far the estimate was off, so the weather of the days since then
+     still counts. Per water, because a lake says nothing about the river. fogasnaplo.vizho = {<water id>: {t, at, off, wx}} */
+  const WT_KEY="fogasnaplo.vizho",WT_DAYS=10;
+  function wtAll(){try{const j=JSON.parse(localStorage.getItem(WT_KEY)||"{}");return j&&typeof j==="object"&&!Array.isArray(j)?j:{}}catch(e){return{}}}
+  function wtMeasured(){const all=wtAll(),m=all[curWater().id],ok=m&&[m.t,m.at,m.off].every(Number.isFinite),age=ok?(Date.now()-m.at)/864e5:-1;
+    if(ok&&!m.wx){const b=waterTempBase(new Date(m.at));if(b.wx){m.off=Math.round((m.t-b.t)*10)/10;m.wx=true;pset(WT_KEY,JSON.stringify(all))}} // measured before the weather was there
+    return ok&&m.t>=0&&m.t<=35&&age>=0&&age<WT_DAYS?{...m,days:Math.round((new Date(ymd(new Date())+"T12:00")-new Date(ymd(new Date(m.at))+"T12:00"))/864e5)}:null}
+  function setMeasured(t){const j=wtAll(),b=waterTempBase(new Date());if(t==null)delete j[curWater().id];else j[curWater().id]={t,at:Date.now(),off:Math.round((t-b.t)*10)/10,wx:b.wx};pset(WT_KEY,JSON.stringify(j));buzz("confirm");refreshAdvice()}
+  const agoTxt=n=>n<=0?"ma":n===1?"tegnap":n+" napja";
   function waterTempEst(date){
+    const b=waterTempBase(date),m=wtMeasured(),w=m?Math.max(0,1-Math.max(0,(date-m.at)/864e5)/WT_DAYS):0,t=b.t+(m?m.off*w:0);
+    return{t:Math.max(0.5,Math.min(30,Math.round(t*2)/2)),wx:b.wx,still:b.still,m:w>0?m:null};
+  }
+  function waterTempBase(date){
     const still=curWater().type!=="folyo";let t=climAt(still?WATER_STILL:WATER_CLIM,date),wx=false;const T=today.data,D=T&&T.d;
     if(D&&D.temperature_2m_max&&D.temperature_2m_min){const k=D.time.indexOf(ymd(date));
       if(k>=0){let an=0,n=0;for(let i=Math.max(0,k-4);i<=k;i++){const a=D.temperature_2m_max[i],b=D.temperature_2m_min[i];
           if(a!=null&&b!=null){an+=(a+b)/2-climAt(AIR_CLIM,parseLocal(D.time[i]+"T12:00"));n++}}
         if(n){t+=(still?0.5:0.4)*an/n;wx=true}}}
-    return{t:Math.max(0.5,Math.min(30,Math.round(t*2)/2)),wx,still};
+    return{t,wx,still};
+  }
+  // where the water temperature of a sentence comes from
+  const wtFrom=W=>W.m?"a saját mérésedből ("+deg(W.m.t)+", "+agoTxt(W.m.days)+") és az azóta várható változásból":W.wx?"a havi átlagból és az elmúlt napok léghőmérsékletéből becsülve, nem mért érték":"csak a havi átlagból becsülve (nincs friss időjárás), nem mért érték";
+  /* the button and the small form under the water temperature lines: "Megmérted? Írd be" */
+  let wtForm=null,wtTyped=""; // which card shows the form ("mire", "plan" or null), and what is typed into it, should the card be drawn again
+  function wtAsk(where,W){
+    const box=el("div","wt-ask");
+    if(wtForm!==where){const b=el("button","linkbtn",W.m?"Új mérés":"Megmérted? Írd be");b.type="button";b.onclick=()=>{wtForm=where;wtTyped="";where==="mire"?renderMire():renderPlan();const i=$("wtIn");if(i)i.focus()};box.append(b);return box}
+    const f=el("form","wt-form"),lab=el("label","flabel","Mért vízhő (°C) · "+curWater().name),i=document.createElement("input"),ok=el("button","btn-main","Mentés"),no=el("button","btn-ghost",W.m?"Mérés törlése":"Mégse"),err=el("p","hint err");
+    i.id="wtIn";lab.htmlFor=i.id;i.className="inp";decField(i);i.value=wtTyped;i.oninput=()=>wtTyped=i.value;i.placeholder="pl. 4,5";ok.type="submit";no.type="button";err.id="wtErr";err.hidden=true;f.noValidate=true;
+    no.onclick=()=>{wtForm=null;if(W.m)setMeasured(null);else{renderMire();renderPlan()}};
+    f.onsubmit=e=>{e.preventDefault();const t=toNum(i.value);
+      if(!(t>=0&&t<=35)){err.textContent="0 és 35 °C közötti számot írj be, például 4,5.";err.hidden=false;err.setAttribute("role","alert");i.setAttribute("aria-invalid","true");i.setAttribute("aria-describedby",err.id);i.focus();return}
+      wtForm=null;setMeasured(Math.round(t*10)/10);toast("Mért vízhő: "+deg(Math.round(t*10)/10)+". 10 napig számít, egyre kisebb súllyal.")};
+    f.append(lab,i,ok,no,err);box.append(f);return box;
   }
   const coldOf=wt=>Math.max(0,Math.min(1.5,(12-wt)/4)),warmOf=wt=>Math.max(0,Math.min(1.5,(wt-17)/4));
   // a fish the box has nothing really good for: what to get
@@ -2669,7 +2786,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     // own catches of this fish: also whether they came at this time of the year (month ±1) and in the chosen part of the day
     const mo=date.getMonth(),mine=state.catches.filter(c=>c.sp===sp.id&&c.lure).map(c=>{const d=new Date(c.at),dm=Math.abs(d.getMonth()-mo);
       return{lure:c.lure,season:Math.min(dm,12-dm)<=1,part:parts.includes(partAt(d,coordsOf(c)))}});
-    const scored=lureBox().map(l=>{
+    const scored=stock().map(l=>{
       const why=[];let sc=fit?(fit[l.type]!=null?fit[l.type]:3):avgFit(l.type);
       if(sc>=8)why.push([3,sp.name+" egyik legjobb csalitípusa"]);
       const pf=parts.reduce((a,p)=>a+((PART_FIT[l.type]||{})[p]||0),0)/parts.length;sc+=pf;
@@ -2713,12 +2830,12 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const top=[];
     while(top.length<3&&scored.length){let bi=0,bs=-1e9;scored.forEach((x,i)=>{const v=x.sc-(top.some(t=>t.l.type===x.l.type)?3:0);if(v>bs){bs=v;bi=i}});top.push(scored.splice(bi,1)[0])}
     let miss=null;const mm=MISSING[key];
-    if(mm&&!lureBox().some(l=>l.type===mm[0]||(mm[0]==="gumi"&&l.type==="twister")||(mm[0]==="twister"&&l.type==="gumi"))){
+    if(mm&&!stock().some(l=>l.type===mm[0]||(mm[0]==="gumi"&&l.type==="twister")||(mm[0]==="twister"&&l.type==="gumi"))){
       const want=(fit?fit[mm[0]]:5)+parts.reduce((a,p)=>a+((PART_FIT[mm[0]]||{})[p]||0),0)/parts.length+ck*(COLD_FIT[mm[0]]||0)+wk*(WARM_FIT[mm[0]]||0);
       // against the box's best on its own merits: luck with one lure should not hide a lure type that is missing
       if(!top.length||want>Math.max(...top.map(t=>t.base))-1)miss=mm[1];
     }
-    if(dark&&(key==="fogassüllő"||key==="harcsa")&&!lureBox().some(l=>l.color==="sotet"))
+    if(dark&&(key==="fogassüllő"||key==="harcsa")&&!stock().some(l=>l.color==="sotet"))
       miss=(miss?miss+" ":"")+"Éjszakára egy sötét (fekete, sötétkék) csali is kellene: sötétben a sziluettje látszik a legjobban, ilyen most nincs a dobozodban.";
     return{top,miss,cold,warm,dark,water:W,wx,own:state.catches.filter(c=>c.sp===sp.id).length,ownLure:mine.length};
   }
@@ -2814,7 +2931,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       if(fb.adj>0){pers+=fb.adj;pw.push([2.6,"korábban hasznosnak jelölted ("+fb.up+"×)"])}else if(fb.adj<0){pers+=fb.adj;pw.push([3.5,"korábban nem tartottad hasznosnak ("+fb.dn+"×): hátrébb sorolom"])}
       if(AP.parts.length&&AP.parts.includes(A.part))pw.push([1.5,"a kedvelt napszakodban ("+PART_WORD[A.part]+")"]);
       let lures=[],lureRes=null;
-      if(lureBox().length&&!(rule&&rule.kind==="closed"&&rule.note==="tilalmi idő"))try{lureRes=rankLures(sp||{id:null,name},date,[A.part],planWx(date,[A.part]));lures=lureRes.top}catch(e){}
+      if(stock().length&&!(rule&&rule.kind==="closed"&&rule.note==="tilalmi idő"))try{lureRes=rankLures(sp||{id:null,name},date,[A.part],planWx(date,[A.part]));lures=lureRes.top}catch(e){}
       // the weather of those two hours caps it: a lively fish does not make a stormy hour good
       let lv=Math.max(1,Math.min(5,Math.round(pts+1)));if(A.sc!=null&&B.sc!=null)lv=Math.min(lv,Math.max(1,Math.min(5,Math.round((A.sc+B.sc)/2+1)))+1);
       lv=Math.min(lv,act<.3?2:act<.5?3:5); // a sluggish fish stays modest whatever the weather
@@ -2830,22 +2947,50 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   // what a fish's advice was based on, and how sure it is: only data the app really has (no data = said so)
   function speciesBasis(R,x){
     const L=["Víz: "+R.water.name+" ("+(R.water.type==="folyo"?"folyó":"állóvíz")+")",
-      "Vízhő: kb. "+deg(R.wt.t)+" – "+(R.wt.wx?"a havi átlagból és az elmúlt napok léghőmérsékletéből becsülve, nem mért érték":"csak a havi átlagból becsülve (nincs friss időjárás), nem mért érték"),
+      "Vízhő: kb. "+deg(R.wt.t)+" – "+wtFrom(R.wt),
       R.hasWx?"Időjárás: óránkénti előrejelzés (Open-Meteo): szél, felhő, légnyomás, eső "+az(x.from)+"–"+x.to+" órára":"Időjárás: nincs betöltve, ezért az órák értékelése csak a napszakon és a vízhőn alapul"];
     if(R.water.type==="folyo")L.push(R.wtr?"Vízhozam: "+WATER_TXT[R.wtr.k]+", kb. "+Math.round(R.wtr.q)+" m³/s (GloFAS-modell, 3 napos irány)":"Vízhozam: nincs adat erre a napra");
     L.push("Napszak: "+PART_WORD[x.part]+" ("+x.from+"–"+x.to+" óra)");
     L.push(x.own?"Saját fogásaid: "+x.own+" "+x.name.toLowerCase()+" a naplóban, ebből "+x.ownN+" ebben az időszakban (±1 hónap)":"Saját fogásaid: erre a halra még nincs, ezért általános tapasztalat alapján");
     if(x.rule)L.push("Szabály: "+x.rule.text);
-    return{lines:L,conf:adviceConf({hasWx:R.hasWx,wtWx:R.wt.wx,river:R.water.type==="folyo"?!!R.wtr:undefined,own:x.own})};
+    return{lines:L,conf:adviceConf({hasWx:R.hasWx,wtWx:R.wt.wx||!!R.wt.m,river:R.water.type==="folyo"?!!R.wtr:undefined,own:x.own})};
   }
-  function speciesWhy(R,x,open){
+  function speciesWhy(R,x,open,sim){
     const B=speciesBasis(R,x),y=x.lures&&x.lures[0];
     const box=whyBox([["Miért ez a hal?",x.allWhy.concat(x.persWhy)],
       ["Miért ez a csali?",y?[y.l.name+": "+(y.all&&y.all.length?y.all.join("; "):"a típusa és a körülmények alapján a dobozodból ez illik legjobban")]:
         [lureBox().length?"Erre most nincs ajánlható csalid.":"Még nincs csali a Csalitárban, ezért konkrét csalit nem ajánlok."]],
-      ["Mire alapoztam?",B.lines]],open,"hal:"+canon(x.name));
+      sim?["Hasonló napok a naplódban",similarLines(sim)]:null,["Mire alapoztam?",B.lines]],open,"hal:"+canon(x.name));
     box.append(confEl(B.conf));return box;
   }
+  /* "Hasonló napok a naplódban": what I caught on days like the chosen one. The season has to match (±6 weeks); of the temperature, the wind and the direction of the
+     pressure and of the river, compared at the hour of the catch, one may differ. Counts from the log and nothing else: it never moves the scores or the order. */
+  const SIM={days:42,temp:4,wind:8,min:10,hits:3};
+  function similarDays(date){
+    const H=today.data&&today.data.h,day=ymd(date);if(!H)return null;
+    if(state.catches.filter(c=>c.wx).length<=SIM.min)return null;
+    const at=Array.from({length:24},(_,h)=>H.time.indexOf(day+"T"+pad(h)+":00")),W=waterOn(date),dir=k=>k==="fastup"||k==="up"?"up":k==="flat"?"flat":"down";
+    const nth=d=>Math.round((Date.UTC(2001,d.getMonth(),d.getDate())-Date.UTC(2001,0,1))/864e5),n0=nth(date);
+    const like=x=>{const w=x.wx,d=new Date(x.at),far=Math.abs(nth(d)-n0);if(!w||Math.min(far,365-far)>SIM.days||ymd(d)===day)return false;
+      const i=at[x.t?d.getHours():12];if(i<3||H.temperature_2m[i]==null)return false;let known=0,off=0;const see=ok=>{known++;if(!ok)off++};
+      if(w.temp!=null)see(Math.abs(w.temp-H.temperature_2m[i])<=SIM.temp);if(w.ws!=null&&H.wind_speed_10m[i]!=null)see(Math.abs(w.ws-H.wind_speed_10m[i])<=SIM.wind);
+      const p=H.pressure_msl[i],p3=H.pressure_msl[i-3];if(w.dp!=null&&p!=null&&p3!=null)see(trendOf(w.dp)===trendOf(Math.round((p-p3)*10)/10));
+      const r=W&&catchWater(x);if(r)see(dir(r.k)===dir(W.k));return known>=3&&off<=1};
+    const cs=state.catches.filter(c=>state.species.some(s=>s.id===c.sp)&&like(c));if(cs.length<SIM.hits)return null;
+    const top=f=>{const m=new Map();cs.forEach(c=>{const k=f(c);if(k)m.set(k,(m.get(k)||0)+1)});return[...m.entries()].sort((a,b)=>b[1]-a[1])};
+    return{n:cs.length,days:new Set(cs.map(c=>ymd(new Date(c.at)))).size,blank:blankDays().filter(like).length,sp:top(c=>spName(c.sp).toLowerCase()),
+      part:top(c=>{const k=daypart(c);return k==null?null:["hajnalban","nappal","alkonyatkor","éjszaka"][k]}),lure:top(c=>c.lure&&c.lure.trim()),last:cs.reduce((a,c)=>c.at>a?c.at:a,""),river:!!W};
+  }
+  const cntTxt=(list,max)=>list.slice(0,max).map(([k,n])=>n+" "+k).join(", ")+(list.length>max?" és más":"");
+  // the most frequent one, if it stands out: at least two, and more than the next
+  const mostly=list=>list[0]&&list[0][1]>=2&&(!list[1]||list[0][1]>list[1][1])?list[0][0]:null;
+  function similarTxt(s){const p=mostly(s.part),l=mostly(s.lure);
+    return" "+(s.blank?s.days+s.blank+" ilyen napból "+s.days+" volt fogásos":s.days+" ilyen napon")+(s.blank?", ":" ")+s.n+" hal: "+cntTxt(s.sp,3)+"."+(p||l?" Legtöbbször "+[p,l&&"ezzel: "+l].filter(Boolean).join(", ")+".":"")}
+  function similarLines(s){
+    return["Ezek hasonlók: évszak (±6 hét), hőmérséklet (±4 °C), szél (±8 km/h), a légnyomás iránya"+(s.river?" és a víz iránya":"")+"; egy eltérhet közülük",
+      "Halak: "+cntTxt(s.sp,6),s.part.length?"Napszak: "+s.part.map(([k,n])=>k+" "+n).join(", "):"",s.lure.length?"Csali: "+s.lure.slice(0,4).map(([k,n])=>k+" ("+n+")").join(", "):"","Utoljára: "+fmtDate(s.last),
+      s.blank?"Üres nap ilyen időben: "+s.blank:"Az üres napjaidat is felveheted (Napló → + Üres nap). Nélkülük ez csak azt mutatja, mikor fogtál, azt nem, hogy mikor érdemes menni",
+      "Az ajánlás sorrendjét és a pontokat ez nem változtatja"].filter(Boolean)}
   /* "A nap legjobbja" (Kezdőlap, under the weather): for the chosen day the best place (my own spots with their own forecast,
      else the chosen water), the best fish there with its two hours, and my top 3 lures for it, with their photos */
   function renderDayTop(){
@@ -2875,7 +3020,8 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       card.append(g);
       if(!fish.lures.some(y=>lureThumb(y.l)))card.append(el("p","hint","Tipp: a Csalitárban a csali képére koppintva fotót adhatsz hozzá, és itt az is látszik."));
     }else card.append(el("p","hint","Vedd fel a csalijaidat a Csalitárba (Profil), és itt a legjobb hármat képpel mutatom."));
-    card.append(speciesWhy(R,fish,false));
+    const sim=similarDays(date);if(sim){const p=el("p","hint similar");p.append(el("b",null,"Hasonló napok a naplódban:"),similarTxt(sim));card.append(p)}
+    card.append(speciesWhy(R,fish,false,sim));
     box.append(card);
   }
   /* one chosen day for the whole Kezdőlap: the weather strip, "A nap legjobbja", "Mire menj?" and "Mivel horgássz?" all follow it */
@@ -2904,8 +3050,8 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       b.type="button";b.setAttribute("aria-pressed",wxDay===i?"true":"false");b.onclick=()=>pickDay(i);dc.append(b)}
     card.append(dr);box.append(card);
     const R=rankSpecies(date),hint=el("p","hint plan-water");
-    hint.append(el("b",null,"Becsült vízhő: kb. "+deg(R.wt.t)),R.hasWx?" · a szél, a légnyomás, a felhő és a víz óránként beszámít.":" · Időjárás nélkül: csak a vízhő, a napszak és a naplód alapján; internetkapcsolatnál pontosabb.");
-    box.append(hint);
+    hint.append(el("b",null,(R.wt.m?"Vízhő a mérésed ("+deg(R.wt.m.t)+", "+agoTxt(R.wt.m.days)+") alapján: kb. ":"Becsült vízhő: kb. ")+deg(R.wt.t)),R.hasWx?" · a szél, a légnyomás, a felhő és a víz óránként beszámít.":" · Időjárás nélkül: csak a vízhő, a napszak és a naplód alapján; internetkapcsolatnál pontosabb.");
+    box.append(hint,wtAsk("mire",R.wt));
     const ol=el("ol","plan-list best-list");let open=0;
     R.list.forEach((x,i)=>{
       const li=el("li","plan-item best-item"+(x.closed?" closed":""));li.append(el("span","rk"+(i===0&&!x.closed?" top":""),String(i+1)));
@@ -2925,7 +3071,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       open++;li.append(t);ol.append(li);
     });
     box.append(ol);
-    if(!lureBox().length)box.append(el("p","hint","Vedd fel a csalijaidat a Csalitárba (Profil), és mindegyik halhoz a sajátjaid közül ajánlok."));
+    if(!stock().length)box.append(el("p","hint",lureBox().length?"Minden csalid a beszerzendők között van, ezért most nem ajánlok csalit.":"Vedd fel a csalijaidat a Csalitárba (Profil), és mindegyik halhoz a sajátjaid közül ajánlok."));
   }
   function renderPlan(){
     const box=$("plan");if(!box)return;box.replaceChildren();
@@ -2939,10 +3085,10 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     row("Napszak",PARTS.map(([k,l])=>pill(l,P.parts.includes(k),()=>{const has=P.parts.includes(k);if(has&&P.parts.length===1)return;P.parts=has?P.parts.filter(x=>x!==k):P.parts.concat(k);setPlan(P)})));
     box.append(card);
     const W=waterTempEst(date),wl=el("p","hint plan-water");
-    wl.append(el("b",null,"Becsült vízhő: kb. "+deg(W.t)),
+    wl.append(el("b",null,(W.m?"Vízhő: kb. ":"Becsült vízhő: kb. ")+deg(W.t)),
       " – "+(coldOf(W.t)>=0.5?"hideg víz: lassú, fenékközeli vezetés, kisebb falat.":warmOf(W.t)>=0.5?"meleg víz: aktív hal, felszíni és gyors csalik is mennek.":"átmeneti víz: közepes tempó, a hal a parti sávban is kereshető.")+
-      " ("+(W.still?"az állóvizek":"a folyó")+(W.wx?" havi átlagából és az elmúlt napok léghőmérsékletéből":" havi átlagából; az időjárás betöltése után pontosabb")+")");
-    box.append(wl);
+      " ("+(W.m?"mért: "+deg(W.m.t)+", "+agoTxt(W.m.days):(W.still?"az állóvizek":"a folyó")+(W.wx?" havi átlagából és az elmúlt napok léghőmérsékletéből":" havi átlagából; az időjárás betöltése után pontosabb"))+")");
+    box.append(wl,wtAsk("plan",W));
     if(!lureBox().length){const e=el("div","empty-card");e.append(el("b",null,"Még üres a csalitárad."),el("p","hint","Vedd fel a csalijaidat a Profilon (vagy töltsd be egy mentésből), és itt összeállítom halanként a legjobb hármat."));
       const b=el("button","btn-main","Csalitár megnyitása");b.type="button";b.onclick=()=>{go("more");setTimeout(()=>{const x=$("lureBoxSec");if(x)x.scrollIntoView()},50)};e.append(b);box.append(e);return}
     const sps=state.species.filter(s=>P.sp.includes(s.id)),AP=angProfile();
@@ -2962,7 +3108,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
         if(x.all.length>x.why.length||x.pers.length)t.append(whyBox([["Miért ez a csali?",x.all]],i===0&&AP.level==="kezdo","csali:"+x.l.id+":"+canon(sp.name)));
         t.append(fbButtons("lure:"+x.l.id+":"+canon(sp.name),x.l.name+" ("+sp.name+")",refreshAdvice));li.append(t);ol.append(li)});
       res.append(ol);
-      { const bl=["Vízhő: kb. "+deg(R.water.t)+" – "+(R.water.wx?"a havi átlagból és az elmúlt napok léghőmérsékletéből becsülve":"csak a havi átlagból becsülve")+", nem mért érték",
+      { const bl=["Vízhő: kb. "+deg(R.water.t)+" – "+wtFrom(R.water),
           wx&&wx.cloud!=null?"A nap előrejelzése: "+Math.round(wx.cloud)+"% felhő a választott napszakban"+(wx.wind!=null?", szél max. "+Math.round(wx.wind)+" km/h":"")+(wx.rain>=0.1?", "+mm(wx.rain)+" mm eső":"")+" (Open-Meteo)":
             "A nap előrejelzése nincs betöltve: a fény, a szél és az eső szerinti színválasztás kimarad",
           "Napszak: "+partTxt,
@@ -2970,7 +3116,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
         const fbn=lureBox().reduce((a,l)=>{const f=fbAdj("lure:"+l.id+":"+canon(sp.name),"lure");return a+f.up+f.dn},0);
         if(fbn)bl.push("Visszajelzéseid erre a halra: "+fbn+" jelölés beszámítva");
         const d=whyBox([["Mire alapoztam?",bl]],false,"alap:"+canon(sp.name));d.querySelector("summary").textContent="Mire alapoztam? ("+sp.name+")";
-        d.append(confEl(adviceConf({hasWx:!!(wx&&wx.cloud!=null),wtWx:R.water.wx,own:R.own})));res.append(d) }
+        d.append(confEl(adviceConf({hasWx:!!(wx&&wx.cloud!=null),wtWx:R.water.wx||!!R.water.m,own:R.own})));res.append(d) }
       if(R.miss){const m=el("div","plan-miss");m.append(el("b",null,"Ami hiányzik: "),R.miss);res.append(m)}
       box.append(res);
     });
@@ -2987,6 +3133,8 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   // edit a lure in place; a new name can be carried over to the earlier catches with it (they store the lure by name)
   function lureEditForm(l){
     const f=el("form","lureform lure-edit");f.autocomplete="off";
+    // at once, without "Mentés": the lure has just broken off
+    const gone=el("button","btn-ghost lure-gone",l.out?"Megvettem, újra van":"Elfogyott (beszakadt, elveszett)");gone.type="button";gone.onclick=()=>setOut(l,!l.out);
     const nm=el("input");nm.maxLength=50;nm.value=l.name;nm.setAttribute("aria-label","Csali neve");
     const ty=el("select");ty.setAttribute("aria-label","Csali típusa");LURE_TYPES.forEach(([k,n])=>{const o=el("option",null,n);o.value=k;ty.append(o)});ty.value=l.type;
     const co=el("select");co.setAttribute("aria-label","Csali színe");const o0=el("option",null,"Szín (nem kötelező)");o0.value="";co.append(o0);
@@ -2995,7 +3143,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const fo=el("select");fo.setAttribute("aria-label","Gumi formája");const f0=el("option",null,"Forma (nem kötelező)");f0.value="";fo.append(f0);
     LURE_FORMS.forEach(([k,n])=>{const o=el("option",null,n);o.value=k;fo.append(o)});fo.value=l.form||"";fo.className="lure-form";
     const showForm=()=>{fo.hidden=!FORM_TYPES.includes(ty.value)};ty.addEventListener("change",showForm);showForm();
-    nm.id="lureEditName";f.append(nm,ty,co,sz,fo);
+    nm.id="lureEditName";f.append(nm,ty,co,sz,fo,gone);
     // which fish it is for (optional): the advisor puts it first for them
     const fish=new Set(lureFish(l)),fl=el("div","lure-fish");fl.append(el("span","flabel","Mire jó? (az ajánló ezekre a halakra előre veszi)"));
     const fc=el("div","chips");state.species.forEach(sp=>{const on=fish.has(canon(sp.name)),b=el("button","pill"+(on?" on":""),sp.name);b.type="button";b.setAttribute("aria-pressed",String(on));
@@ -3015,18 +3163,26 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       buzz("confirm");toast("Csali mentve")};
     return f;
   }
+  function setOut(l,out){const id=l.id,to=v=>store.updateLure(id,{out:v});lureEditOpen=null;to(out);buzz("confirm");
+    toast(l.name+(out?": felkerült a beszerzendők közé":": újra a dobozban"),{label:"Visszavonás",fn:()=>to(!out)})}
   function renderLureBox(){
     const list=$("lureBoxList");if(!list)return;list.replaceChildren();const L=lureBox();
     $("lureBoxTitle").textContent="Csalitáram"+(L.length?" ("+L.length+")":"");
     if(!lureEditOpen)lureEditEl=null;
     if(!L.length)list.append(el("div","empty","Még nincs csali felvéve. Írd be lent az elsőt: elég a neve és a típusa."));
+    const specs=l=>{const ps=el("div","specs");ps.append(el("span","spec",typeName(l.type)));
+      if(l.color)ps.append(el("span","spec",colorName(l.color)));if(l.size)ps.append(el("span","spec",String(l.size).replace(".",",")+" cm"));
+      if(l.form&&FORM_TYPES.includes(l.type))ps.append(el("span","spec",formName(l.form).replace(/ \(.*/,"")));return ps};
+    // what to buy, on top, with the picture: that is what helps in the shop
+    const buy=$("lureBuy"),need=L.filter(l=>l.out);buy.replaceChildren();buy.hidden=!need.length;
+    if(need.length){buy.append(el("h3",null,"Beszerzendő ("+need.length+")"));
+      need.forEach(l=>{const r=el("div","myrow"),t=el("div","mytxt");t.append(el("b",null,l.name),specs(l));const b=el("button","btn-ghost","Megvettem");b.type="button";b.setAttribute("aria-label",l.name+": megvettem");
+        b.onclick=()=>setOut(l,false);if(lureThumb(l))r.append(lureImg(l));r.append(t,b);buy.append(r)})}
     L.forEach(l=>{const r=el("div","myrow");
       const th=el("button","lthumb-btn");th.type="button";th.setAttribute("aria-label",(lureThumb(l)?"Fotó cseréje: ":"Fotó hozzáadása: ")+l.name);th.append(lureImg(l));
       th.onclick=()=>{lurePhotoOpen=lurePhotoOpen===l.id?null:l.id;renderLureBox()};r.append(th);
       const t=el("button","mytxt lure-edit-btn");t.type="button";t.setAttribute("aria-label",l.name+" szerkesztése");t.append(el("b",null,l.name));
-      const ps=el("div","specs");ps.append(el("span","spec",typeName(l.type)));
-      if(l.color)ps.append(el("span","spec",colorName(l.color)));if(l.size)ps.append(el("span","spec",String(l.size).replace(".",",")+" cm"));
-      if(l.form&&FORM_TYPES.includes(l.type))ps.append(el("span","spec",formName(l.form).replace(/ \(.*/,"")));
+      const ps=specs(l);if(l.out)ps.prepend(el("span","spec lure-out","Elfogyott"));
       if(l.fish&&l.fish.length)ps.append(el("span","spec lure-for",l.fish.join(", ")));t.append(ps);
       t.onclick=()=>{lureEditOpen=lureEditOpen===l.id?null:l.id;lurePhotoOpen=null;renderLureBox()};
       const d=el("button","del","Törlés");d.type="button";d.setAttribute("aria-label",l.name+" törlése");
@@ -3262,7 +3418,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const out=[
       {id:"x-fogas",group:"Mérföldkő",name:"Hosszú napló",icon:"notebook",n:cs.length,tiers:[50,100,250],unit:"fogás"},
       {id:"x-fajok",group:"Mérföldkő",name:"Fajgyűjtő",icon:"leaf",n:new Set(cs.map(sp)).size,tiers:[5,10,15],unit:"faj"},
-      {id:"x-napok",group:"Mérföldkő",name:"Vízparti napok",icon:"sunny",n:new Set(cs.map(c=>ymd(new Date(c.at)))).size,tiers:[10,30,60],unit:"horgásznap"},
+      {id:"x-napok",group:"Mérföldkő",name:"Vízparti napok",icon:"sunny",n:daysOut().all,tiers:[10,30,60],unit:"horgásznap"},
       {id:"x-negyes",group:"Halfaj",name:"Rabló-négyes",icon:"fish",n:bestYear(l=>["Balin","Süllő","Csuka","Harcsa"].filter(n=>l.some(c=>sp(c)===canon(n))).length),tiers:[4],unit:"faj",hint:"balin, süllő, csuka és harcsa egy éven belül"},
       {id:"x-evszak",group:"Halfaj",name:"Négy évszak",icon:"calendar",n:bestYear(l=>new Set(l.map(c=>fishSeason(new Date(c.at)).id)).size),tiers:[4],unit:"évszak",hint:"tavasz, nyár, ősz és tél egy éven belül"},
       {id:"x-alkony",group:"Halfaj",name:"Alkonyi vadász",icon:"sunset",n:cs.filter(edgeHour).length,tiers:[5,15,40],unit:"fogás",hint:"napkelte vagy napnyugta körül"}];
@@ -3354,6 +3510,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       extra:XB.filter(b=>b.tier).map(b=>b.id+":"+b.tier),ch:CH.filter(c=>c.done).map(c=>c.key)};
     let prev=null;try{prev=JSON.parse(localStorage.getItem(GAME_KEY)||"null")}catch(e){}
     try{localStorage.setItem(GAME_KEY,JSON.stringify(cur))}catch(e){}
+    if(prev&&cur.xp<prev.xp)clearTimeout(checkGame._t); // taken back before it was said
     if(!prev||cur.xp<=prev.xp)return;
     const seen=new Set(prev.badges||[]),msg=["+"+(cur.xp-prev.xp)+" XP"];
     // an older save has no "extra" / "ch": then what is there now counts as already announced
@@ -3364,7 +3521,8 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     // a finished challenge: a quiet line, no confetti
     const big=cur.level>prev.level||msg.length>1;
     CH.filter(c=>c.done&&!seenC.has(c.key)).forEach(c=>msg.push(c.label+" teljesítve: "+c.title));
-    clearTimeout(checkGame._t);checkGame._t=setTimeout(()=>{const t=$("toast");if(!t.hidden&&t.querySelector("button"))return;if(big)celebrate(msg.join(" · "));else toast(msg.join(" · "))},900);
+    const say=()=>{const a=$("toast").hidden?null:toast.act;if(a&&!a.again){checkGame._t=setTimeout(say,1000);return}(big?celebrate:toast)(msg.join(" · "),a)};
+    clearTimeout(checkGame._t);checkGame._t=setTimeout(say,900);
   }
 
   /* ---------- map picker ---------- */
@@ -3548,6 +3706,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     for(const c of todo.slice(0,40))await ensureWx(c.id);
     const wtodo=data.catches.filter(c=>!c.water||c.water.key!==waterKey(c)).sort((a,b)=>a.at<b.at?1:-1);
     for(const c of wtodo.slice(0,40))await ensureWater(c.id);
+    for(const b of blankDays().filter(b=>!b.wx||b.wx.key!==wxKey(b)||!b.water||b.water.key!==waterKey(b)).slice(-10))await ensureBlank(b.id);
   }
   window.addEventListener("online",()=>retryPendingWx());
   /* ---------- river discharge (Open-Meteo Flood API, GloFAS model, m³/s): for anglers the trend matters, not the number ---------- */
@@ -3592,15 +3751,17 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   // a catch's river: stored as c.water = {key, q, pct, k} (or {key, none:true} where there is no river)
   function waterKey(c){const co=wxCoords(c);return co?co.lat.toFixed(2)+","+co.lng.toFixed(2)+"@"+ymd(new Date(c.at)):null}
   const waterBusyIds=new Set();
+  async function fetchWater(c){
+    const co=wxCoords(c),key=waterKey(c),day=new Date(c.at),from=new Date(day);from.setDate(from.getDate()-3);
+    const Q=(await floodNear(co.lat,co.lng,"start_date="+ymd(from)+"&end_date="+ymd(day))).river_discharge;if(Q.length<4)throw new Error("shape");
+    const q=Q[Q.length-1],t=waterTrend(q,Q[0]);
+    return q==null||q<WATER_MIN||!t?{key,none:true}:{key,q:Math.round(q),pct:t.pct,k:t.k};
+  }
   async function ensureWater(id){
     const c=data.catches.find(x=>x.id===id);if(!c)return;const key=waterKey(c);if(!key||(c.water&&c.water.key===key)||waterBusyIds.has(id))return;
     const day=new Date(c.at);if(day>Date.now()+864e5)return;
     waterBusyIds.add(id);
-    try{const co=wxCoords(c),from=new Date(day);from.setDate(from.getDate()-3);
-      const Q=(await floodNear(co.lat,co.lng,"start_date="+ymd(from)+"&end_date="+ymd(day))).river_discharge;if(Q.length<4)throw new Error("shape");
-      const q=Q[Q.length-1],t=waterTrend(q,Q[0]);
-      const w=q==null||q<WATER_MIN||!t?{key,none:true}:{key,q:Math.round(q),pct:t.pct,k:t.k};
-      const cur=data.catches.find(x=>x.id===id);if(cur&&waterKey(cur)===key)store.updateCatch(id,{water:w},"again");
+    try{const w=await fetchWater(c),cur=data.catches.find(x=>x.id===id);if(cur&&waterKey(cur)===key)store.updateCatch(id,{water:w},"again");
     }catch(e){}finally{waterBusyIds.delete(id)}
   }
   const catchWater=c=>c.water&&!c.water.none&&c.water.key===waterKey(c)?c.water:null;
@@ -3986,7 +4147,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       const i=H.time.indexOf(ymd(date)+"T"+pad(eh)+":00");
       const why=i>=3?scoreToday(H,i,date).reasons.filter(r=>r[0]!=="neg").slice(0,2).map(r=>r[1].replace(/ \(.*?\)/g,"").replace(/\.$/,"")):[];
       let lure="";const open=sp.find(s=>!ruleStatus(ruleFor(s.name),date)||ruleStatus(ruleFor(s.name),date).kind!=="closed");
-      if(open&&lureBox().length){try{const r=rankLures(open,date,["alkony"],planWx(date,["alkony"]));if(r.top&&r.top[0])lure=r.top[0].l.name}catch(e){}}
+      if(open&&stock().length){try{const r=rankLures(open,date,["alkony"],planWx(date,["alkony"]));if(r.top&&r.top[0])lure=r.top[0].l.name}catch(e){}}
       out.push({at:at.getTime(),k:"ido",end:new Date(date).setHours(21,0,0,0),title:(at.getHours()<12?"Ma ":"Ma este ")+LEVELS[lv].toLowerCase()+" horgászidő · "+loc.name,
         text:[why.map((w,n)=>n?w.charAt(0).toLocaleLowerCase("hu")+w.slice(1):w).join(", ")+(why.length?".":""),set?"Esti rablás "+fmtHM(set)+"–"+fmtHM(new Date(set.getTime()+twilightMs(set,loc.lat)))+".":"",
           lure?"Ajánlott csali"+(open?" ("+open.name.toLowerCase()+")":"")+": "+lure+".":""].filter(Boolean).join(" ")});
@@ -4087,7 +4248,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   let quickLure=null,quickAll={}; // quickAll: which row shows everything ("Mind")
   // the lures on the sheet: today's best for the best open fish of mine (tip), the ones used last, the favourites, then the rest of the box by use
   function quickLures(){
-    const box=lureBox(),out=[],add=n=>{n=(n||"").trim();if(n&&!out.some(x=>norm(x)===norm(n)))out.push(n)};let tip=null;
+    const box=stock(),gone=new Set(lureBox().filter(l=>l.out).map(l=>norm(l.name))),out=[],add=n=>{n=(n||"").trim();if(n&&!gone.has(norm(n))&&!out.some(x=>norm(x)===norm(n)))out.push(n)};let tip=null;
     if(box.length)try{const now=new Date(),x=rankSpecies(now).list.find(f=>f.sp&&!f.closed),pt=[partNow()],top=x&&rankLures(x.sp,now,pt,planWx(now,pt)).top[0];
       if(top){add(top.l.name);tip={lure:out[0],fish:x.name}}}catch(e){}
     const cnt=new Map(),last=[];
@@ -4095,7 +4256,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     last.slice(0,3).forEach(add);
     const fav=angProfile().favLures;box.filter(l=>fav.includes(l.id)).forEach(l=>add(l.name));
     box.slice().sort((a,b)=>(cnt.get(norm(b.name))||0)-(cnt.get(norm(a.name))||0)).forEach(l=>add(l.name));
-    if(!box.length)QUICK_LURES.forEach(add);
+    if(!lureBox().length)QUICK_LURES.forEach(add);
     last.forEach(add);return{list:out,tip};
   }
   // the fish: the favourites, then what is caught the most; the usual predators fill it up while there are few of my own
@@ -4111,7 +4272,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   $("quickWrap").addEventListener("click",e=>{if(e.target.id==="quickWrap")closeQuick()});
   // on the way down the + draws back, so that it hides less of the page; the first move upwards brings it back
   { let y0=0;window.addEventListener("scroll",()=>{const y=Math.max(0,window.scrollY),d=y-y0;if(Math.abs(d)<10)return;y0=y;$("fab").classList.toggle("tucked",d>0&&y>80)},{passive:true}) }
-  function openQuick(){quickAll={};$("quickWrap").hidden=false;document.body.style.overflow="hidden";renderQuick()}
+  function openQuick(){noAgain();quickAll={};$("quickWrap").hidden=false;document.body.style.overflow="hidden";renderQuick()}
   function closeQuick(){$("quickWrap").hidden=true;document.body.style.overflow="";if(!ed&&!view)render()}
   function quickPick(name){
     let sp=state.species.find(s=>norm(s.name)===norm(name));
@@ -4121,6 +4282,10 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   function renderQuick(){
     const box=$("quick");box.replaceChildren();const h=el("h3",null,"Gyors fogás");h.id="quickTitle";
     box.append(h,el("div","sub","Válaszd a csalit, aztán a halat: a fogás azonnal mentődik, a részleteket utána pótolhatod."));
+    const last=state.catches.reduce((a,c)=>!a||c.at>a.at?c:a,null);
+    if(last&&canAgain(last)){const b=el("button","again-btn");b.type="button";const s=el("span","ico");s.innerHTML=icoSvg("plus");const t=el("span","tx");
+      t.append(el("b",null,"Még egy ugyanilyen"),el("small",null,[spName(last.sp),last.lure,last.place&&last.place.name].filter(Boolean).join(" · ")));b.append(s,t);
+      b.onclick=()=>{closeQuick();sameAgain(last.id)};box.append(b)}
     // a row of buttons: the first few, the rest behind "Mind"; the chosen one always shows
     const row=(key,label,list,mk,on)=>{const g=el("div","fgroup");g.append(el("div","flabel",label));const c=el("div","chips quick-pills");
       const shown=quickAll[key]||list.length<=QUICK_MAX+1?list:list.slice(0,QUICK_MAX);
@@ -4446,7 +4611,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     else if(g.kind==="meret"){have=Math.max(0,...cs.filter(spOk).map(c=>+c.l||0));txt=(nm||"hal")+" legalább "+g.n+" cm"}
     else if(g.kind==="fajok"){have=new Set(cs.map(c=>c.sp)).size;txt="idén "+g.n+" különböző faj"}
     else if(g.kind==="elenged"){have=cs.filter(c=>c.kept===false).length;txt="idén "+g.n+" visszaengedett hal"}
-    else{have=new Set(cs.map(c=>ymd(new Date(c.at)))).size;txt="idén "+g.n+" horgásznap"}
+    else{have=daysOut(y).all;txt="idén "+g.n+" horgásznap"}
     return{have,n:g.n,done:have>=g.n,txt,unit:(goalKinds().find(k=>k[0]===g.kind)||[])[2]||""};
   }
   // an unfinished goal about this fish (or about any fish: then it does not single out a species)
@@ -4660,7 +4825,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
         if(!ex.form&&FORM_TYPES.includes(ex.type)&&LURE_FORMS.some(f=>f[0]===l.form))add.form=l.form;
         if(Object.keys(add).length&&!enrichL.some(e=>e.id===ex.id))enrichL.push({id:ex.id,...add});return}
       const nl={id:String(l.id||rid()),name:String(l.name).slice(0,50),type:LURE_TYPES.some(t=>t[0]===l.type)?l.type:"minnow"};
-      if(LURE_COLORS.some(c=>c[0]===l.color))nl.color=l.color;if(+l.size>0)nl.size=Math.round(+l.size*10)/10;if(l.note)nl.note=String(l.note).slice(0,120);
+      if(l.out===true)nl.out=true;if(LURE_COLORS.some(c=>c[0]===l.color))nl.color=l.color;if(+l.size>0)nl.size=Math.round(+l.size*10)/10;if(l.note)nl.note=String(l.note).slice(0,120);
       {const fl=fishOf(l);if(fl.length)nl.fish=fl}if(FORM_TYPES.includes(nl.type)&&LURE_FORMS.some(f=>f[0]===l.form))nl.form=l.form;
       if(l.photo&&(typeof l.photo.thumb==="string"||typeof l.photo.src==="string")){const ph={};
         if(typeof l.photo.thumb==="string"&&/^(data:image\/|file:)/.test(l.photo.thumb))ph.thumb=l.photo.thumb;
@@ -4671,6 +4836,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     (Array.isArray(d.trips)?d.trips:[]).forEach(t=>{if(!t||!t.id||tIds.has(t.id)||!t.start||!t.end||isNaN(new Date(t.start))||isNaN(new Date(t.end)))return;
       const nt={id:String(t.id),start:t.start,end:t.end};
       if(t.place&&t.place.lat!=null)nt.place={name:String(t.place.name||"").slice(0,60),lat:+t.place.lat,lng:+t.place.lng};
+      if(t.none===true)nt.none=true;if(t.water&&typeof t.water==="object")nt.water=t.water;
       if(Array.isArray(t.sp))nt.sp=t.sp.map(x=>spMap.get(x)).filter(Boolean);if(t.wx&&typeof t.wx==="object")nt.wx=t.wx;if(t.note)nt.note=String(t.note).slice(0,300);
       tIds.add(nt.id);newT.push(nt)});
     return{newSp,newC,newL,newT,enrichL,skipped,upC:mg?mg.upC:new Map(),upL:mg?mg.upL:new Map(),conflicts:mg?mg.conflicts:[]};
@@ -4680,7 +4846,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
      one phone only is simply taken over; without it, or when both changed the same detail, it is a conflict. Pictures are never dropped. */
   const MG_AUTO=new Set(["id","y","wx","water","media","photo"]);
   const MG_LABEL={l:"hossz",w:"súly",lure:"csali",kept:"elvitt / visszaengedett",place:"hely",gps:"GPS-hely",at:"időpont",t:"időpont",sp:"halfaj",note:"megjegyzés",
-    name:"név",type:"típus",color:"szín",size:"méret",fish:"mire jó",form:"forma",photo:"fotó"};
+    name:"név",type:"típus",color:"szín",size:"méret",fish:"mire jó",form:"forma",photo:"fotó",out:"elfogyott"};
   const mgBlank=v=>v==null||v===""||(Array.isArray(v)&&!v.length);
   const mgStable=v=>Array.isArray(v)?"["+v.map(mgStable).join()+"]":v&&typeof v==="object"?"{"+Object.keys(v).sort().filter(k=>!mgBlank(v[k])).map(k=>k+":"+mgStable(v[k])).join()+"}":JSON.stringify(v);
   const mgFile=u=>typeof u!=="string"?"":u.startsWith("data:")?u:u.slice(u.lastIndexOf("/")+1);
@@ -4775,7 +4941,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const drive=fromDrive,mk=()=>planImport(d,drive),plan=mk(),nUp=plan.upC.size+plan.upL.size,nCf=plan.conflicts.length;
     if(!plan.newC.length&&!plan.newSp.length&&!plan.newL.length&&!plan.newT.length&&!plan.enrichL.length&&!nUp&&!nCf){$("backupMsg").textContent=(drive?"A Drive-on":"Ebben a fájlban")+" nincs új fogás vagy csali, a naplód már mindent tartalmaz.";
       if(drive){save();clearHurt();afterDriveMerge(d,plan.skipped)}return}
-    const what=[plan.newC.length?plan.newC.length+" új fogás":"",plan.newSp.length?plan.newSp.length+" új halfaj":"",plan.newL.length?plan.newL.length+" új csali":"",plan.newT.length?plan.newT.length+" horgászat":"",plan.enrichL.length?plan.enrichL.length+" csali kiegészítése (Mire jó?, forma)":"",
+    const what=[plan.newC.length?plan.newC.length+" új fogás":"",plan.newSp.length?plan.newSp.length+" új halfaj":"",plan.newL.length?plan.newL.length+" új csali":"",...[[t=>t.none," üres nap"],[t=>!t.none," horgászat"]].map(([f,l])=>{const n=plan.newT.filter(f).length;return n?n+l:""}),plan.enrichL.length?plan.enrichL.length+" csali kiegészítése (Mire jó?, forma)":"",
       nUp?nUp+" máshol módosított vagy kiegészített adat":""].filter(Boolean).join(", ");
     if(what)ask.append(el("span",null,drive?`A Drive-ról ${what} kerül a naplóba.${nUp?"":" A meglévő fogásaid nem változnak."}`:`A fájlból ${what} kerül a naplóba. A meglévő fogásaid nem változnak.`));
     // the plan is made again at the tap: the log may have changed while the question was open
@@ -5044,7 +5210,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   $("prevYear").onclick=()=>{state.year--;state.month=null;render()};
   $("nextYear").onclick=()=>{if(state.year<NOW_Y){state.year++;state.month=null;render()}};
   $("regionSel").onchange=e=>{state.region=e.target.value;try{localStorage.setItem("fogasnaplo.region",state.region)}catch(_){}render();pushReminders()};
-  $("addLater").onclick=()=>openEditor({mode:"create"});
+  $("addLater").onclick=()=>openEditor({mode:"create"});$("addBlank").onclick=openBlank;
   // typing: one redraw after a short pause, not one per letter (a long log takes a moment to filter)
   let searchT=null;$("catchSearch").oninput=e=>{state.q=e.target.value;clearTimeout(searchT);searchT=setTimeout(render,180)};
   document.querySelectorAll(".tabbar button").forEach(b=>b.onclick=()=>go(b.dataset.tab));

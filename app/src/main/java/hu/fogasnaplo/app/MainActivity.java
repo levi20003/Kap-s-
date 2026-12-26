@@ -828,7 +828,7 @@ public class MainActivity extends Activity {
                 try { r = video ? videoFrom(src) : photoFrom(src); }
                 catch (TooBig t) { r = err("A videó túl nagy (legfeljebb 200 MB)."); }
                 catch (Throwable t) { r = err(video ? "A videót nem sikerült betölteni." : "A fotót nem sikerült betölteni."); }
-                try { r.put("more", k < uris.size() - 1); } catch (Exception ignored) {}
+                try { r.put("more", k < uris.size() - 1); if (!video) r.putOpt("taken", takenOf(src)); } catch (Exception ignored) {}
                 js("__fnPhoto", r);
             }
         }).start();
@@ -847,6 +847,12 @@ public class MainActivity extends Activity {
             catch (TooBig t) { js("__fnPhoto", err("A videó túl nagy (legfeljebb 200 MB).")); }
             catch (Throwable t) { js("__fnPhoto", err("A videót nem sikerült menteni.")); }
         }).start();
+    }
+
+    /** When a picture of the gallery was taken ("2024:06:12 05:14:33", local time), or null. The page offers it as the time of the catch. */
+    private static String takenOf(StreamSource src) {
+        try (InputStream in = src.open()) { return new ExifInterface(in).getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL); }
+        catch (Throwable t) { return null; }
     }
 
     private JSONObject photoFrom(StreamSource src) throws Exception {
