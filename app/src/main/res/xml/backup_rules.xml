@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 6-11: Google backup keeps the catch log, leaves out full-size photos to stay under the 25 MB limit -->
+<!-- Android 6-11: Google backup keeps the catch log, leaves out full-size photos to stay under the 25 MB limit.
+     The community session stays on this phone: its token can be used once, two phones with the same one would sign each other out -->
 <full-backup-content>
     <exclude domain="file" path="photos/" />
     <exclude domain="file" path="naplo.json.tmp" />
+    <exclude domain="sharedpref" path="kozosseg.xml" />
 </full-backup-content>

@@ -398,13 +398,15 @@
   .seg.parts button[aria-pressed="true"] { background: none; box-shadow: inset 0 -3px 0 var(--water); }
 
   /* ---------- Közösség ---------- */
+  #community { @apply flex flex-col gap-3; }
   .c-h2 { @apply m-0 text-xl font-semibold; font-family: var(--f-display); }
   .c-off, .c-auth { @apply flex flex-col gap-3; }
   .c-step2 { @apply flex flex-col gap-3; }
   .c-field { @apply flex flex-col gap-1; }
   .c-field input, .c-field textarea, .c-field select, .c-auth input { @apply w-full rounded-xl border px-3 py-2.5 text-base; box-sizing: border-box; border-color: var(--line); background: var(--surface-2); color: var(--fg); font: inherit; }
   .c-bar { @apply flex items-center gap-2; }
-  .c-views { @apply flex-1; }
+  .c-views { @apply min-w-0 flex-1; }
+  .c-views button { @apply min-w-0 px-2; }
   .c-bell { @apply relative flex h-11 w-11 flex-none items-center justify-center rounded-full border; border-color: var(--edge); background: var(--surface); color: var(--fg); }
   .c-bell svg { @apply h-5 w-5; }
   .c-bell b { @apply absolute -right-1 -top-1 min-w-5 rounded-full px-1.5 text-xs font-bold leading-5; background: var(--accent); color: var(--accent-ink); }
@@ -424,7 +426,6 @@
   .c-av { @apply relative overflow-hidden; }
   .c-av.pic { color: transparent; }
   .c-av img { @apply absolute inset-0 h-full w-full object-cover; }
-  .c-newgroup { @apply mb-3; }
   .c-kind { @apply flex-none rounded-full px-2.5 py-1 text-xs font-bold; background: var(--tint-2); color: var(--muted); }
   .c-kind.k-catch { background: var(--glow-accent); color: var(--accent-txt); }
   .c-kind.k-question { color: var(--hue-sky); }
@@ -456,6 +457,8 @@
   .c-comment p { @apply m-0 whitespace-pre-wrap; overflow-wrap: anywhere; }
   .c-chead { @apply flex items-baseline gap-2 text-sm; }
   .c-chead span { @apply text-xs; color: var(--muted); }
+  .c-cacts { @apply flex flex-wrap gap-2 pt-1; }
+  .c-cacts button { @apply px-3 py-2 text-sm; min-height: 44px; }
   .c-compose { @apply flex items-end gap-2; }
   .c-compose textarea { @apply min-w-0 flex-1 rounded-xl border px-3 py-2; box-sizing: border-box; border-color: var(--line); background: var(--surface-2); color: var(--fg); font: inherit; }
   .c-pv { @apply grid grid-cols-4 gap-1.5; }
@@ -475,6 +478,8 @@
   .c-mepanel { @apply flex flex-col gap-3; }
   .c-req { @apply flex flex-wrap items-center gap-2 py-1.5; }
   .c-req > span:not(.c-av) { @apply min-w-0 flex-1; overflow-wrap: anywhere; }
+  .c-req.c-ask > span:not(.c-av) { flex-basis: calc(100% - 3.5rem); } /* the name has a line of its own, the two buttons come under it */
+  .c-ask button { @apply flex-1; }
   .c-merow { @apply flex flex-wrap gap-2; }
   .c-groups { @apply flex flex-col gap-3; }
   .c-group { @apply flex flex-col gap-2 rounded-2xl border p-4; border-color: var(--edge); background: var(--surface); }
@@ -490,7 +495,7 @@
   .c-rank.top2 .c-rpos, .c-rank.top3 .c-rpos { background: var(--water-soft); color: var(--fg); }
   .c-rsize { @apply flex-none text-right font-bold; color: var(--accent-txt); }
   .c-notes, .c-mod { @apply flex flex-col gap-2; }
-  .c-note { @apply grid items-center gap-x-2.5 rounded-xl p-2.5; grid-template-columns: auto 1fr; background: var(--surface); }
+  .c-note { @apply grid w-full items-center gap-x-2.5 rounded-xl p-2.5 text-left; grid-template-columns: auto 1fr; background: var(--surface); overflow-wrap: anywhere; }
   .c-note small { grid-column: 2; }
   .c-note.new { box-shadow: inset 3px 0 0 var(--accent); }
   .c-report { @apply flex flex-col gap-2; }

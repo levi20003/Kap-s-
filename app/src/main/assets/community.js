@@ -10,10 +10,13 @@
   const PCOLS = "id,username,display_name,bio,avatar_path,fav_method,fav_species,fav_lures,home_water,is_private,catches_public,role,created_at";
   const cfg = () => K.cfg();
   let ses = loadSes(), me = null, meLoaded = false;
-  // view: feed | groups | group | ranks | notes | profile | mod
-  const ui = { view: "feed", feed: "foryou", sp: "", list: [], cursor: null, offset: 0, done: false, loading: false, err: null, group: null, profile: null,
-    groups: null, myGroups: [], unread: 0, ranks: { sp: "Balin", period: "season", method: "" }, sheet: null };
-  const signed = {}; // storage path -> signed url
+  // view: feed | groups | group | ranks | notes | profile | mod | post (one post, from a notice)
+  const ui = { view: "feed", feed: "foryou", sp: "", list: [], cursor: null, offset: 0, done: false, loading: false, err: null, group: null, profile: null, post: null,
+    groups: null, myGroups: [], myMod: [], unread: 0, ranks: { sp: "Balin", period: "season", method: "" }, sheet: null };
+  const signed = {}; // storage path -> {u: signed link, null when there is none; till: until when it holds}
+  const urlOf = path => { const s = path && signed[path]; return s && s.till > Date.now() ? s.u : null };
+  // what several parts of the page want at the same moment is asked for once, and they all wait for that
+  const once = fn => { let p = null; return () => { if (!p) { p = fn(); const end = () => { p = null }; p.then(end, end) } return p } };
 
   /* ---------- session ---------- */
   function loadSes() { try { const s = JSON.parse(localStorage.getItem(SES) || "null"); return s && s.refresh ? pullNative(s) : null } catch (e) { return null } }
@@ -52,51 +55,72 @@
 
   /* ---------- HTTP (15 s limit, one silent token refresh) ---------- */
   class ApiError extends Error { constructor(m, status) { super(m); this.status = status } }
+  const ENDED = "Lejárt a bejelentkezés, lépj be újra.", NO_SIGNIN = "A belépés most nem érhető el. Próbáld később.", NO_TOKEN = "A szerver nem fogadta el a belépésedet. Próbáld újra, vagy lépj be újra.";
+  // the server answers in English, except what our own functions say (P0001, and 42501 with their own words): here in words the user can do something with,
+  // and for the rest its code, so that it can be reported
+  const ERR = { otp_expired: "A kód hibás vagy lejárt. Kérj újat.", over_email_send_rate_limit: "Erre a címre túl sok kódot kértél. Várj egy kicsit.", email_address_invalid: "Ezt az e-mail-címet a szerver nem fogadja el.",
+    user_banned: "Ez a fiók ki van tiltva.", signup_disabled: NO_SIGNIN, otp_disabled: NO_SIGNIN, email_address_not_authorized: NO_SIGNIN, PGRST301: NO_TOKEN, PGRST303: NO_TOKEN,
+    42501: "Ez most nem lehetséges: nincs hozzá jogod, vagy a tartalom már nem érhető el.", 23505: "Ez már megvan.", 23503: "Ez a tartalom már nem érhető el.",
+    23514: "Valamelyik adat nem megfelelő: túl hosszú, vagy olyat tartalmaz, ami nem tehető közzé." };
+  function errText(status, j) {
+    const code = String(j.error_code || j.code || ""), m = j.message || "";
+    if (m && (code === "P0001" || (code === "42501" && !/^(new row|permission denied)/.test(m)))) return m;
+    return ERR[code] || (status === 429 ? "Túl sok kérés rövid idő alatt. Várj egy kicsit." : status >= 500 ? "A szerver hibát jelzett. Próbáld újra később."
+      : "A szerver nem fogadta el a kérést (" + status + (code && code !== String(status) ? ", " + code : "") + ").");
+  }
   async function http(path, o) {
     o = o || {};
-    const c = cfg(), h = Object.assign({ apikey: c.key }, o.headers || {});
+    const c = cfg(), h = Object.assign({ apikey: c.key }, o.headers || {}), auth = o.auth !== false && !!ses;
     if (o.json !== undefined) h["Content-Type"] = "application/json";
-    if (o.auth !== false && ses) { if (Date.now() > ses.exp) await refresh(); h.Authorization = "Bearer " + ses.access }
+    if (auth && Date.now() > ses.exp) await refresh();
+    if (auth && !ses) throw new ApiError(ENDED, 401); // signed out while waiting
+    const used = auth ? ses.access : null; if (used) h.Authorization = "Bearer " + used;
     const ac = new AbortController(), t = setTimeout(() => ac.abort(), 15000);
     let r;
     try { r = await fetch(c.url + path, { method: o.method || "GET", headers: h, body: o.json !== undefined ? JSON.stringify(o.json) : o.body, signal: ac.signal }) }
     catch (e) { throw new ApiError(navigator.onLine === false ? "Nincs internet. A Közösséghez kapcsolat kell; a naplód internet nélkül is működik." : "A szerver nem érhető el. Próbáld újra.", 0) }
     finally { clearTimeout(t) }
-    if (r.status === 401 && o.auth !== false && ses && !o.retried) { await refresh(); return http(path, Object.assign({}, o, { retried: true })) }
-    if (!r.ok) {
-      let m = ""; try { const j = await r.json(); m = j.message || j.msg || j.error_description || j.error || "" } catch (e) {}
-      if (r.status === 429) m = "Túl sok kérés rövid idő alatt. Várj egy kicsit.";
-      throw new ApiError(m || "Hiba történt (" + r.status + ").", r.status);
-    }
+    // refused: a new token, unless another request has got one since this one left
+    if (r.status === 401 && used && ses && !o.retried) { if (ses.access === used) await refresh(); if (!ses) throw new ApiError(ENDED, 401); return http(path, Object.assign({}, o, { retried: true })) }
+    if (!r.ok) { let j = null; try { j = await r.json() } catch (e) {} throw new ApiError(errText(r.status, j || {}), r.status) }
     if (o.raw) return r;
     if (r.status === 204) return null;
     const txt = await r.text(); return txt ? JSON.parse(txt) : null;
   }
   const rest = (path, o) => http("/rest/v1/" + path, o);
   const rpc = (fn, args) => rest("rpc/" + fn, { method: "POST", json: args || {} });
-  async function refresh() {
+  /* A refresh token works once: when a used one comes back, the server ends the whole session. So every request that needs a new token waits for the
+     same renewal. Only a refusal signs out; too many requests (429), a slow or a broken server does not. */
+  const refresh = once(async () => {
     if (!ses) return;
     ses = pullNative(ses);
-    try { const r = await http("/auth/v1/token?grant_type=refresh_token", { method: "POST", json: { refresh_token: ses.refresh }, auth: false }); setSession(r) }
-    catch (e) { if (e.status && e.status < 500) { saveSes(null); me = null; meLoaded = true; throw new ApiError("Lejárt a bejelentkezés, lépj be újra.", 401) } throw e }
+    try { setSession(await http("/auth/v1/token?grant_type=refresh_token", { method: "POST", json: { refresh_token: ses.refresh }, auth: false })) }
+    catch (e) { if (![400, 401, 403].includes(e.status)) throw e; endSession(); setTimeout(ended, 0); throw new ApiError(ENDED, 401) }
+  });
+  // nothing of the account stays on the page: not its lists, its groups or the links of its pictures
+  function endSession() {
+    saveSes(null); me = null; meLoaded = true; Object.keys(signed).forEach(k => delete signed[k]);
+    Object.assign(ui, { view: "feed", feed: "foryou", sp: "", gq: "", group: null, profile: null, post: null, groups: null, myGroups: [], myMod: [], unread: 0 }); resetFeed();
   }
+  // the server has ended the session: the sign-in comes where the user is (an open sheet stays: what is written in it can still be copied)
+  function ended() { render(); const m = document.getElementById("meSec"); if (m && m.classList.contains("c-me")) renderMe(m, true); K.toast(ENDED) }
   async function sendCode(email) { await http("/auth/v1/otp", { method: "POST", json: { email, create_user: true }, auth: false }) }
   async function verifyCode(email, token) { setSession(await http("/auth/v1/verify", { method: "POST", json: { type: "email", email, token }, auth: false })) }
-  async function signOut() {
-    try { await http("/auth/v1/logout", { method: "POST", json: {} }) } catch (e) {}
-    saveSes(null); me = null; meLoaded = true; Object.keys(signed).forEach(k => delete signed[k]);
+  async function signOut() { // on this phone only: another one stays signed in
+    try { await http("/auth/v1/logout?scope=local", { method: "POST", json: {} }) } catch (e) {}
+    endSession();
   }
-  async function loadMe() {
+  const loadMe = once(async () => {
     if (!ses) { me = null; meLoaded = true; return }
     // three independent requests at once (on a slow connection each one costs a round trip)
     const [r, st, g] = await Promise.all([rest("profiles?id=eq." + ses.uid + "&select=" + PCOLS), rpc("my_settings"),
-      rest("community_members?user_id=eq." + ses.uid + "&select=community_id")]);
+      rest("community_members?user_id=eq." + ses.uid + "&select=community_id,role")]);
     me = r && r[0] || null;
-    if (me) { me.notify = (st && st.notify) || {}; me.banned_until = (st && st.banned_until) || null; ui.myGroups = (g || []).map(x => x.community_id) }
+    if (me) { me.notify = (st && st.notify) || {}; me.banned_until = (st && st.banned_until) || null; ui.myGroups = (g || []).map(x => x.community_id); ui.myMod = (g || []).filter(x => x.role === "moderator").map(x => x.community_id) }
     meLoaded = true;
     // a new phone: the water saved in the profile becomes the app's water, unless one was already picked here
     const W = waters(); if (me && me.home_water && W && !W.chosen && W.list.some(w => w.id === me.home_water)) try { W.set(me.home_water) } catch (e) {}
-  }
+  });
 
   /* ---------- small helpers ---------- */
   function waters() { try { return K.waters ? K.waters() : null } catch (e) { return null } }
@@ -117,20 +141,34 @@
     if (s < 7 * 86400) return Math.floor(s / 86400) + " napja"; return K.fmtDate(iso);
   }
   function btn(cls, label, fn, icon) { const b = el("button", cls); b.type = "button"; if (icon) b.append(K.mkIc(icon)); if (label != null) b.append(label); b.onclick = fn; return b }
-  // the profile picture (a signed url of the owner's own folder) or the first letter of the name
+  // the first letter of the name, and over it the profile picture (from the owner's own folder) when it has arrived
   function avatar(p, big) {
     const a = el("span", "c-av" + (big ? " big" : ""), ((p && (p.display_name || p.username)) || "?").charAt(0).toLocaleUpperCase("hu")); a.setAttribute("aria-hidden", "true");
-    const u = p && p.avatar_path && signed[p.avatar_path];
-    if (u) { const im = document.createElement("img"); im.alt = ""; im.loading = "lazy"; im.src = u; im.onerror = () => im.remove(); a.append(im); a.classList.add("pic") }
+    if (p && p.avatar_path) { const im = picture(p.avatar_path, "", () => { im.remove(); a.classList.remove("pic") }); im.onload = () => a.classList.add("pic"); a.append(im) }
     return a;
   }
   const nameOf = p => (p && (p.display_name || p.username)) || "Ismeretlen";
   function busy(b, on) { if (b) { b.disabled = on; b.classList.toggle("busy", on) } }
   async function act(b, fn, ok) { busy(b, true); try { await fn(); if (ok) K.toast(ok) } catch (e) { K.toast(e.message || "Hiba történt.") } finally { busy(b, false) } }
+  // the links of the pictures hold for an hour
   async function signUrls(paths) {
-    const need = paths.filter(p => p && !signed[p]); if (!need.length) return;
-    try { const r = await http("/storage/v1/object/sign/post-images", { method: "POST", json: { expiresIn: 3600, paths: need } });
-      (r || []).forEach(x => { if (x && x.signedURL && x.path) signed[x.path] = cfg().url + "/storage/v1" + x.signedURL }) } catch (e) {}
+    const need = [...new Set(paths)].filter(p => p && !(signed[p] && signed[p].till > Date.now())); if (!need.length) return;
+    try { const r = await http("/storage/v1/object/sign/post-images", { method: "POST", json: { expiresIn: 3600, paths: need } }), got = {};
+      (r || []).forEach(x => { if (x && x.signedURL && x.path) got[x.path] = cfg().url + "/storage/v1" + x.signedURL });
+      need.forEach(p => { signed[p] = { u: got[p] || null, till: Date.now() + (got[p] ? 55 : 1) * 6e4 } }) } catch (e) {}
+  }
+  // links missing at about the same moment (a page left open for an hour) go in one request
+  let batch = null;
+  function signSoon(path) {
+    if (!batch) { const paths = []; batch = { paths, done: new Promise(r => setTimeout(r, 30)).then(() => { batch = null; return signUrls(paths) }) } }
+    batch.paths.push(path); return batch.done;
+  }
+  // a picture from the store. When its link does not work any more, it gets one new link; when there is none: gone(), so no broken picture stays
+  function picture(path, alt, gone) {
+    const im = document.createElement("img"), set = () => { const u = urlOf(path); if (u) im.src = u; else gone() }; im.alt = alt; im.loading = "lazy"; im.decoding = "async";
+    im.onerror = () => { im.onerror = gone; delete signed[path]; signSoon(path).then(set) };
+    if (urlOf(path)) set(); else signSoon(path).then(set);
+    return im;
   }
   // a picture, made smaller (max 1600 px, JPEG, under 2 MB) before it leaves the phone
   async function toJpeg(src, square) {
@@ -165,9 +203,10 @@
 
   /* ---------- feed loading: cursor pagination on (created_at, id), 20 at a time ---------- */
   function feedQuery() {
-    let q = "feed?select=*&limit=" + PAGE;
+    const q = "feed?select=*&limit=" + PAGE;
+    if (ui.view === "post") return q + "&id=eq." + ui.post;
     const cur = ui.cursor ? "or(created_at.lt." + qv(ui.cursor.t) + ",and(created_at.eq." + qv(ui.cursor.t) + ",id.lt." + ui.cursor.id + "))" : null;
-    if (ui.feed === "popular") {
+    if (ui.view === "feed" && ui.feed === "popular") {
       const since = new Date(Date.now() - 7 * 864e5).toISOString();
       return q + "&created_at=gte." + qv(since) + (ui.sp ? "&kind=eq.catch&catch->>species=eq." + qv(ui.sp) : "") + "&order=like_count.desc,created_at.desc,id.desc&offset=" + ui.offset;
     }
@@ -201,6 +240,7 @@
   function resetFeed() { ui.gen = (ui.gen || 0) + 1; ui.list = []; ui.cursor = null; ui.offset = 0; ui.done = false; ui.err = null; ui.loading = false }
 
   /* ---------- the post card ---------- */
+  const HIDDEN_BY = { staff: "a Kapás moderátora elrejtette", group: "a csoport moderátora elrejtette", reports: "több horgász jelentette, a moderátorok döntéséig nem látszik" };
   function postCard(p) {
     const c = el("article", "c-post"); c.dataset.id = p.id;
     const hd = el("div", "c-head");
@@ -209,7 +249,8 @@
     who.append(avatar(p), nm); hd.append(who, el("span", "c-kind k-" + p.kind, KIND[p.kind] || ""));
     hd.append(btn("c-more", null, () => postMenu(p), "dots")); hd.lastChild.setAttribute("aria-label", "További műveletek");
     c.append(hd);
-    if (p.hidden) c.append(el("div", "c-hiddenp", "Rejtve: jelentés vagy moderálás miatt csak te látod, a moderátor döntéséig."));
+    if (p.hidden) c.append(el("div", "c-hiddenp", "Rejtve: " + (HIDDEN_BY[p.hidden_by] || HIDDEN_BY.staff) + "." +
+      (p.author_id === ses.uid ? " A többi horgász nem látja. Ha tévedésnek tartod, írd meg: Profil → Az appról → Visszajelzés küldése." : "")));
     if (p.record_verified) c.append(el("div", "c-rec", "Ellenőrzött rekord"));
     if (p.body) c.append(el("p", "c-body", p.body));
     if (p.catch) {
@@ -221,8 +262,8 @@
     }
     if (p.images && p.images.length) {
       const g = el("div", "c-imgs n" + Math.min(p.images.length, 4));
-      p.images.forEach(path => { const u = signed[path]; if (!u) return; const im = document.createElement("img"); im.alt = "Fotó"; im.loading = "lazy"; im.decoding = "async"; im.src = u; g.append(im) });
-      if (g.childElementCount) c.append(g);
+      p.images.forEach(path => { const im = picture(path, "Fotó", () => { im.remove(); if (!g.childElementCount) g.remove() }); g.append(im) });
+      c.append(g);
     }
     const ab = el("div", "c-acts");
     const like = btn("c-act" + (p.liked ? " on" : ""), String(p.like_count || 0), () => toggleLike(p, like), "heart");
@@ -283,10 +324,12 @@
         if (p.images && p.images.length) try { await http("/storage/v1/object/post-images", { method: "DELETE", json: { prefixes: p.images } }) } catch (e) {}
         ui.list = ui.list.filter(x => x.id !== p.id); closeSheet(); drawList();
       }, "Bejegyzés törölve")));
-      if (staff) {
-        list.append(btn("btn-ghost", "Elrejtés (moderálás)", b => act(b.currentTarget, async () => { await rpc("moderate_post", { pid: p.id, hide: true }); ui.list = ui.list.filter(x => x.id !== p.id); closeSheet(); drawList() }, "Elrejtve")));
-        if (p.kind === "catch" && !p.record_verified) list.append(btn("btn-ghost", "Rekord ellenőrizve (fotó és méret rendben)", b => act(b.currentTarget, async () => { await rpc("moderate_post", { pid: p.id, hide: null, verify: true }); p.record_verified = true; closeSheet(); redrawPost(p) }, "Ellenőrzöttnek jelölve")));
-      }
+      // a group's moderator hides in the own group, and brings back only what a group moderator hid (0007); the Kapás moderators do both everywhere
+      const inGroup = !!p.community_id && ui.myMod.includes(p.community_id);
+      const hide = on => e => act(e.currentTarget, async () => { await rpc("moderate_post", { pid: p.id, hide: on }); p.hidden = on; p.hidden_by = on ? staff ? "staff" : "group" : null; closeSheet(); redrawPost(p) }, on ? "Elrejtve" : "Visszaállítva");
+      if (!p.hidden && (staff || inGroup)) list.append(btn("btn-ghost", staff ? "Elrejtés (moderálás)" : "Elrejtés a csoportban", hide(true)));
+      if (p.hidden && (staff || (inGroup && p.hidden_by === "group"))) list.append(btn("btn-ghost", "Visszaállítás", hide(false)));
+      if (staff && p.kind === "catch" && !p.record_verified) list.append(btn("btn-ghost", "Rekord ellenőrizve (fotó és méret rendben)", b => act(b.currentTarget, async () => { await rpc("moderate_post", { pid: p.id, hide: null, verify: true }); p.record_verified = true; closeSheet(); redrawPost(p) }, "Ellenőrzöttnek jelölve")));
       sh.append(list);
     });
   }
@@ -339,6 +382,10 @@
           r.forEach(c => { const it = el("div", "c-comment"); it.append(avatar(c.author));
             const tx = el("div"); const hd = el("div", "c-chead"); hd.append(el("b", null, nameOf(c.author)), el("span", null, ago(c.created_at)));
             tx.append(hd, el("p", null, c.body)); it.append(tx);
+            if (c.author_id === ses.uid) { // asked once more in place: a sheet of its own would close the comments
+              const row = el("div", "c-cacts"), first = () => row.replaceChildren(btn("btn-ghost", "Törlés", sure)), sure = () => row.replaceChildren(btn("no", "Igen, törlöm", e => act(e.currentTarget, async () => {
+                await rest("comments?id=eq." + c.id, { method: "DELETE" }); p.comment_count = Math.max(0, p.comment_count - 1); redrawPost(p); await load() }, "Hozzászólás törölve")), btn("btn-ghost", "Mégse", first));
+              first(); tx.append(row) }
             if (c.author_id !== ses.uid) { const rp = btn("c-more", null, () => reportSheet("comment", String(c.id)), "flag"); rp.setAttribute("aria-label", "Hozzászólás jelentése"); it.append(rp) }
             list.append(it) });
         } catch (e) { list.replaceChildren(el("p", "hint err", e.message)) }
@@ -375,10 +422,12 @@
 
   /* ---------- sharing a catch from the log: the user picks what becomes public; never coordinates ---------- */
   async function shareCatch(id) {
-    if (!ses || !me) { K.closeViewer(); K.go("community"); K.toast("A megosztáshoz lépj be a Közösségbe."); return }
     const c = K.catches().find(x => x.id === id); if (!c) return;
-    if (!ui.groups) try { ui.groups = await rest("communities?select=*&order=is_official.desc,name.asc") } catch (e) {}
-    K.closeViewer(); K.go("community");
+    K.closeViewer(); K.go("community"); // the tab shows what is missing: signing in, the profile, or the connection (with "Újra")
+    try { if (ses && !meLoaded) await loadMe(); if (me && !ui.groups) await loadGroups().catch(() => {}) } catch (e) { return }
+    if (!ses) { K.toast("A megosztáshoz lépj be a Közösségbe."); return }
+    if (!me) { K.toast("A megosztáshoz előbb hozd létre a profilod."); return }
+    if (!onTab()) return; // gone somewhere else while it was loading
     sheet("Fogás megosztása", sh => {
       const sp = K.spName(c.sp), photo = K.mediaData(c);
       const opts = [["length_cm", "Hossz", c.l ? c.l + " cm" : null, true], ["weight_kg", "Súly", c.w ? String(c.w).replace(".", ",") + " kg" : null, true],
@@ -423,7 +472,6 @@
     render(); loadMore();
   }
   function drawProfile(box) {
-    if (ui.profile && ui.profile.avatar_path && !signed[ui.profile.avatar_path]) { signUrls([ui.profile.avatar_path]).then(() => { if (signed[ui.profile.avatar_path]) render() }); }
     const P = ui.profile, card = el("section", "c-prof");
     box.append(btn("btn-ghost c-back", "← Vissza", () => go("feed")));
     if (P.loading) { card.append(el("p", "hint", "Betöltés…")); box.append(card); return }
@@ -457,14 +505,18 @@
   /* ---------- the Profil tab's community card (sign-in, own profile, settings, export, account deletion) ---------- */
   async function renderMe(box, force) {
     // the app re-renders the Profil tab often (every save, timer, theme change): keep a form the user is editing
-    if (!force && box.__dirty && box.isConnected && box.querySelector(".c-mepanel")) return;
+    if (!force && box.__dirty && box.isConnected && box.querySelector(".c-mepanel")) { box.__requests(); return }
+    if (!force && ses && !meLoaded && Date.now() - (box.__failed || 0) < 3e4) return; // it has just failed: "Újra" asks again, not every redraw of the app
+    const gen = box.__gen = (box.__gen || 0) + 1; // the number of this drawing: when a newer one has begun, this one stops
     box.__dirty = false; box.replaceChildren(); box.className = "c-me";
     const head = el("div", "sechead"); const h2 = el("h2"); h2.append(K.mkIc("users"), "Közösségi fiók"); head.append(h2); box.append(head);
     if (!ses) { box.append(el("p", "hint", "Nem vagy bejelentkezve. A Közösség fülön léphetsz be e-mail-kóddal."), btn("btn-main", "Belépés", () => K.go("community"))); return }
-    if (!meLoaded) { box.append(el("p", "hint", "Betöltés…")); try { await loadMe() } catch (e) {} renderMe(box, true); return }
+    if (!meLoaded) {
+      const p = el("p", "hint", "Betöltés…"); box.append(p);
+      try { await loadMe() } catch (e) { if (gen === box.__gen && ses) { box.__failed = Date.now(); p.textContent = e.message; p.classList.add("err"); box.append(btn("btn-ghost", "Újra", () => renderMe(box, true))) } return }
+      if (gen === box.__gen) renderMe(box, true); return }
     if (!me) { box.append(el("p", "hint", "Bejelentkeztél (" + ses.email + "), de még nincs profilod."), btn("btn-main", "Profil létrehozása", () => K.go("community")), btn("no", "Kijelentkezés", async () => { await signOut(); renderMe(box, true) })); return }
     const p = el("div", "panel c-mepanel");
-    if (me.avatar_path && !signed[me.avatar_path]) { await signUrls([me.avatar_path]) }
     const top = el("div", "c-proftop"); top.append(avatar(me, true)); const nm = el("div"); nm.append(el("h2", null, nameOf(me)), el("span", "hint", "@" + me.username + " · " + ses.email)); top.append(nm); p.append(top);
     // profile picture: cut to a square, 400 px, into the own folder; the old one is deleted
     const pic = el("input"); pic.type = "file"; pic.accept = "image/jpeg,image/png,image/webp"; pic.className = "vh";
@@ -473,7 +525,7 @@
     const picBtn = btn("btn-ghost", me.avatar_path ? "Profilkép cseréje" : "Profilkép", () => pic.click(), "image");
     pic.onchange = () => { const f = pic.files[0]; pic.value = ""; if (!f) return;
       act(picBtn, async () => { const u = URL.createObjectURL(f); let b; try { b = await toJpeg(u, true) } finally { URL.revokeObjectURL(u) }
-        await setAvatar(await upload(b, "avatar-" + Date.now().toString(36))); await signUrls([me.avatar_path]); renderMe(box, true) }, "Profilkép mentve") };
+        await setAvatar(await upload(b, "avatar-" + Date.now().toString(36))); renderMe(box, true) }, "Profilkép mentve") };
     const prow = el("div", "btnrow"); prow.append(picBtn, pic);
     if (me.avatar_path) prow.append(btn("btn-ghost", "Profilkép törlése", e => act(e.currentTarget, async () => { await setAvatar(null); renderMe(box, true) }, "Profilkép törölve")));
     p.append(prow);
@@ -505,19 +557,16 @@
       const W = waters(); if (patch.home_water && W && patch.home_water !== W.cur) try { W.set(patch.home_water) } catch (e) {}
     }, "Profil mentve")));
     p.addEventListener("input", () => { box.__dirty = true }); p.addEventListener("change", () => { box.__dirty = true });
-    box.append(p);
-    // follow requests
-    try { const rq = await rest("follows?followee_id=eq." + ses.uid + "&status=eq.pending&select=follower_id,who:profiles!follower_id(username,display_name)") || [];
-      if (rq.length) { const rp = el("div", "panel"); rp.append(el("div", "flabel", "Követési kérelmek"));
-        rq.forEach(r => { const row = el("div", "c-req"); row.append(avatar(r.who), el("span", null, nameOf(r.who) + " (@" + r.who.username + ")"));
-          row.append(btn("btn-main", "Elfogadom", e => act(e.currentTarget, async () => { await rest("follows?follower_id=eq." + r.follower_id + "&followee_id=eq." + ses.uid, { method: "PATCH", json: { status: "accepted" } }); row.remove() }, "Elfogadva")),
-            btn("btn-ghost", "Elutasítom", e => act(e.currentTarget, async () => { await rest("follows?follower_id=eq." + r.follower_id + "&followee_id=eq." + ses.uid, { method: "DELETE" }); row.remove() })));
-          rp.append(row) }); box.append(rp) } } catch (e) {}
-    // blocked people
-    try { const bl = await rest("blocks?select=blocked_id,who:profiles!blocked_id(username)") || [];
-      if (bl.length) { const bp = el("div", "panel"); bp.append(el("div", "flabel", "Letiltottak"));
-        bl.forEach(r => { const row = el("div", "c-req"); row.append(el("span", null, "@" + (r.who ? r.who.username : "?")), btn("btn-ghost", "Feloldás", e => act(e.currentTarget, async () => { await rest("blocks?blocked_id=eq." + r.blocked_id, { method: "DELETE" }); row.remove() }, "Feloldva"))); bp.append(row) });
-        box.append(bp) } } catch (e) {}
+    // what waits for an answer comes first: the follow requests
+    const part = (path, title, line) => { const w = el("div", "panel"); w.hidden = true;
+      return [w, async () => { try { const r = await rest(path) || []; w.replaceChildren(el("div", "flabel", title), ...r.map(line)); w.hidden = !r.length } catch (e) {} }] };
+    const [rq, requests] = part("follows?followee_id=eq." + ses.uid + "&status=eq.pending&select=follower_id,who:profiles!follower_id(username,display_name)", "Követési kérelmek", r => {
+      const row = el("div", "c-req c-ask"), own = "follows?follower_id=eq." + r.follower_id + "&followee_id=eq." + ses.uid; row.append(avatar(r.who), el("span", null, nameOf(r.who) + " (@" + r.who.username + ")"));
+      row.append(btn("btn-main", "Elfogadom", e => act(e.currentTarget, async () => { await rest(own, { method: "PATCH", json: { status: "accepted" } }); await requests() }, "Elfogadva")),
+        btn("btn-ghost", "Elutasítom", e => act(e.currentTarget, async () => { await rest(own, { method: "DELETE" }); await requests() }))); return row });
+    const [bl, blocked] = part("blocks?select=blocked_id,who:profiles!blocked_id(username)", "Letiltottak", r => { const row = el("div", "c-req");
+      row.append(el("span", null, "@" + (r.who ? r.who.username : "?")), btn("btn-ghost", "Feloldás", e => act(e.currentTarget, async () => { await rest("blocks?blocked_id=eq." + r.blocked_id, { method: "DELETE" }); await blocked() }, "Feloldva"))); return row });
+    box.append(rq, p, bl); box.__requests = requests; requests(); blocked();
     const row = el("div", "btnrow c-merow");
     if (me.role === "moderator" || me.role === "admin") row.append(btn("btn-ghost", "Moderálás", () => { K.go("community"); go("mod") }));
     row.append(btn("btn-ghost", "Adataim letöltése", e => act(e.currentTarget, async () => { const d = await rpc("export_my_data"); saveJson(JSON.stringify(d, null, 2)) })));
@@ -527,9 +576,9 @@
     box.append(el("p", "hint", "A közösségi fiók törlése a profilt, a bejegyzéseidet, hozzászólásaidat és képeidet törli a szerverről. A telefonon lévő naplód ettől nem változik."));
   }
   function saveJson(txt) {
-    const A = K.android();
-    if (A && A.copyText) { try { A.copyText(txt); K.toast("A közösségi adataid (JSON) a vágólapra kerültek.") } catch (e) {} return }
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "application/json" })); a.download = "kapas-kozosseg-adataim.json"; document.body.append(a); a.click();
+    const A = K.android(), name = "kapas-kozosseg-adataim.json";
+    if (A && A.saveBackup) { try { A.saveBackup(txt, name) } catch (e) {} return } // the phone asks where to save it, and says when it is done
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "application/json" })); a.download = name; document.body.append(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove() }, 1000);
   }
   function deleteAccount(box) {
@@ -541,13 +590,14 @@
           const mine = await rest("posts?author_id=eq." + ses.uid + "&select=images") || [];
           const paths = [...new Set(mine.flatMap(p => p.images || []).concat(await ownFiles(), me.avatar_path || []))];
           if (paths.length) try { await removeFiles(paths) } catch (err) { throw new Error("A képeid törlése nem sikerült (" + err.message + "), ezért a fiókot még nem töröltük. Próbáld újra.") }
-          await rpc("delete_my_account"); saveSes(null); me = null; meLoaded = true; closeSheet(); renderMe(box, true);
+          await rpc("delete_my_account"); endSession(); closeSheet(); renderMe(box, true);
         }, "A közösségi fiókod törölve.") }));
     });
   }
 
   /* ---------- groups, leaderboard, notifications, moderation ---------- */
-  async function loadGroups() { ui.groups = await rest("communities?select=*&order=is_official.desc,member_count.desc,name.asc") || [] }
+  const loadGroups = once(async () => { ui.groups = await rest("communities?select=*&order=is_official.desc,member_count.desc,name.asc") || [] });
+  const modOf = (id, on) => { ui.myMod = ui.myMod.filter(x => x !== id).concat(on ? id : []) };
   const isStaff = () => !!me && (me.role === "moderator" || me.role === "admin");
   const myWaterName = () => me && me.home_water ? waterName(me.home_water) : null;
   // discovering groups: search by name and description, order by size / newest / "for you" (the group's water = my water, then my groups)
@@ -563,7 +613,7 @@
   async function joinLeave(g, b) {
     const member = ui.myGroups.includes(g.id);
     await act(b, async () => {
-      if (member) { await rest("community_members?community_id=eq." + g.id + "&user_id=eq." + ses.uid, { method: "DELETE" }); ui.myGroups = ui.myGroups.filter(x => x !== g.id); g.member_count--; g.myRole = null }
+      if (member) { await rest("community_members?community_id=eq." + g.id + "&user_id=eq." + ses.uid, { method: "DELETE" }); ui.myGroups = ui.myGroups.filter(x => x !== g.id); modOf(g.id, false); g.member_count--; g.myRole = null }
       else { try { await rest("community_members", { method: "POST", json: { community_id: g.id } }) } catch (e) { throw new Error(e.status === 403 ? "Ebbe a csoportba nem léphetsz be (a moderátor eltávolított)." : e.message) }
         ui.myGroups.push(g.id); g.member_count++; g.myRole = "member" }
       render() }, member ? "Kiléptél" : "Csatlakoztál");
@@ -596,7 +646,7 @@
     try {
       const [r, chs] = await Promise.all([rest("community_members?community_id=eq." + g.id + "&user_id=eq." + ses.uid + "&select=role"),
         rest("challenges?community_id=eq." + g.id + "&ends_on=gte." + isoDay(-14) + "&order=ends_on.asc&limit=10").catch(() => [])]);
-      g.myRole = r && r[0] ? r[0].role : null; g.chs = chs || [];
+      g.myRole = r && r[0] ? r[0].role : null; modOf(g.id, g.myRole === "moderator"); g.chs = chs || [];
     } catch (e) { g.chs = [] }
     if (ui.view === "group" && ui.group === g) drawGroupHead();
   }
@@ -645,7 +695,9 @@
           if (groupMod(g)) bans = await rest("community_bans?community_id=eq." + g.id + "&select=user_id,created_at,profile:profiles!user_id(username,display_name)").catch(() => []) || [] }
         catch (e) { l.replaceChildren(el("p", "hint err", e.message)); return }
         await signUrls(rows.map(r => r.profile && r.profile.avatar_path).filter(Boolean));
-        l.replaceChildren(el("p", "hint", rows.length + " tag" + (rows.length >= 200 ? " (az első 200)" : "")));
+        // the names are for the members (0007); a member does not see who is private or blocked, but the number is right
+        const inside = isStaff() || ui.myGroups.includes(g.id), n = Math.max(g.member_count, rows.length), away = n - rows.length;
+        l.replaceChildren(el("p", "hint", n + " tag" + (!inside ? ". A névsort csak a csoport tagjai látják." : rows.length >= 200 ? " (az első 200 látszik)" : away ? ", ebből " + away + " nem látszik neked (privát profil vagy letiltás)" : "")));
         rows.forEach(m => { const r = el("div", "c-frow c-member"), p = m.profile || { username: "?" };
           const who = btn("c-who", null, () => { closeSheet(); openProfile(m.user_id) }); who.append(avatar(p), el("b", null, nameOf(p)), el("span", null, "@" + p.username)); r.append(who);
           const founder = m.user_id === g.created_by;
@@ -676,7 +728,7 @@
       const nm = textInput("", 60, "pl. Szegedi éjszakai süllőzők"), ds = textInput("", 500, "Miről szól? (nem kötelező)", true);
       sh.append(field("Neve", nm, "3–60 karakter"), field("Leírás", ds), el("p", "hint", "A csoport nyilvános: bárki láthatja és csatlakozhat. Pontos horgászhelyet itt se adj meg."));
       sh.append(btn("btn-main", "Létrehozás", e => { const n = nm.value.trim(); if (n.length < 3) { K.toast("A név legalább 3 karakter legyen."); return }
-        act(e.currentTarget, async () => { const id = await rpc("create_community", { p_name: n, p_description: ds.value.trim() || null }); ui.myGroups.push(id); await loadGroups(); closeSheet(); render() }, "Csoport létrehozva") }));
+        act(e.currentTarget, async () => { const id = await rpc("create_community", { p_name: n, p_description: ds.value.trim() || null }); ui.myGroups.push(id); modOf(id, true); await loadGroups(); closeSheet(); render() }, "Csoport létrehozva") }));
     });
   }
 
@@ -780,6 +832,21 @@
   const NOTE_TXT = { follow: "követni kezdett", follow_request: "követni szeretne", like: "kedvelte a bejegyzésed", comment: "hozzászólt a bejegyzésedhez",
     followed_post: "új bejegyzést tett közzé", invite: "meghívott egy közösségbe", moderation: "", challenge: "" };
   async function loadUnread() { try { ui.unread = await count("notifications?read_at=is.null&select=id"); const b = document.querySelector(".c-bell b"); if (b) { b.textContent = ui.unread || ""; b.hidden = !ui.unread } } catch (e) {} }
+  function openNote(n) {
+    if (n.kind === "follow_request") return () => K.go("more"); // answered on the own profile
+    if (n.post_id) return () => openPost(n.post_id, n.kind === "comment");
+    if (n.community_id) return () => openGroupId(n.community_id);
+    return n.actor ? () => openProfile(n.actor_id) : null;
+  }
+  async function openGroupId(id) {
+    try { if (!ui.groups) await loadGroups() } catch (e) { K.toast(e.message); return }
+    const g = ui.groups.find(x => x.id === id); if (g) openGroup(g); else K.toast("Ez a csoport már nem létezik.");
+  }
+  // one post by itself; a notice about a comment opens the comments, too
+  async function openPost(id, comments) {
+    ui.view = "post"; ui.post = id; resetFeed(); const loaded = loadMore(); render(); await loaded;
+    if (comments && ui.view === "post" && ui.post === id && ui.list[0] && onTab()) openComments(ui.list[0]);
+  }
   async function drawNotes(box) {
     box.append(btn("btn-ghost c-back", "← Vissza", () => go("feed")));
     const l = el("div", "c-notes"); l.append(el("p", "hint", "Betöltés…")); box.append(l);
@@ -787,10 +854,13 @@
       const r = await rest("notifications?select=*,actor:profiles!actor_id(username,display_name,avatar_path)&order=created_at.desc&limit=40") || [];
       await signUrls(r.map(n => n.actor && n.actor.avatar_path).filter(Boolean));
       l.replaceChildren(); if (!r.length) l.append(el("p", "hint", "Még nincs értesítésed."));
-      r.forEach(n => { const it = el("div", "c-note" + (n.read_at ? "" : " new")); it.append(avatar(n.actor));
-        it.append(el("span", null, (n.actor ? nameOf(n.actor) + " " : "") + (n.text || NOTE_TXT[n.kind] || "")), el("small", "hint", ago(n.created_at)));
-        if (n.actor_id) it.onclick = () => openProfile(n.actor_id); l.append(it) });
-      if (r.some(n => !n.read_at)) { await rest("notifications?read_at=is.null&user_id=eq." + ses.uid, { method: "PATCH", json: { read_at: new Date().toISOString() } }); ui.unread = 0 }
+      r.forEach(n => { const open = openNote(n), it = open ? btn("c-note", null, open) : el("div", "c-note"); if (!n.read_at) it.classList.add("new");
+        let who = avatar(n.actor); if (!n.actor_id) { who = el("span", "c-av"); who.append(K.mkIc("shield")) } // a moderator's decision comes without a name
+        const txt = n.text || NOTE_TXT[n.kind] || "", whole = /^[A-ZÁÉÍÓÖŐÚÜŰ]/.test(txt); // a text that begins with a capital is a sentence of its own
+        it.append(who, el("span", null, (whole ? "" : (n.actor ? nameOf(n.actor) : "Valaki") + " ") + txt), el("small", "hint", ago(n.created_at)));
+        l.append(it) });
+      if (r.some(n => !n.read_at)) { await rest("notifications?read_at=is.null&user_id=eq." + ses.uid, { method: "PATCH", json: { read_at: new Date().toISOString() } }); ui.unread = 0;
+        const b = document.querySelector(".c-bell b"); if (b) b.hidden = true }
     } catch (e) { l.replaceChildren(el("p", "hint err", e.message)) }
   }
   // the moderation queue (0005): one row per reported content, with the number of different reporters; 3 reporters hide it until a decision
@@ -825,9 +895,9 @@
   function drawList() {
     const l = document.getElementById("cFeed"); if (!l) return; l.replaceChildren();
     ui.list.forEach(p => l.append(postCard(p)));
-    if (!ui.loading && !ui.err && !ui.list.length && ui.done) l.append(el("div", "empty", ui.sp && ui.view === "feed" ? "Ebben a szűrésben nincs bejegyzés. Válaszd a „Minden bejegyzés” szűrőt." :
+    if (!ui.loading && !ui.err && !ui.list.length && ui.done) l.append(el("div", "empty", ui.view === "post" ? "Ez a bejegyzés már nem érhető el: törölték, elrejtették, vagy a szerzője privát lett." : ui.sp && ui.view === "feed" ? "Ebben a szűrésben nincs bejegyzés. Válaszd a „Minden bejegyzés” szűrőt." :
       ui.feed === "saved" && ui.view === "feed" ? "Még nincs mentett bejegyzésed. A könyvjelző gombbal mentheted el, amit később újra elolvasnál." :
-      ui.feed === "following" ? "A követett horgászaid még nem posztoltak. Nézz körül a Népszerű vagy a Legújabb fülön!" : "Még nincs bejegyzés. Oszd meg az első fogásod vagy tipped!"));
+      ui.feed === "following" && ui.view === "feed" ? "A követett horgászaid még nem posztoltak. Nézz körül a Népszerű vagy a Legújabb fülön!" : "Még nincs bejegyzés. Oszd meg az első fogásod vagy tipped!"));
     if (ui.err) l.append(el("p", "hint err", ui.err), btn("btn-ghost", "Újra", () => loadMore()));
     if (ui.loading) l.append(el("p", "hint c-loading", "Betöltés…"));
     if (!ui.done && !ui.loading && !ui.err && ui.list.length) {
@@ -890,6 +960,7 @@
     if (ui.view === "notes") { await drawNotes(box); return }
     if (ui.view === "mod") { await drawMod(box); return }
     if (ui.view === "profile") drawProfile(box);
+    else if (ui.view === "post") box.append(btn("btn-ghost c-back", "← Értesítések", () => go("notes")));
     else if (ui.view === "group") { box.append(btn("btn-ghost c-back", "← Csoportok", () => go("groups"))); const h = el("section", "c-prof c-ghead"); h.id = "cGroupHead"; box.append(h); drawGroupHead() }
     else {
       const tabs = el("div", "chips c-feedtabs");
@@ -900,16 +971,17 @@
       fs.value = ui.sp; fs.onchange = () => { ui.sp = fs.value; resetFeed(); render(); loadMore() };
       box.append(tabs, fs);
     }
-    if (ui.view !== "profile" || ui.profile.id === ses.uid) box.append(btn("btn-main c-new", "Új bejegyzés", () => compose(ui.view === "group" ? ui.group.id : null), "plus"));
+    if (ui.view !== "post" && (ui.view !== "profile" || ui.profile.id === ses.uid)) box.append(btn("btn-main c-new", "Új bejegyzés", () => compose(ui.view === "group" ? ui.group.id : null), "plus"));
     const l = el("div", "c-feed"); l.id = "cFeed"; box.append(l); drawList();
     if (!ui.list.length && !ui.loading && !ui.done && !ui.err) loadMore();
     if (!ui.groups) loadGroups().catch(() => {});
     loadUnread();
   }
   // Back: the open sheet, then a sub-view, then nothing (the app handles the rest)
+  function onTab() { const t = document.getElementById("tab-community"); return !!t && !t.hidden }
   function back() {
     if (ui.sheet) { closeSheet(); return true }
-    if (document.getElementById("tab-community") && !document.getElementById("tab-community").hidden && ["profile", "group", "notes", "mod", "groups", "ranks"].includes(ui.view)) { go(ui.view === "group" ? "groups" : "feed"); return true }
+    if (onTab() && ["profile", "group", "notes", "mod", "groups", "ranks", "post"].includes(ui.view)) { go(ui.view === "group" ? "groups" : ui.view === "post" ? "notes" : "feed"); return true }
     return false;
   }
   window.__kapasCommunity = { render, renderMe, shareCatch, back, openNotes: () => { if (ses) go("notes") }, _ui: ui };

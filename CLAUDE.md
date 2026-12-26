@@ -292,7 +292,16 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   `challenge_board`: fotós, nem rejtett, a kihívás alatt feltöltött fogás, naponta max. 3/horgász, a leghosszabbnál csak ellenőrzött), `rank_board` (horgászonként egy legjobb, holtverseny, saját sor),
   csoport: víz, leírás (`update_community`; a név nem változik), szerepek (`set_member_role`, csak az alapító), eltávolítás/kitiltás (`remove_member`, `community_bans`), `challenge` értesítés alapból ki.
   Kliens: Ranglista → Ranglista | Kihívások, csoportoldal (`#cGroupHead`, `drawGroupHead`), tagok lapja, csoportkereső. XP a szerveren nincs.
-- `tests/db/run.sh` sorban futtatja: `rls`, `social`, `engage` (ugyanabban az adatbázisban, mindegyik saját felhasználókkal).
+- **Javítások a bekapcsolás előtt** (`0007_community_fixes.sql`, teszt: `tests/db/fixes.test.sql`): értesítést közvetlenül senki nem küldhet (a `notify_user` és a trigger-függvények futtatási joga visszavonva:
+  a Supabase minden új függvényre jogot ad az `authenticated` szerepnek is), a táblajogok teljes listája egy helyen. **Új tábla, függvény, sorozat magától nem kap jogot**: a migráció írja ki (`grant`), függvénynél a
+  `public`-tól is vedd vissza; a `tests/db/rights.sql` listája alapján a `run.sh` nézi, hogy a jogok nem függenek a projekt alapjogaitól. A feltöltés idejét a szerver adja. `posts.hidden_by`: `staff` / `group` /
+  `reports`; a csoportmoderátor csak a `group`-ot hozhatja vissza. A szószűrő a profilra is fut (`guard_profile`). Csoporttagot csak tagtárs és a staff, kedvelést csak a kedvelő lát. Moderációs értesítésnek nincs `actor`-a.
+- **Kliens-munkamenet**: a frissítő token egyszer használható, ezért minden megújítás a közös `refresh()`-en megy (`once`: az egyszerre indult kérések ugyanarra várnak); kiléptetni csak a token-végpont 400/401/403
+  válasza szabad (`endSession`, `ended`), a 429 és a hálózati hiba nem. Kijelentkezés: `?scope=local`, a másik telefon bent marad. Másik telefonra (Android-mentésből) áttelepített tárban a munkamenet törlődik
+  (`fogasnaplo.eszkoz` ≠ `ANDROID.deviceId()`), a `kozosseg.xml` pedig a mentésből is kimarad. Szerverhiba szövege: `errText` (kód szerint magyarul; a saját függvényeink P0001 üzenete változatlanul).
+- **Képek**: aláírt link egy óráig él, ezért `signed[path] = {u, till}`, olvasni `urlOf(path)`-szal; képet a `picture(path, alt, gone)` rajzol (lejárt linknél egyszer újat kér, ha nincs, `gone()`).
+- **Értesítés → tartalom**: `openNote` (bejegyzés: `post` nézet, `openPost`; csoport; követési kérelem: Profil). A nagybetűvel kezdődő értesítés-szöveg önálló mondat, a többi elé a küldő neve kerül (a `CommunityPoll.line` is így dönt).
+- `tests/db/run.sh` sorban futtatja: `rls`, `social`, `engage`, `fixes` (ugyanabban az adatbázisban, mindegyik saját felhasználókkal), kétszer: alapjogok nélkül és a Supabase alapjogaival.
 - **Képek láthatósága** (`0004_image_visibility.sql`): a `post-images` tárolóból (listázás, aláírt url) csak az olvasható, ami a néző saját mappájában van,
   egy általa látható bejegyzés `images` listájában (`can_see_post`, staff), vagy egy általa látható profil `avatar_path`-ja (`can_see_image`).
   Elrejtett, privát, letiltó szerzőtől származó, törölt bejegyzéshez vagy törölt fiókhoz tartozó kép így másnak nem olvasható.
@@ -317,8 +326,9 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   nincs net, feltöltés, kész, hosszú név, másik telefon, letöltés, visszaállítva, újra kéri, megtelt, kijelentkezés, új telefon, üdvözlő) 320–800 px-en,
   világos és sötét témában: szöveg, gombok (és tiltásuk), 40 px-es érintési cél, túlcsordulás, a híd hívásai. `node login.test.js <mappa>` képet is ment.
   A túlcsordulás-teszt 320 px-en is fut (a fejléc 340 px alatt összébb húzódik).
-- `community.test.js` (az `npm test` része): a közösségi kliens egy ál-Supabase ellen (belépés, profil, feed + lapozás, XSS, kedvelés, hozzászólás,
+- `community.test.js` (az `npm test` része): a közösségi kliens egy ál-Supabase ellen (`alszerver.js`: belépés, profil, feed + lapozás, XSS, kedvelés, hozzászólás,
   jelentés, fogásmegosztás koordináta nélkül, csoport, ranglista, profil, export, fióktörlés, offline). `SHOTS=<mappa>` képernyőképet is ment.
+  `community2.test.js`: egymástól független esetek belépett felhasználóval (egyszer használatos token, 429, lejárt képlink, értesítések, csoportmoderátor, áttelepített telefon); `ONLY=<eset nevének része>`.
 - `naplo.test.js` (az `npm test` része, JDK 17+ kell hozzá, mint a `drive.test.js`-hez; közös segéd: `java.js`): egyetlen fogás vagy fotó sem veszhet el. A valódi lap
   a valódi `LogStore.java` fölött (`tests/naplo/LogHarness.java` = az app folyamata): 18 fogás + Vissza + újranyitás + késői válasz, sok gyors újranyitás, leállítás
   mentés közben (SIGKILL), háttér, lassú telefon, fotók, kamera mögötti leállítás, véletlen lépéssorok. `RUNS=<n>` és `SEED=<n>`: véletlen futások; `ONLY=<eset>`.
@@ -331,14 +341,14 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 - `tests/emulator/run.sh <ez a build>.apk [<az előző>.apk]`: ugyanez valódi Androidon (emulátor): 16 kitalált fogás az előző buildben, frissítés, majd az 1082-es hiba
   sorrendje (késő időjárás-válasz, Vissza gomb, újranyitás) és sok gyors kilépés. A CI `emulator` munkája minden pushnál lefuttatja (KVM), egyelőre csak jelez, a közzétételt nem
   állítja meg. Letörli a tesztappot, ezért valódi telefonon nem hajlandó futni. A valódi telefonos próbát nem helyettesíti.
-- `tests/db/run.sh`: a migrációk és a jogosultsági tesztek (rls + social + engage) valódi PostgreSQL-en (helyben `runuser -u postgres`, CI-ban `PSQL="sudo -u postgres psql"`).
+- `tests/db/run.sh`: a migrációk és a jogosultsági tesztek (rls + social + engage + fixes) valódi PostgreSQL-en (helyben `runuser -u postgres`, CI-ban `PSQL="sudo -u postgres psql"`).
 - `PW_CHROMIUM=/opt/pw-browsers/chromium`: egy előre telepített Chromiummal futnak a böngészős tesztek (ha a rögzített Playwright-böngésző nincs meg).
 - Új funkcióhoz tegyél tesztet a `browser.test.js`-be. A GitHub Actions (`.github/workflows/ci.yml`) minden pushnál lefuttatja, és a `build.sh`-val egy eldobható CI-kulccsal megépíti az APK-t.
 
 ## Adattárolás
 
 - A fogásadatok a WebView `localStorage`-ában vannak, kulcs: **`fogasnaplo.v1`**.
-- Egyéb kulcsok: `fogasnaplo.engage`, `fogasnaplo.kihivas_latott` (kihívások), `fogasnaplo.kezdolap`, `fogasnaplo.kezdolap_alap`, `fogasnaplo.accent`, `fogasnaplo.betumeret`, `fogasnaplo.mozgas`, `fogasnaplo.vizek`, `fogasnaplo.autogps` (személyre szabás), `fogasnaplo.profil` (horgászprofil), `fogasnaplo.visszajelzes` (ajánlás-visszajelzés), `fogasnaplo.vizho` (mért vízhő), `fogasnaplo.serult` (sérült naplóról szóló figyelmeztetés), `fogasnaplo.region`, `fogasnaplo.home`, `fogasnaplo.today` (időjárás-gyorsítótár: `h` óránkénti, `d` napi), `fogasnaplo.wxplace` (időjárás helye).
+- Egyéb kulcsok: `fogasnaplo.eszkoz` (melyik telefoné ez a tár: csak a közösségi belépéshez), `fogasnaplo.engage`, `fogasnaplo.kihivas_latott` (kihívások), `fogasnaplo.kezdolap`, `fogasnaplo.kezdolap_alap`, `fogasnaplo.accent`, `fogasnaplo.betumeret`, `fogasnaplo.mozgas`, `fogasnaplo.vizek`, `fogasnaplo.autogps` (személyre szabás), `fogasnaplo.profil` (horgászprofil), `fogasnaplo.visszajelzes` (ajánlás-visszajelzés), `fogasnaplo.vizho` (mért vízhő), `fogasnaplo.serult` (sérült naplóról szóló figyelmeztetés), `fogasnaplo.region`, `fogasnaplo.home`, `fogasnaplo.today` (időjárás-gyorsítótár: `h` óránkénti, `d` napi), `fogasnaplo.wxplace` (időjárás helye).
 - A kulcsot vagy az adatformátumot ne változtasd meg migráció nélkül, különben a felhasználók elveszítik a naplójukat.
 - Fotók és videók: fogásonként `media: [{src, thumb, video?, dur?}]` (max. 12; `mediaOf(c)` olvas, `setMedia(c, list)` ír). A régi `photo: {src, thumb}`
   mező **megmarad és mindig az első fotó** (régebbi verziók és mentések miatt); a régi fogásoknak csak `photo`-juk van, a `mediaOf` ebből is listát ad.

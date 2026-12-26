@@ -1497,6 +1497,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean isTestBuild() { return MainActivity.this.isTestBuild(); }
 
+        /** This phone: the same until the app is reinstalled, and never carried over to another phone by a backup. */
+        @JavascriptInterface
+        public String deviceId() { return drive.deviceId(); }
+
         /** "1.6 (12)" style version of this install, for the settings page. */
         @JavascriptInterface
         public String appVersion() {

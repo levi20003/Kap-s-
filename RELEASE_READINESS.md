@@ -60,7 +60,7 @@ Nyitott (nem blokkoló):
 
 ### Nyitott kockázatok
 - A natív réteg (engedélyek, életciklus, vissza gomb, frissítő, widget) csak kódszinten és ál-híddal ellenőrzött; a `store/TELEFONOS-TESZT.md` végigvitele ⛔.
-- A 0005–0006 migráció csak helyi PostgreSQL-en, Supabase-stubokkal futott: élő projekten futtatás előtt mentés, utána a `docs/KOZOSSEG-BEALLITAS.md` ellenőrzései. A 0005 után a régi kliens (`select=*` a profilokra) nem működik: szerver és app együtt frissüljön (a Közösség még nincs élesben, ezért most ez nem érint felhasználót).
+- A 0005–0007 migráció csak helyi PostgreSQL-en, Supabase-stubokkal futott: élő projekten futtatás előtt mentés, utána a `docs/KOZOSSEG-BEALLITAS.md` ellenőrzései. A 0005 után a régi kliens (`select=*` a profilokra) nem működik: szerver és app együtt frissüljön (a Közösség még nincs élesben, ezért most ez nem érint felhasználót).
 - Tárhely: a fióktörlés a képeket kliensből törli; ha a telefon közben elveszti a netet, a fiók megmarad (újrapróbálható), gazdátlan fájl nem keletkezik.
 - A tiltottszó-szűrő egyszerű szólista; a ranglista hitelessége a moderátori ellenőrzésen múlik.
 
@@ -84,9 +84,9 @@ Nyitott (nem blokkoló):
 | Terület | Állapot | Megjegyzés |
 |---|---|---|
 | Backend-döntés (Supabase) és architektúra | ✅ | `docs/KOZOSSEG-ARCHITEKTURA.md` |
-| Adatbázis-séma, RLS, rate limit, tiltott szavak, értesítés-triggerek, moderáció, export, fióktörlés | ✅ | 186 teszt valódi PostgreSQL 16-on (Supabase-szerepkörökkel); saját csoportok (`0002`), saját víz (`0003`), képláthatóság (`0004`), adatvédelem és spam (`0005`), kihívások, ranglista, csoportkezelés (`0006`) |
-| Kliens: belépés, profil, feed (5 fül + halfajszűrő, lapozás), bejegyzés, fogásmegosztás, kedvelés, hozzászólás, mentés, követés, jelentés, letiltás, csoportok, ranglista, kihívások, csoportkezelés, értesítések, moderációs sor | ✅ | `community.test.js`, ál-Supabase ellen |
-| Élő Supabase-projekt | ❌ | a tulajdonos hozza létre és futtatja a 0001–0006 migrációt (`docs/KOZOSSEG-BEALLITAS.md`); addig a Közösség fül nem látszik (4 fül) |
+| Adatbázis-séma, RLS, rate limit, tiltott szavak, értesítés-triggerek, moderáció, export, fióktörlés | ✅ | 258 teszt valódi PostgreSQL 16-on (Supabase-szerepkörökkel, a Supabase alapjogaival és nélkülük is); saját csoportok (`0002`), saját víz (`0003`), képláthatóság (`0004`), adatvédelem és spam (`0005`), kihívások, ranglista, csoportkezelés (`0006`), javítások a bekapcsolás előtt (`0007`) |
+| Kliens: belépés, profil, feed (5 fül + halfajszűrő, lapozás), bejegyzés, fogásmegosztás, kedvelés, hozzászólás, mentés, követés, jelentés, letiltás, csoportok, ranglista, kihívások, csoportkezelés, értesítések, moderációs sor | ✅ | `community.test.js`, `community2.test.js`, ál-Supabase ellen |
+| Élő Supabase-projekt | ❌ | a tulajdonos hozza létre és futtatja a 0001–0007 migrációt (`docs/KOZOSSEG-BEALLITAS.md`); addig a Közösség fül nem látszik (4 fül) |
 | E-mail-kódos belépés élesben (SMTP, levélsablon `{{ .Token }}`) | ❌ | tulajdonosi beállítás |
 | Valódi végponttól végpontig próba (Auth + Storage + RLS egyszerre) | ❌ | csak élő projekten lehetséges |
 | Telefonos értesítés közösségi eseményekről | 🟡 | választható, natív ellenőrzés kb. 3 óránként, amikor az app zárva van (`CommunityPoll.java`); valódi push (FCM) nincs, telefonon még nem kipróbálva |
