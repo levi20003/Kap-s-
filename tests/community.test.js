@@ -205,6 +205,8 @@ function backend() {
   await box.locator('.c-post').nth(2).locator('.c-more').click(); await p.locator('#cSheetWrap button', { hasText: 'Jelentés' }).click(); await p.waitForTimeout(150);
   await p.locator('#cSheetWrap button', { hasText: 'Jelentés küldése' }).click(); await p.waitForTimeout(150);
   ok((await p.locator('#toast').innerText()).includes('Válassz okot') && be.db.reports.length === 0, 'jelentés ok nélkül nem megy el');
+  const bar = await p.evaluate(() => { const r = e => e.getBoundingClientRect(), t = r(document.getElementById('toast')); return [Math.round(t.top), [...document.querySelectorAll('#cSheetWrap .sheet button,#cSheetWrap textarea')].filter(b => { const x = r(b); return x.width && x.top < t.bottom && x.bottom > t.top && x.left < t.right && x.right > t.left; }).map(b => b.textContent)]; });
+  ok(bar[0] < 40 && !bar[1].length, 'az üzenetsáv nyitott lapnál a képernyő tetején van, és egyik gombot sem takarja (' + bar[0] + ' px' + bar[1].map(t => ', ' + t).join('') + ')');
   await p.locator('#cSheetWrap .pill', { hasText: 'Hamis vagy ellenőrizhetetlen' }).click(); await p.locator('#cSheetWrap button', { hasText: 'Jelentés küldése' }).click(); await p.waitForTimeout(300);
   ok(be.db.reports.length === 1 && be.db.reports[0].reason === 'false_record' && be.db.reports[0].target_type === 'post', 'jelentés elküldve (ok, bejegyzés)');
   await box.locator('.c-post').nth(2).locator('.c-more').click(); await p.locator('#cSheetWrap button', { hasText: 'Jelentés' }).click(); await p.waitForTimeout(150);

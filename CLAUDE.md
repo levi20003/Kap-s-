@@ -118,6 +118,10 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   **Becsült vízhő** (`waterTempEst`): a Tisza havi átlaga (`WATER_CLIM`, hónap közepére interpolálva) + 0,4 × az elmúlt (legfeljebb 5) nap
   léghőmérsékletének eltérése a szokásostól (`AIR_CLIM`). Ebből jön a hideg/meleg (`coldOf` 12 °C alatt, `warmOf` 17 °C felett, folytonos súly),
   nem a hónapból; a „Mivel horgássz?” alatt `.plan-water` sor mutatja.
+  **Mért vízhő** („Megmérted? Írd be”, `wtAsk`, `setMeasured`; `fogasnaplo.vizho` = vizenként `{t, at, off, wx}`): aznap a mért érték számít, utána a becsléstől való eltérés
+  (`off`) 10 nap alatt lineárisan kifut, így az azóta változó idő is benne van (`waterTempBase` = a becslés maga). A szövegek ilyenkor mérést írnak (`wtFrom`), és a bizonyosság is nő.
+  **Elfogyott csali** (`lure.out`: `true` = beszakadt, elveszett; „Megvettem” után `false`, hogy a Drive-összefésülés is átvigye): az ajánlók és a gyors lap csak a meglévőkből választ (`stock()`),
+  a Csalitár tetején „Beszerzendő” lista (`#lureBuy`, `setOut`). A csali és a régi fogásai megmaradnak, utólagos fogáshoz is választható.
   Saját fogás: az azonos csalival fogott hal +3 (max. 6), ebből ami ±1 hónapon belül +1 (max. 2), ami a választott napszakban (`partAt`) +1 (max. 2).
   Visszaállításkor a már meglévő csali (id vagy név szerint) csak a hiányzó „Mire jó?”-t és formát kapja meg (`enrichL`), semmi nem íródik felül.
   Csalifotó: `lure.photo = {src, thumb}` fájlként (a Csalitár sorában a képre koppintva fotó/galéria, `photoFor` irányítja a `__fnPhoto`-t a csalihoz);
@@ -131,6 +135,16 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   Csalik (`quickLures`): ★ a mai ajánlás a legjobb nyitott saját halra (`rankSpecies` → `rankLures`), a 3 legutóbb használt, a kedvencek, a doboz többi csalija használat szerint; üres
   Csalitárnál `QUICK_LURES`. Halak (`quickFish`): kedvencek, majd a leggyakoribbak, 5-ig a `QUICK_SPECIES`. Soronként `QUICK_MAX` (6) látszik, a többi a „Mind (n)” alatt; a kiválasztott mindig. Halra koppintva `quickPick` → `quickCatch(sp, lure)` mentés, és a részletek szerkesztő azonnal nyílik. Ha a halfaj még nincs
   a listán, `store.addSpecies` felveszi. A `__fnBack` is bezárja.
+- **Még egy ugyanilyen** (`sameAgain`, `canAgain`: a mai vagy 6 óránál frissebb fogás): ugyanaz a hal, csali, hely és GPS, a mostani idővel; méret, fotó, megjegyzés, a hal sorsa nem másolódik.
+  A mentés / „Kihagyás” utáni sávon (`againAct`), a fogás kártyáján (`#again`) és a gyors lap tetején (`.again-btn`). A sáv a ＋ gomb fölött van, nem takarja; amelyik gomb a másik helyén jelenik meg
+  (`act.after`), az első 0,4 mp-ben nem számít, hogy a dupla koppintás ne vonjon vissza. A pontokról szóló üzenet (`checkGame`) megtartja a gombot, visszavonásra elmarad.
+- **Az üzenetsáv** (`#toast`) helye: a ＋ gomb fölött; nyitott lapnál (`.overlay`) a képernyő tetején, hogy a lap egyik gombját se takarja (korábban a gyors fogás után a „Visszaengedtem”,
+  törlés után a „Szerkesztés” volt alatta); a helyválasztó térképen lent. A `horgasznap.test.js` méri, hogy semmit nem takar.
+- **Üres nap** (Napló → „+ Üres nap”, `renderBlank`, `blankDays`): kint voltam, nem volt kapás. A `data.trips`-be kerül `none:true`-val (`{id, none, start, end, place?, wx?, water?}`, egy nap egyszer),
+  az időjárását és a vízhozamát ugyanaz tölti, mint a fogásokét (`ensureBlank`). Csak addig üres, amíg aznapra nincs fogás. A listában szaggatott keretes sor, törlése visszavonható; a horgásznapok
+  számába beleszámít (`daysOut`: évkártya, cél, jelvény), pontot nem ad. Két telefon azonos napi bejegyzése egynek számít és együtt törlődik.
+- **Hasonló napok a naplódban** (`similarDays`, „A nap legjobbja” alján és a „Miért ezt ajánlom?”-ban): a választott naphoz hasonló fogások: az évszak (±6 hét) kötelező, a hőmérséklet (±4 °C), a szél
+  (±8 km/h), a légnyomás és a víz iránya közül egy eltérhet, a fogás órájában összevetve. 10-nél több időjárásos fogástól és 3 találattól, darabszámmal. **A pontozást és a sorrendet nem változtatja.**
 - **Statisztika három része** (`#statParts`, `state.part`): Összkép (`all`: évösszefoglaló, számok, hivatalos napló, hónapok, halfajok) · Mintázatok (`pat`: mintázatok, csalik,
   legnagyobbak, napszak, időjárás, hold) · Kihívások (`game`). A szakasz `data-in` attribútuma mondja meg, melyikben van (üresen is jár); csak a nyitott rész rajzolódik (`renderStats`).
   Odavezető gomb: `goStats("all"|"pat"|"game")`.
@@ -157,7 +171,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   ezt teszt védi. Címzett: `FEEDBACK_EMAIL` az `index.html`-ben (2026. dec. óta kitöltve; ugyanaz, mint az adatvédelmi és a fióktörlési oldal
   kapcsolattartó címe, ezt teszt védi); a kiadási workflow megáll, ha üres lenne vagy helyőrző kerülne vissza a két oldalra. A tesztapp versionName-je a CI-ban `1.8-<commit>`, így a levélben a build-azonosító is ott van.
 - **Horgászat-mód: 2026. nov. óta nincs a felületen** (a felhasználó kérésére: túl bonyolult). A `data.trips` adat marad (mentés, visszaállítás `newT`,
-  a helyek `spotsOf` még olvassa); induláskor `closeOldTrip` lezárja a régi verzióból futva maradtat (utolsó fogás + 30 perc), `pushTripNotif` csak
+  a helyek `spotsOf` még olvassa; a `none:true` bejegyzés az „Üres nap”); induláskor `closeOldTrip` lezárja a régi verzióból futva maradtat (utolsó fogás + 30 perc), `pushTripNotif` csak
   eltünteti a régi stopperes értesítést, `__fnTripStart`/`__fnTripEnd` (régi widget-gomb) csak megnyitja az appot. A felületi kód (`tripSheet`, élő kártya, statisztika) törölve.
 - **Kezdőképernyő-widget** (`KapasWidget.java`, `res/layout/widget.xml`, `res/xml/widget_info.xml`): a JS `pushWidget` → `ANDROID.setWidget(json)`
   a következő 7 nap értékelését adja (`days:[{d,lv,label,win}]`), így a widget egy hétig az app megnyitása nélkül is a jó napot mutatja; ezen kívül
@@ -183,7 +197,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 - **Helyeim és Ma neked** (Térkép `#spotsSec`, `renderSpots`; Kezdőlap `#forYouSec`, `renderForYou`, az időjárás alatt): a helyek a fogások és a
   befejezett horgászatok `place` mezőjéből, név szerint, 2+ alkalomtól (`spotsOf`). A top 4 mai előrejelzése egy Open-Meteo-kérésben (koordináta-lista),
   vízhozama a saját `floodNear`-ével (`loadSpotsWx`, `fogasnaplo.spotswx`, 1 óra); a pontozás a hely saját vizével (`scoreToday`/`dayLevel` `waterFn`
-  paramétere). Kártyán: mai szint, legjobb 2 óra (`spotToday`), víz, fogások, siker (horgászatok), legjobb csali, napszak.
+  paramétere). Kártyán: mai szint, legjobb 2 óra (`spotToday`), víz, fogások, üres nappal együtt „n horgásznapból m fogásos”, legjobb csali, napszak.
   A „Ma neked” a ma legjobb helyét ajánlja a legjobb órákkal, a víz irányával, a csaliajánlóval.
 - **Hibanapló** (`fogasnaplo.errlog`, legfeljebb 20, ismétlődés ×n-nel): a `<head>` első szkriptje gyűjti (`error`, `unhandledrejection`,
   `window.__fnLogError`), így a fő szkript szintaxishibáját is; a natív összeomlást (`installCrashHook`) és a WebView-renderer leállását a
@@ -311,6 +325,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   Ugyanitt: törölt vagy elveszett fogás visszahozása a korábbi állapotokból (minden véletlen futás végén is), sérült napló.
 - `native.test.js` (az `npm test` része, JDK 17+): a natív rész Android nélküli döntései a valódi osztályokkal: `Reminders.java` (melyik értesítés jön, milyen szöveggel és csatornán),
   `PlacePick.java` (melyik GPS-hely a fogásé).
+- `horgasznap.test.js` (az `npm test` része): „Még egy ugyanilyen”, elfogyott csali, üres nap, hasonló napok, mért vízhő, régi fotó dátuma; mindig ugyanazon a kitalált napon, kitalált időjárással.
 - `kinezet.test.js` (az `npm test` része): minden oldal, a gyors lap, a megtekintő és a szerkesztő mind a 8 évszak–mód párban (keretek, kontraszt a betűk mögötti valódi képpontokból) és
   5 kijelző–betű párban (túllógás, 44 px-es érintés, 12 px-es betű, üres helyek, egymásra csúszó szöveg a fogáskártyán, a + gomb). `node kinezet.test.js <mappa>` képet is ment, `LIST=60` minden hibát kiír.
 - `tests/emulator/run.sh <ez a build>.apk [<az előző>.apk]`: ugyanez valódi Androidon (emulátor): 16 kitalált fogás az előző buildben, frissítés, majd az 1082-es hiba
@@ -323,12 +338,13 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 ## Adattárolás
 
 - A fogásadatok a WebView `localStorage`-ában vannak, kulcs: **`fogasnaplo.v1`**.
-- Egyéb kulcsok: `fogasnaplo.engage`, `fogasnaplo.kihivas_latott` (kihívások), `fogasnaplo.kezdolap`, `fogasnaplo.kezdolap_alap`, `fogasnaplo.accent`, `fogasnaplo.betumeret`, `fogasnaplo.mozgas`, `fogasnaplo.vizek`, `fogasnaplo.autogps` (személyre szabás), `fogasnaplo.profil` (horgászprofil), `fogasnaplo.visszajelzes` (ajánlás-visszajelzés), `fogasnaplo.serult` (sérült naplóról szóló figyelmeztetés), `fogasnaplo.region`, `fogasnaplo.home`, `fogasnaplo.today` (időjárás-gyorsítótár: `h` óránkénti, `d` napi), `fogasnaplo.wxplace` (időjárás helye).
+- Egyéb kulcsok: `fogasnaplo.engage`, `fogasnaplo.kihivas_latott` (kihívások), `fogasnaplo.kezdolap`, `fogasnaplo.kezdolap_alap`, `fogasnaplo.accent`, `fogasnaplo.betumeret`, `fogasnaplo.mozgas`, `fogasnaplo.vizek`, `fogasnaplo.autogps` (személyre szabás), `fogasnaplo.profil` (horgászprofil), `fogasnaplo.visszajelzes` (ajánlás-visszajelzés), `fogasnaplo.vizho` (mért vízhő), `fogasnaplo.serult` (sérült naplóról szóló figyelmeztetés), `fogasnaplo.region`, `fogasnaplo.home`, `fogasnaplo.today` (időjárás-gyorsítótár: `h` óránkénti, `d` napi), `fogasnaplo.wxplace` (időjárás helye).
 - A kulcsot vagy az adatformátumot ne változtasd meg migráció nélkül, különben a felhasználók elveszítik a naplójukat.
 - Fotók és videók: fogásonként `media: [{src, thumb, video?, dur?}]` (max. 12; `mediaOf(c)` olvas, `setMedia(c, list)` ír). A régi `photo: {src, thumb}`
   mező **megmarad és mindig az első fotó** (régebbi verziók és mentések miatt); a régi fogásoknak csak `photo`-juk van, a `mediaOf` ebből is listát ad.
   Videó: kamera (`ACTION_VIDEO_CAPTURE`, max. 30 mp) vagy galéria (több elem egyszerre, kép + videó), `.mp4` a `files/photos/`-ban (max. 200 MB),
   előnézet az első képkockából. A teljes kép `files/photos/`, az előnézet `files/thumbs/` (Android), a naplóban csak `file://` uri van.
+  A galériából választott kép készítési idejét (EXIF, `takenOf` → `taken`) az app felajánlja a fogás idejének („A kép ideje: … Ezt állítsam be?”, `#photoTime`), magától soha nem állítja át.
   1.4-ig az előnézet base64-ként a localStorage-ban volt; induláskor `migrateThumbs` átköltözteti (a localStorage ~5 MB-nál megtelik).
   Új adatot soha ne tegyél base64-ként a naplóba.
 - **Korábbi állapotok** (`LogStore.remember`, `no_backup/allapot/`): a napló addigi állapota tömörítve félrekerül a nap első mentése előtt (`nap-…`, 14 db) és minden
@@ -397,7 +413,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   20 m³/s alatt nincs folyó (nem mutat, nem pontoz). `scoreToday`: stagnál/lassan apad +0,5, árad −0,5, gyorsan árad −1; személyes víz-mintázat +0,5 (8+ fogás).
   A pontozás változásakor az `explainEl`-t is igazítsd. Fogásonként `c.water = {key, q, pct, k}` vagy `{key, none:true}` (`ensureWater`, a `retryPendingWx` tölti).
 - **Mintázataid** (Statisztika `#patSec`, `renderPatterns`, `PAT_DIMS`): minden évből, fajonként 5+ fogástól: napszak, légnyomás, víz, hold;
-  csak ha legalább 3 fogás és a fele egyezik, darabszámmal.
+  csak ha legalább 3 fogás és a fele egyezik, darabszámmal. Két felvett üres naptól „Mikor jársz jól?” is (`goodDays`): helyenként és légnyomás-irányonként hány horgásznapból hány volt fogásos (3 naptól).
 - **Hivatalos fogási napló** (Statisztika `#offSec`, `renderOfficial`): az év elvitt (`kept:true`) halai naponta + helyenként + fajonként (`officialRows`),
   víztérkód helyenként egyszer (`fogasnaplo.vtk`), hiányzó súly/kód jelzése, jelöletlen fogások „Elvittem/Elengedtem” gombbal, összesítő vágólapra
   (`ANDROID.copyText`). Halfajkódot nem talál ki (a hivatalos kódlistát nem tudtuk ellenőrizni). Leadás: következő év febr. 28. (2025-ös szabály);

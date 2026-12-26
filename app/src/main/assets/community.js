@@ -259,7 +259,8 @@
     const sh = el("div", "sheet c-sheet"); sh.setAttribute("role", "dialog"); sh.setAttribute("aria-modal", "true"); sh.setAttribute("aria-label", title);
     const x = btn("xbtn", "×", closeSheet); x.setAttribute("aria-label", "Bezárás");
     sh.append(x, el("h3", null, title)); wrap.append(sh); wrap.addEventListener("click", e => { if (e.target === wrap) closeSheet() });
-    document.body.append(wrap); K.lockScroll(true); ui.sheet = wrap; build(sh); return sh;
+    document.getElementById("toast").before(wrap); K.lockScroll(true); // before the message bar: while a sheet is open, that one is at the top of the screen
+    ui.sheet = wrap; build(sh); return sh;
   }
   function confirmSheet(title, text, label, fn, ok) {
     sheet(title, sh => { sh.append(el("p", null, text)); const row = el("div", "btnrow");
