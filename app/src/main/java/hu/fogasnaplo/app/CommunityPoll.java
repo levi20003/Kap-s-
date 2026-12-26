@@ -107,7 +107,7 @@ public class CommunityPoll extends BroadcastReceiver {
         JSONObject t = new JSONObject(r.body);
         String access = t.optString("access_token"), next = t.optString("refresh_token");
         if (access.isEmpty() || next.isEmpty()) return;
-        p.edit().putString("refresh", next).putLong("saved", System.currentTimeMillis()).apply();
+        p.edit().putString("refresh", next).putLong("saved", System.currentTimeMillis()).commit(); // on the disk before anything else: the old token is used up
         // 2. unread notifications newer than the last one shown
         long last = p.getLong("lastId", 0);
         Res n = http("GET", url + "/rest/v1/notifications?select=id,kind,text&read_at=is.null&id=gt." + last + "&order=id.desc&limit=20", key, access, null);
@@ -121,10 +121,10 @@ public class CommunityPoll extends BroadcastReceiver {
     }
 
     private static String line(JSONObject o) {
-        String text = o.optString("text", "");
-        if (!text.isEmpty() && !"null".equals(text)) return text;
+        String text = o.isNull("text") ? "" : o.optString("text");
+        if (!text.isEmpty() && Character.isUpperCase(text.codePointAt(0))) return text; // a sentence of its own; the others come after a name, which is not known here
         switch (o.optString("kind")) {
-            case "follow": return "Új követőd van.";
+            case "follow": return text.isEmpty() ? "Új követőd van." : "Elfogadták a követési kérelmedet.";
             case "follow_request": return "Valaki követni szeretne.";
             case "like": return "Kedvelték egy bejegyzésedet.";
             case "comment": return "Hozzászóltak egy bejegyzésedhez.";

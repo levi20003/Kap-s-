@@ -9,9 +9,12 @@ Semmi nem fizetős ezekben a lépésekben; a Supabase ingyenes csomagja indulás
    - Erős adatbázis-jelszó: jelszókezelőbe, ne a repóba.
 2. **SQL Editor** → New query → futtasd sorban, egyenként a `supabase/migrations/` fájljait (teljes tartalom → Run):
    `0001_community.sql`, `0002_groups_avatars.sql`, `0003_home_water.sql`, `0004_image_visibility.sql`,
-   `0005_community_social.sql`, `0006_community_engagement.sql`. Az app ehhez a hat migrációhoz készült: a 0005 nélkül a profil betöltése hibát ad.
+   `0005_community_social.sql`, `0006_community_engagement.sql`, `0007_community_fixes.sql`. Az app ehhez a hét migrációhoz készült: a 0005 nélkül a profil betöltése hibát ad.
    Ez létrehozza a táblákat, a jogosultsági szabályokat (RLS), a 10 alap-közösséget és a képtárolót; a 0004 nélkül
-   minden bejelentkezett felhasználó minden képet olvashatna, ezért **egyik se maradjon ki**. Később új migrációt csak a még nem futtatottakból kell.
+   minden bejelentkezett felhasználó minden képet olvashatna, a 0007 nélkül pedig bárki más nevében küldhetne értesítést, ezért **egyik se maradjon ki**.
+   Később új migrációt csak a még nem futtatottakból kell.
+   A Supabase alapból minden új táblára és függvényre jogot ad a felhasználóknak; a 0007 ezt kikapcsolja, és minden jogot név szerint oszt ki.
+   Ha a felületen kézzel hozol létre táblát vagy függvényt, az app addig nem éri el, amíg egy új migráció jogot nem ad rá.
 3. Ellenőrzés: **Table Editor** → minden tábla mellett „RLS enabled”.
 
 ## 2. Bejelentkezés e-mail-kóddal
@@ -41,5 +44,6 @@ Moderátort ezután az appból nem, csak SQL-ből vagy a `set_role` függvénnye
 - Felhasználási feltételek és adatkezelési tájékoztató a közösséggel kiegészítve (`docs/FELHASZNALASI-FELTETELEK-VAZLAT.md`, `docs/adatvedelem.html` közösségi rész). **Jogász nézze át.**
 - Google Play → Data safety: a „Közösség” sor (`store/play-aruhaz.md`).
 - Play-irányelv a felhasználói tartalomra (UGC): jelentés, letiltás, moderáció, és a feltételek elfogadása – ez az appban megvan; a moderátoroknak naponta át kell nézniük a jelentéseket.
-- Legyen legalább egy aktív moderátor. A moderálás az appban: Profil → Moderálás.
-- Fióktörlés: az appban van (Profil → Közösségi fiók törlése). A Play ezen felül egy **weboldalt** is kér, ahol app nélkül kérhető a törlés: ez a `docs/fiok-torles.html` (`https://levi20003.github.io/Kap-s-/fiok-torles.html`). Benne a helyőrző e-mail-címet a sajátodra kell cserélni (az adatvédelmi oldalon is); a kiadási workflow addig megáll.
+- Legyen legalább két aktív moderátor (szabadság, betegség idejére is). A moderálás az appban: Profil → Moderálás.
+- Az elrejtés okát a szerző a bejegyzésén látja (a Kapás moderátora, a csoport moderátora vagy jelentések), és azt is, hogy tévedésnél a „Visszajelzés küldése” gombbal írhat. Ezekre a levelekre valakinek válaszolnia kell.
+- Fióktörlés: az appban van (Profil → Közösségi fiók törlése). A Play ezen felül egy **weboldalt** is kér, ahol app nélkül kérhető a törlés: ez a `docs/fiok-torles.html` (`https://levi20003.github.io/Kap-s-/fiok-torles.html`). A kapcsolattartó cím ki van töltve mindkét oldalon; ha megváltozik, mindkettőben és az appban (`FEEDBACK_EMAIL`) is cseréld, a teszt és a kiadási workflow figyeli.

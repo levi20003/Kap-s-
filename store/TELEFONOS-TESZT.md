@@ -238,6 +238,11 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 
 - [ ] Profil → Közösségi fiók → **Profilkép**: galériából kép → a kör alakú avatarban megjelenik, a feedben a bejegyzéseid mellett is.
 - [ ] Közösség → Csoportok → **Új csoport** → létrejön, tagja vagy; „Csoport törlése” megerősítés után eltűnik.
+- [ ] Közösség → csengő → egy hozzászólásról szóló értesítés → **a bejegyzés és a hozzászólásai** nyílnak meg (nem a másik profilja); a Vissza gomb az értesítésekhez visz.
+- [ ] Bejegyzés → hozzászólások → a saját hozzászólásodnál **„Törlés” → „Igen, törlöm”** → eltűnik, a számláló csökken.
+- [ ] Profil → Közösségi fiók → **Adataim letöltése** → a telefon megkérdezi, hová mentse; a fájl megnyitható.
+- [ ] Hagyd nyitva a Közösséget több mint egy óráig (vagy csukd be, és nyisd meg később) → a képek akkor is megjelennek, és nem léptet ki.
+- [ ] Két telefon ugyanazzal a fiókkal: az egyiken „Kijelentkezés” → a másikon bent maradsz.
 - [ ] Profil → **Értesítés a telefonra** be (Android 13+ engedélyt kér) → zárd be az appot; egy másik fiókkal kedveld egy bejegyzésedet →
   legfeljebb ~3 órán belül értesítés jön; rákoppintva a Közösség értesítései nyílnak. Kijelentkezés után nem jön több.
 - [ ] Gyorsrögzítés idegen indítóval nem ment: (fejlesztői ellenőrzés) `adb shell am start -a hu.fogasnaplo.app.QUICK --es sp <id>` → csak a szerkesztő nyílik.

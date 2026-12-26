@@ -5221,6 +5221,11 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   state.catches=data.catches.slice();closeOldTrip();sync();
   renderAutoBk();renderGAcct();renderHurt();renderLost();applySeason();applyTheme();
   if(data.catches.length)driveSyncSoon(5000);
+  // A new phone gets this storage from the old one's backup, the community sign-in included. Its token works once, so two phones with the same one
+  // would sign each other out: on another phone it is dropped, and signing in again is one step.
+  if(ANDROID&&ANDROID.deviceId)try{const id=ANDROID.deviceId(),was=localStorage.getItem("fogasnaplo.eszkoz");
+    if(id&&id!=="unknown"&&id!==was){localStorage.setItem("fogasnaplo.eszkoz",id);
+      if(was){["fogasnaplo.kozosseg","fogasnaplo.kozpush"].forEach(k=>localStorage.removeItem(k));if(ANDROID.setCommunityPoll)ANDROID.setCommunityPoll('{"on":false}')}}}catch(e){}
   maybeWelcome();reopenEditor();
   if(ANDROID&&ANDROID.takeCrashes)try{const t=ANDROID.takeCrashes();if(t)t.split("\n").filter(Boolean).forEach(x=>window.__fnLogError&&window.__fnLogError("Natív: "+x,"MainActivity"))}catch(e){}
   if(rescued)setTimeout(()=>toast(rescued.why==="empty"?"Visszatöltöttem a naplódat a telefon belső másolatából ("+rescued.n+" fogás).":

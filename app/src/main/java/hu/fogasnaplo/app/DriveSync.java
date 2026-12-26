@@ -395,17 +395,17 @@ final class DriveSync {
         } catch (Exception e) { return true; }
     }
 
-    /** This phone, for telling its log from another phone's on Drive. Kept in no_backup/, so a restored phone gets its own. */
-    private String deviceId() {
+    /** This phone, for telling its log from another phone's on Drive, and its community sign-in (see the page). Kept in no_backup/, so a restored phone gets its own. */
+    String deviceId() {
         File f = new File(host.ctx().getNoBackupFilesDir(), "device-id");
-        try {
+        synchronized (DriveSync.class) { try { // asked by the page and by the sync at the same time: one id
             if (f.exists()) {
                 try (InputStream in = new FileInputStream(f)) { byte[] b = new byte[64]; int n = in.read(b); if (n > 0) return new String(b, 0, n, StandardCharsets.UTF_8).trim(); }
             }
             String id = UUID.randomUUID().toString();
             try (OutputStream o = new FileOutputStream(f)) { o.write(id.getBytes(StandardCharsets.UTF_8)); }
             return id;
-        } catch (Exception e) { return "unknown"; }
+        } catch (Exception e) { return "unknown"; } }
     }
 
     private void state(String s, JSONObject extra) {

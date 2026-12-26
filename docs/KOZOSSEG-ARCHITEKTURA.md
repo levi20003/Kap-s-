@@ -67,13 +67,17 @@ Telefon (WebView)                                   Supabase (EU-régió)
   a `security definer` segédfüggvények (`is_blocked`, `can_see_author`, `can_see_post`, `can_see_image`) csak a hívóról válaszolnak (`asks_self`); a követési lista csak akkor látszik, ha mindkét fél látható;
   a fogás szöveges mezőiben sincs koordináta (`catch_values_ok`); legfeljebb 2 link, ismételt szöveg 10 percen belül nem, kedvelés-értesítés naponta egyszer; egy ember egyszer jelenthet egy tartalmat,
   3 különböző jelentőnél a tartalom a moderátori döntésig rejtve (`mod_queue()`, `review_target()`).
-- **Adatexport**: `export_my_data()` – a saját profil, bejegyzések, hozzászólások, kedvelések, követések JSON-ban.
-- **Session**: Supabase JWT (1 óra) + frissítő token, a WebView app-privát tárolójában; kijelentkezéskor a szerveren is visszavonva.
+- **Javítások (0007)**: a jogok név szerint, teljes listával (a Supabase alapjogai nélkül is, velük is ugyanaz az eredmény); a belső függvényeket (köztük a `notify_user`-t) kérésből senki nem hívhatja;
+  a feltöltés idejét a szerver adja; a rejtésnél látszik, ki rejtette el (`hidden_by`), és a csoportmoderátor csak azt hozhatja vissza, amit csoportmoderátor rejtett el; a szószűrő a profil szövegeire is fut;
+  a csoport névsorát csak a tagok, a kedvelést csak a kedvelő látja; a moderátor neve az értesítésből nem derül ki; ugyanaz az értesítés naponta egyszer.
+- **Adatexport**: `export_my_data()` – minden, ami a szerveren a felhasználóé (0007: mentések, letiltások, jelentések, értesítések, csoportok, kihívások is) JSON-ban; Androidon fájlba menthető.
+- **Session**: Supabase JWT (1 óra) + egyszer használatos frissítő token, a WebView app-privát tárolójában; kijelentkezéskor a szerveren is visszavonva (csak ezé a telefoné).
+  Egyszerre egy megújítás megy; a szerver túlterheltsége vagy a hálózat hibája nem léptet ki. Android-mentésből áttelepített telefonon újra be kell lépni.
 
 ## 5. Tesztelés
 
 `tests/db/run.sh`: valódi PostgreSQL 16-on (helyben) a Supabase szerepkörei (`anon`, `authenticated`) és JWT-beállításai (`request.jwt.claims`)
-utánzatával futtatja a migrációkat és a jogosultsági teszteket. Ami nem fut itt: a Supabase Auth (e-mail kódküldés) és a Storage szolgáltatás –
+utánzatával futtatja a migrációkat és a jogosultsági teszteket, kétszer: alapjogok nélkül és a Supabase alapjogaival. Ami nem fut itt: a Supabase Auth (e-mail kódküldés) és a Storage szolgáltatás –
 ezek a tulajdonos saját projektjén próbálhatók ki (`docs/KOZOSSEG-BEALLITAS.md`).
 
 ## 6. Kliens
