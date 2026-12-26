@@ -256,6 +256,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
     ok(n.rem.some(r => r.title === 'Holnaptól tilalom: Domolykó, Jászkeszeg'), 'azonos napi kezdés egy értesítésben összevonva');
     ok(n.rem.some(r => r.title === 'Újra fogható: Csuka' && new Date(r.at).getMonth() === 3 && new Date(r.at).getDate() === 1), 'tilalom vége: ápr. 1. reggel „Újra fogható: Csuka”');
     ok(!n.rem.some(r => r.title.includes('Menyhal')), 'tilalom nélküli fajra nincs értesítés');
+    ok(n.rem.every(r => r.k === 'tilalom') && first.late === 'Tilalom kezdődött: Csuka' && new Date(first.lateAt).getDate() === 1 && first.end - first.at === 72 * 36e5, 'értesítés: ha a telefon ki volt kapcsolva, másnap a tilalom kezdetéről szól, három napig');
     ok((await q.locator('#notifyBox').innerText()).includes('Következő: jan. 31.'), 'állapot: következő értesítés látszik');
     // a launch intent from another app (no install key) must not save on its own: it opens an unsaved new catch
     await q.evaluate(() => window.__fnQuick({ sp: 's1', trusted: false })); await q.waitForTimeout(200);
@@ -337,6 +338,27 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
     await q.locator('#pickDone').click(); await q.locator('#sheet .btn-main').click(); await q.waitForTimeout(150);
     const pl = (await q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.v1')))).catches[0].place;
     ok(pl && Math.abs(pl.lat - 46.2557) < 1e-4, 'Kész után a hely elmentve a GPS-pontra');
+    await ctx.close();
+  }
+  {
+    // a quick catch with a poor position says how poor it is: in the viewer, in the picker, in the map's bubble; a good one carries no remark
+    const ctx = await b.newContext({ viewport: { width: 320, height: 700 }, reducedMotion: 'reduce' }); const q = await ctx.newPage(); q.on('pageerror', e => errs.push(e.message));
+    await q.addInitScript(() => { if (!localStorage.getItem('fogasnaplo.v1')) localStorage.setItem('fogasnaplo.v1', JSON.stringify({ species: [{ id: 's1', name: 'Csuka' }], catches: [{ id: 'r1', sp: 's1', at: '2026-01-05T08:00:00.000Z', y: 2026 }] }));
+      window.FogasnaploAndroid = { saveThumb() { return ''; }, cleanup() {}, getLocation() { setTimeout(() => window.__fnLocation(window.__fix), 20); } }; });
+    await q.route('https://**/*', r => r.abort()); await q.goto(PAGE); await q.waitForTimeout(300);
+    const log = () => q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.v1')).catches);
+    const quick = async fix => { const had = (await log()).map(c => c.id); await q.evaluate(f => { window.__fix = f; window.__fnQuick({ sp: 's1', trusted: true }); }, fix); await q.waitForTimeout(200);
+      await q.locator('#sheet .btn-main', { hasText: 'Mentés' }).click(); await q.waitForTimeout(150); return (await log()).find(c => !had.includes(c.id)); };
+    const good = await quick({ lat: 46.25, lng: 20.15, acc: 12 }), poor = await quick({ lat: 46.2512, lng: 20.1534, acc: 287.4 });
+    ok(good.gps && !('acc' in good.gps) && poor.gps.acc === 300 && poor.gps.lat === 46.2512, 'pontatlan hely: a fogással együtt mentve, mennyire az; a jó hely megjegyzés nélkül');
+    await q.locator('.tabbar button[data-tab="list"]').click(); await q.waitForTimeout(150);
+    const seen = []; for (let i = 0; i < 2; i++) { await q.locator('.citem').nth(i).click(); await q.waitForTimeout(150); seen.push((await q.locator('#sheet').innerText()).replace(/\u00a0/g, ' ')); await q.evaluate(() => window.__fnBack()); await q.waitForTimeout(100); }
+    ok(seen.filter(t => t.includes('Pontatlan GPS-hely (± 300 m)')).length === 1 && seen.filter(t => t.includes('Rögzítéskori GPS-hely')).length === 1, 'pontatlan hely: a fogás kártyája kiírja: „Pontatlan GPS-hely (± 300 m)”');
+    const far = await quick({ lat: 46.2512, lng: 20.1534, acc: 2345 }); await q.evaluate(() => window.__fnGo('list')); await q.waitForTimeout(150);
+    await q.locator('.citem').first().click(); await q.waitForTimeout(150);
+    ok(far.gps.acc === 2300 && (await q.locator('#sheet').innerText()).replace(/\u00a0/g, ' ').includes('(± 2,3 km)') && await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'pontatlan hely: egy kilométer felett kilométerben, 320 px-en is kifér');
+    await q.locator('#sheet .btn-main', { hasText: 'Szerkesztés' }).click(); await q.locator('#sheet button', { hasText: 'Hely megadása' }).click(); await q.waitForTimeout(500);
+    ok((await q.locator('#pickHint').innerText()).replace(/\u00a0/g, ' ').includes('pontatlan (± 2,3 km)'), 'helyválasztó: a pontatlan helynél kéri a pontosat');
     await ctx.close();
   }
   {

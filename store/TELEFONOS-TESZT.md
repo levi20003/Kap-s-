@@ -37,6 +37,8 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 | 2.5 | Tiltsd le a hely-engedélyt a rendszerben, rögzíts egy új fogást | Az app nem omlik össze; a hely nélkül is mentődik, a térképen kézzel is megadható |
 | 2.6 | Kapcsold ki a telefon helymeghatározását (GPS), rögzíts | Hibaüzenet helyett barátságos jelzés, a fogás hely nélkül is mentődik |
 | 2.7 | Időjárás-kártya a Kezdőlapon | **Soha** nem kér helyet magától; Szeged az alap, a helyet a gomb váltja |
+| 2.8 | A vízparton rögzíts 5 fogást gyors rögzítéssel, egymástól pár perccel, majd nézd meg őket a Térkép fülön | Legalább 4 jelölő 30 méteren belül van a valódi helyedhez; a hely néhány másodperc, legfeljebb 20 mp alatt jelenik meg |
+| 2.9 | Épületben, ablaktól távol rögzíts egy próbafogást | Ha a telefon csak pontatlan helyet tud, a fogás kártyáján „Pontatlan GPS-hely (± … m)” áll, a helyválasztó pedig a pontos helyet kéri |
 
 ## 3. Fotók és videók a fogásokhoz
 
@@ -89,6 +91,7 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 | 6.1 | Beállítások → Mentés most | Fájlválasztóval ZIP-et ment, a siker visszajelzést ad |
 | 6.2 | Beállítások → Mappa kiválasztása (pl. SD-kártya vagy Letöltések; a Drive itt nem választható, arra a Google-bejelentkezés való) | A kiválasztott mappa látszik az állapotsorban |
 | 6.3 | Mentés most, ha van kiválasztott mappa | Közvetlenül oda ment, fotókkal együtt |
+| 6.3b | Nyomj még egyszer Mentés most-ot ugyanazon a napon, majd nézd meg a mappát a Fájlok appban | Ebből a napból egyetlen `fogasnaplo-ÉÉÉÉ-HH-NN.zip` van, `-uj` végű fájl nem maradt |
 | 6.4 | Hagyd 7+ napig az automatikus mentést (vagy módosítsd az óra dátumát) | A mappában megjelenik a heti `fogasnaplo-ÉÉÉÉ-HH-NN.zip`; legfeljebb 4 marad |
 | 6.5 | **Visszaállítás** egy másik/tiszta telefonon vagy az app törlése után | Megerősítést kér, majd a fogások és fotók visszajönnek, a meglévőt nem írja felül |
 | 6.6 | Mentés → az app törlése → telepítés újra → Visszaállítás (a Play-es verzióra váltás próbája) | Minden fogás és fotó visszajön; ezt a Play aláírás-átmenet előtt kötelező kipróbálni |
@@ -102,7 +105,10 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 |---|---|---|
 | 7.1 | Halfaj-kártyák a Kezdőlapon | Címkék: „Fogható”, „Tilalom kezdete…”, „Tilalom …-ig”, a mai napnak megfelelően |
 | 7.2 | Beállítások → Értesítések bekapcsolása | Android 13+: engedélyt kér; utána „Bekapcsolva. Következő: …” |
-| 7.3 | Várj a tilalom előtti estére | 18:00-kor értesítés érkezik („Holnaptól tilalom: …”) |
+| 7.3 | Várj a tilalom előtti estére | 18:00 után legfeljebb 10 perccel értesítés érkezik („Holnaptól tilalom: …”); alvó, nem használt telefonon ritkán később |
+| 7.3b | A tilalom előtti estén 17:30-kor kapcsold ki a telefont, 19:00-kor vissza | Bekapcsolás után magától megjön a „Holnaptól tilalom: …”; ha csak másnap kapcsolod vissza, akkor „Tilalom kezdődött: …” |
+| 7.3c | Legyen bekapcsolva a „Jó horgászidő” is, 18 órára. Olyan estén nézd, amikor mindkettő esedékes | Mindkét értesítés látszik, egyik sem tünteti el a másikat |
+| 7.3d | Telefon Beállításai → Alkalmazások → Kapás → Értesítések (az első értesítések után) | Külön sorok: „Tilalmi idők, naplóleadás”, „Jó horgászidő, sorozat”, „Kihívások, heti összefoglaló”; bármelyik külön kikapcsolható |
 | 7.4 | Kezdőlap → Időjárás | Érték, hőmérséklet, szél, napív (napkelte, napnyugta), óránkénti sáv, 7 napos sáv; a „Ma” elöl, kiemelve |
 | 7.5 | Település keresése (pl. Csongrád) | Találatok jönnek, a választás megmarad újraindítás után |
 

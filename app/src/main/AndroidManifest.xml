@@ -43,10 +43,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- closed-season reminders; boot and update re-arm the next alarm -->
+        <!-- reminders; boot and update re-arm the next alarm (the system reaches it without exported) -->
         <receiver
             android:name=".ReminderReceiver"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />

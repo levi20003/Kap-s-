@@ -1,7 +1,7 @@
 // Runs the test files side by side (each has its own port and its own browser), the longest ones first, and prints each file's output in one piece.
 // node run.js [file ...]; JOBS=1 runs them one after the other.
 const { spawn } = require('child_process'), os = require('os');
-const names = process.argv.length > 2 ? process.argv.slice(2) : ['browser', 'naplo', 'login', 'community', 'drive', 'rules'];
+const names = process.argv.length > 2 ? process.argv.slice(2) : ['browser', 'naplo', 'login', 'community', 'drive', 'rules', 'native'];
 const todo = names.slice(), failed = [], t0 = Date.now(), since = t => Math.round((Date.now() - t) / 1000) + ' s';
 const one = n => new Promise(done => { const t = Date.now(), p = spawn(process.execPath, [n + '.test.js'], { cwd: __dirname }); let out = '';
   for (const s of [p.stdout, p.stderr]) { s.setEncoding('utf8'); s.on('data', d => out += d); }

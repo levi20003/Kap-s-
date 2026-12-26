@@ -48,8 +48,12 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 - Ha az app napváltás után jön előtérbe (és nincs nyitva szerkesztő), újratölti magát, hogy a dátumok és a tilalmi címkék frissek legyenek.
   Más visszatéréskor a lap marad: a köszöntés, az időjárás (45 perc után) és 10 percenként a hiányzó időjárás-adatok (`retryPendingWx`) frissülnek.
 - Értesítések: a JS számolja ki az eseményeket (`reminderEvents`: tilalom előtti este 18:00, vége utáni reggel 8:00, azonos napiak összevonva),
-  és `ANDROID.setReminders(json)`-nel átadja; a `ReminderReceiver` egyszerre egy riasztást tart, újraindítás után újra élesít.
+  és `ANDROID.setReminders(json)`-nel átadja; a `ReminderReceiver` egyszerre a következő időpontra tart riasztást, újraindítás után újra élesít.
   Be/ki: `fogasnaplo.notify` kulcs. Android 13+ engedélyt kér (`POST_NOTIFICATIONS`).
+  Egy esemény: `{at, title, text, k, end?, late?, lateAt?}`. `k` a csatorna (`tilalom`, `ido`, `kihivas`: a telefonon külön némítható), `end` eddig érdemes még megmutatni
+  (nélküle 12 óra), `late` a szövege `lateAt` után („Holnaptól tilalom” → „Tilalom kezdődött”). Ami esedékes volt, de még nem látszott (kikapcsolt telefon, frissítés, új lista),
+  azt a `postDue` pótolja. Az azonosító az időpontból és a címből készül: két értesítés ugyanarra a percre is megmarad. A döntések az Android nélküli
+  `Reminders.java`-ban vannak (`native.test.js`). Két riasztás szól ugyanarra az időpontra (`setWindow` 10 perces ablakkal és `setAndAllowWhileIdle`), az elsőnek beérkező mutatja.
 - Parancsikonok: a 4 leggyakoribb faj „+ Faj” ikonja (`pushShortcuts` → `ShortcutManager`). Koppintásra `__fnQuick({sp})` → `quickCatch`.
   Az activity `singleTask`; újra létrehozott activity nem rögzít újra fogást. A saját indítók (parancsikon, widget, állandó kártya) a
   telepítésenkénti `quickKey`-t teszik az intentbe (`k`); kulcs nélkül (más app indította) `trusted:false` → nem ment, csak az új fogás szerkesztője nyílik.
@@ -63,6 +67,9 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   töltött be, a hívások várnak (`waiting`), így a kamera mögött leállított app is megkapja a fotót. Ha a renderelő egy percen belül háromszor leáll, az app kilép.
 - Térkép: a fogás helye `coordsOf(c)` (kézi `place`, ennek híján az automatikus `gps`); a csak GPS-es fogás kék (`.pin.gps`) jelölőt kap.
 - Helyválasztó: a fogás GPS-helyén nyílik, a jelölő előre ott van; 12-es nagyítás alatt a koppintás csak ránagyít (pontatlan jelölés ellen).
+- **Melyik GPS-hely a fogásé** (`PlacePick.java`, Android nélkül, `native.test.js`): 25 méteren belülit azonnal elfogad, 8 mp után 100 méteren belülit, 20 mp után a legjobbat;
+  10 percnél régebbi mérést soha (az otthon is lehet). 100 m felett a pontatlanság a fogáshoz kerül (`gps.acc`, száz méterre kerekítve), és a kártya, a térkép-buborék és a
+  helyválasztó kiírja (`gpsName`: „Pontatlan GPS-hely (± 300 m)”).
 - **Fülsáv (2026. nov.): Kezdőlap · Napló · Közösség · Térkép · Profil.** A Közösség gombja csak beállított szervernél látszik (`communityOn()`:
   `SUPABASE_URL` + kulcs, vagy a tesztek `__kapasCfg`-je); nélküle 4 fül, a `go("community")` a Kezdőlapra vált, a gyorselérésből is kimarad (`favActs`),
   a jelzőpirula szélessége `--tn` (fülek száma). `TABS` = home, list, stats, community, map, more; `go(tab)` vált
@@ -287,6 +294,8 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   a valódi `LogStore.java` fölött (`tests/naplo/LogHarness.java` = az app folyamata): 18 fogás + Vissza + újranyitás + késői válasz, sok gyors újranyitás, leállítás
   mentés közben (SIGKILL), háttér, lassú telefon, fotók, kamera mögötti leállítás, véletlen lépéssorok. `RUNS=<n>` és `SEED=<n>`: véletlen futások; `ONLY=<eset>`.
   Ugyanitt: törölt vagy elveszett fogás visszahozása a korábbi állapotokból (minden véletlen futás végén is), sérült napló.
+- `native.test.js` (az `npm test` része, JDK 17+): a natív rész Android nélküli döntései a valódi osztályokkal: `Reminders.java` (melyik értesítés jön, milyen szöveggel és csatornán),
+  `PlacePick.java` (melyik GPS-hely a fogásé).
 - `tests/emulator/run.sh <ez a build>.apk [<az előző>.apk]`: ugyanez valódi Androidon (emulátor): 16 kitalált fogás az előző buildben, frissítés, majd az 1082-es hiba
   sorrendje (késő időjárás-válasz, Vissza gomb, újranyitás) és sok gyors kilépés. A CI `emulator` munkája minden pushnál lefuttatja (KVM), egyelőre csak jelez, a közzétételt nem
   állítja meg. Letörli a tesztappot, ezért valódi telefonon nem hajlandó futni. A valódi telefonos próbát nem helyettesíti.
@@ -339,7 +348,8 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   Hiba 10 (DEVELOPER_ERROR) = nincs OAuth-kliens a csomagnévhez + kulcshoz.
 - **Fotók a Google-mentésben**: a `photos/` kimarad (25 MB felett a Google semmit nem ment), helyette `files/bkphotos/` 1280 px-es JPEG-másolatok
   a legújabb fotókról, amennyi a 22 MB-os keretbe fér a többi adat mellett (`syncBackupPhotos`, JS: `syncBkPhotos`, mentés után 8 mp-cel és induláskor;
-  állapot: `__fnBkPhotos` → Beállítások `#gbkInfo`). Videó nem. Induláskor `restoreBackupPhotos` a hiányzó `photos/<név>`-t a másolatból pótolja.
+  állapot: `__fnBkPhotos` → Beállítások `#gbkInfo`). Videó nem. Induláskor `restoreBackupPhotos` a hiányzó `photos/<név>`-t a másolatból pótolja
+  (`.tmp` néven másol, csak a kész kép kapja meg a nevét).
 - **Mentés-emlékeztető** (Kezdőlap `#bkNudge`, `renderBkNudge`, `backupState`): 3+ fogásnál, ha nincs heti mappás mentés és 30 napja nem volt kézi
   (`fogasnaplo.lastbk`); „Később” 14 napra (`fogasnaplo.bknudge`). Üres naplónál a Kezdőlap „Visszaállítás mentésből” kártyát mutat.
 - Induláskor `sweepFiles` → `ANDROID.cleanup` → `LogStore.sweep` törli a naplóban nem szereplő fotókat (1 óra türelmi idővel), üres naplónál nem fut; amit a napló
@@ -353,7 +363,9 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 - ZIP-mentés (Android): ZIP = `fogasnaplo.json` (a napló `file://` uri-kkal) + `photos/` + `thumbs/`. Visszatöltéskor a fotók a saját nevükkel
   kicsomagolódnak, a JS átírja az uri-kat az új telefon mappáira, és az összefésülés ugyanúgy megerősítést kér.
 - Heti automatikus mentés: a mappa SAF tree uri-ja a `SharedPreferences`-ben (`backupTree`), állapot a `fogasnaplo.autobackup` kulcsban.
-  Induláskor és előtérbe jövéskor `maybeAutoBackup()`; a mappában a 4 legutóbbi `fogasnaplo-ÉÉÉÉ-HH-NN.zip` marad.
+  Induláskor és előtérbe jövéskor `maybeAutoBackup()`; a mappában a 4 legutóbbi `fogasnaplo-ÉÉÉÉ-HH-NN.zip` marad. Az új fájl `…-uj.zip` néven készül, és az aznapi régit csak
+  a kész fájl váltja le (`zipToFolder`).
+- „Mentés másként” (`saveAs`, `writeSaved`: .json és ZIP): a mentendő szöveg fájlban várja a fájlválasztót (`outbox`, gyorsítótár-mappa), mert az appot közben leállíthatja a rendszer.
 - Törlés (− gomb, „Fogás törlése”) 6 mp-ig visszavonható (`deleteWithUndo`); a fotó csak utána törlődik.
 - Fogásra koppintva (lista, rekord, térkép-buborék „Részletek”) **megtekintő kártya** nyílik (`openViewer`: lapozható fotók/videók, adatok);
   szerkeszteni a „Szerkesztés” gombbal lehet (`openEditor({fromView:true})`, mentés/mégse után vissza a kártyára). A gyors „+” rögzítés közvetlenül a szerkesztőt nyitja.
@@ -427,7 +439,8 @@ a `<head>` apró szkriptje az első rajzolás előtt beállítja. `ANDROID.setTh
 - A tényleges dátumot a `closedSpans()` számolja évente: ha az első nap szombat vagy pihenőnap, a következő munkanapon kezdődik;
   ha az utolsó nap az, az előtte lévő munkanapon ér véget. Ünnepnapok: fix + húsvéthoz kötött (nagypéntek, húsvét, pünkösd).
 - **Évente teendő:** a `BRIDGE_DAYS` táblába beírni a következő év áthelyezett pihenőnapjait, amikor az NGM-rendelet megjelenik
-  (2025-ben pl. máj. 2. hídnap volt, ezért a ponty tilalma máj. 5-én kezdődött).
+  (2025-ben pl. máj. 2. hídnap volt, ezért a ponty tilalma máj. 5-én kezdődött). Amíg egy év hiányzik, a `rules.test.js` figyelmeztet (decembertől a következő évre is);
+  ha a rendelet szerint nincs áthelyezés, üres listát írj be. December 24. 2027-től munkaszüneti nap, ezért a fix ünnepek között van.
 - Ellenőrzés: a számítás 2026-ra pontosan a korábbi kézi táblát adja (csuka 02.02., ponty 05.04–05.29. stb.).
 - Duna és Tisza: `OVERRIDES` (szigorúbb minimum és felső méretkorlát, harcsára téli elviteli tilalom). Ezek a helyi szabályok nem tolódnak (`shift:false`).
 - `ALIAS`: fajnév-szinonimák. A helyi horgászrend szigorúbb lehet; az app ezt a felületen jelzi is.
