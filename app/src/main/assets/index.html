@@ -1092,14 +1092,14 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   // 133/2013. VM r.: a closed season starts at 0:00 of its first day and ends at 24:00 of its last day. If the first day
   // is a Saturday or a rest day it starts on the next working day; if the last day is, it ends on the working day before.
   // Bridge days (áthelyezett pihenőnap) come from the yearly NGM decree: add next year's when it is published.
-  const BRIDGE_DAYS={2025:["5-2","10-24","12-24"],2026:["1-2","8-21","12-24"],2027:[]};
+  const BRIDGE_DAYS={2025:["5-2","10-24","12-24"],2026:["1-2","8-21","12-24"]};
   function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),
     h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31);
     return new Date(y,mo-1,((h+l-7*m+114)%31)+1)}
   const holidayCache={};
   function holidays(y){
     if(holidayCache[y])return holidayCache[y];
-    const set=new Set(["1-1","3-15","5-1","8-20","10-23","11-1","12-25","12-26",...(BRIDGE_DAYS[y]||[])]);
+    const set=new Set(["1-1","3-15","5-1","8-20","10-23","11-1",...(y>=2027?["12-24"]:[]),"12-25","12-26",...(BRIDGE_DAYS[y]||[])]); // 24 December: a public holiday by a law of 2026, before that among the bridge days
     const e=easter(y);[-2,0,1,49,50].forEach(k=>{const d=new Date(e);d.setDate(d.getDate()+k);set.add((d.getMonth()+1)+"-"+d.getDate())});
     return holidayCache[y]=set;
   }
@@ -2113,7 +2113,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       box.append(el("div",null,fmtDate(c.at)+(c.t?" "+fmtTime(c.at):"")));
       if(c.lure)box.append(el("div",null,"Csali: "+c.lure));
       if(c.wx)box.append(el("div",null,wxLine(c.wx)));
-      if(gpsOnly)box.append(el("div",null,"Rögzítéskori GPS-hely"));else if(c.place.name)box.append(el("div",null,c.place.name));
+      if(gpsOnly)box.append(el("div",null,gpsName(co)));else if(c.place.name)box.append(el("div",null,c.place.name));
       const ed=el("button","linkbtn","Részletek");ed.onclick=()=>openViewer(c.id);box.append(ed);
       m.bindPopup(box);
     });
@@ -2134,7 +2134,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       if(ed&&ed.id===id)ed.locating=true;
       requestLoc(r=>{
         if(ed&&ed.id===id){ed.locating=false}
-        if(r&&!r.error){const gps={lat:Math.round(r.lat*1e5)/1e5,lng:Math.round(r.lng*1e5)/1e5};
+        if(r&&!r.error){const gps={lat:Math.round(r.lat*1e5)/1e5,lng:Math.round(r.lng*1e5)/1e5,...(r.acc>100?{acc:Math.round(r.acc/100)*100}:{})}; // a poor one says so
           store.updateCatch(id,{gps},"once");if(ed&&ed.id===id){ed.draft.gps=gps}ensureWx(id)}
         if(ed&&ed.id===id)softRefresh();
       });
@@ -2213,7 +2213,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     sh.append(tags);
     const rows=el("dl","vinfo");
     const row=(k,v)=>{if(!v)return;rows.append(el("dt",null,k));const dd=el("dd");if(typeof v==="string")dd.textContent=v;else dd.append(v);rows.append(dd)};
-    const co=coordsOf(c);row("Hely",c.place&&c.place.name?c.place.name:co?(c.place&&c.place.lat!=null?"Térképen jelölve":"Rögzítéskori GPS-hely"):null);
+    const co=coordsOf(c);row("Hely",c.place&&c.place.name?c.place.name:co?(c.place&&c.place.lat!=null?"Térképen jelölve":gpsName(co)):null);
     row("Csali",c.lure);
     if(c.wx)row("Időjárás",wxLine(c.wx)+([c.wx.noon?"déli adat":null,c.wx.near?c.wx.near.charAt(0).toLowerCase()+c.wx.near.slice(1):null].filter(Boolean).map(x=>" ("+x+")").join("")));
     const cw=catchWater(c);if(cw)row("Víz",waterTxt(cw)+(c.wx&&c.wx.near?" (közelítő hely)":""));
@@ -3313,7 +3313,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       out.push({at:ns.getTime(),title:fishSeason(ns).name+" kihívása: "+st.t,text:st.d})}
     if(p.season)seasonEvents(now).filter(e=>{const a=new Date(e.a);a.setHours(9,0,0,0);return a.getTime()>t&&a.getTime()-t<400*864e5}).slice(0,4)
       .forEach(e=>{const a=new Date(e.a);a.setHours(9,0,0,0);out.push({at:a.getTime(),title:"Szezonális esemény: "+e.t,text:e.d})});
-    return out.filter(e=>e.at>t).sort((a,b)=>a.at-b.at);
+    return out.filter(e=>e.at>t).map(e=>({k:"kihivas",...e})).sort((a,b)=>a.at-b.at);
   }
   function renderEngageBox(){
     const box=$("engageBox");if(!box)return;box.replaceChildren();const p=engagePref();
@@ -3348,7 +3348,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   function openPicker(){
     if(!window.L){withLeaflet(()=>{if(ed)openPicker()});return}
     const d=ed.draft;
-    pick=d.place&&d.place.lat!=null?{...d.place}:d.gps?{name:"",lat:d.gps.lat,lng:d.gps.lng,auto:true}:{name:"",lat:null,lng:null};
+    pick=d.place&&d.place.lat!=null?{...d.place}:d.gps?{name:"",lat:d.gps.lat,lng:d.gps.lng,auto:true,acc:d.gps.acc}:{name:"",lat:null,lng:null};
     $("picker").hidden=false;$("pickName").value=pick.name||"";
     if(!pickMap){pickMap=L.map("pickMap").setView(HU_CENTER,7);tiles().addTo(pickMap);
       // from far out a tap cannot be precise: zoom in to it first
@@ -3366,7 +3366,8 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     if(pick.lat==null){if(pickMarker){pickMarker.remove();pickMarker=null}$("pickHint").textContent="Koppints a térképre, ahol a halat fogtad.";return}
     if(!pickMarker){pickMarker=L.marker([pick.lat,pick.lng],{icon:pinIcon(),draggable:true}).addTo(pickMap);pickMarker.on("dragend",()=>{const p=pickMarker.getLatLng();pick.lat=p.lat;pick.lng=p.lng;pick.auto=false;drawPick()})}
     else pickMarker.setLatLng([pick.lat,pick.lng]);
-    $("pickHint").textContent=pick.auto?"A rögzítéskori helyed van kijelölve. Ha máshol fogtad, koppints oda vagy húzd a jelölőt, aztán Kész.":
+    $("pickHint").textContent=pick.auto?(pick.acc?"A rögzítéskori hely pontatlan ("+accTxt(pick.acc)+"). Koppints oda, ahol a halat fogtad, aztán Kész.":
+      "A rögzítéskori helyed van kijelölve. Ha máshol fogtad, koppints oda vagy húzd a jelölőt, aztán Kész."):
       "Kijelölve: "+pick.lat.toFixed(5)+", "+pick.lng.toFixed(5)+". Húzással vagy koppintással módosíthatod.";
   }
   function closePicker(){$("picker").hidden=true}
@@ -3473,6 +3474,8 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     77:"Hószemcse",80:"Zápor",81:"Zápor",82:"Heves zápor",85:"Hózápor",86:"Hózápor",95:"Zivatar",96:"Zivatar jégesővel",99:"Zivatar jégesővel"};
   const DIRS=["É","ÉK","K","DK","D","DNy","Ny","ÉNy"];
   const dirName=d=>DIRS[Math.round(((d%360)+360)%360/45)%8];
+  const accTxt=m=>"± "+(m<1000?m+"\u00a0m":String(Math.round(m/100)/10).replace(".",",")+"\u00a0km"); // gps.acc: only on a position more than 100 m off
+  const gpsName=g=>g.acc?"Pontatlan GPS-hely ("+accTxt(g.acc)+")":"Rögzítéskori GPS-hely";
   function coordsOf(c){if(c.place&&c.place.lat!=null)return{lat:c.place.lat,lng:c.place.lng};if(c.gps)return c.gps;return null}
   // a catch without a place gets the weather of the home spot, else of the weather card's place (pressure trends are regional)
   function wxCoords(c){const co=coordsOf(c);if(co)return co;const h=homeLoc();if(h)return{lat:h.lat,lng:h.lng,approx:"A szokásos horgászhelyed környéki"};
@@ -3927,12 +3930,13 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const log=[];[NOW_Y-1,NOW_Y].forEach(y=>{
       if(!data.catches.some(c=>c.kept===true&&new Date(c.at).getFullYear()===y))return;
       [[21,"egy hét múlva"],[27,"holnap"]].forEach(([d,when])=>{const at=new Date(y+1,1,d,18,0,0,0).getTime();
-        if(at>now&&at<=until)log.push({at,title:"Fogási napló leadása "+when,text:"A "+y+". évi fogási naplót február 28-ig kell leadni. A kész összesítőt a Statisztika fülön találod."})})});
+        if(at>now&&at<=until)log.push({at,k:"tilalom",...(d===27?{end:new Date(y+1,2,1).getTime()-1,late:"Fogási napló: ma az utolsó nap",lateAt:new Date(y+1,1,28).getTime()}:{}),title:"Fogási napló leadása "+when,text:"A "+y+". évi fogási naplót február 28-ig kell leadni. A kész összesítőt a Statisztika fülön találod."})})});
     const seasons=[...groups.values()].sort((a,b)=>a.at-b.at).slice(0,60).map(g=>{
       const names=g.items.map(i=>i.name).join(", ");
-      if(g.kind==="start")return{at:g.at,title:"Holnaptól tilalom: "+names,
+      // still worth knowing when the phone was off that evening (Reminders.java): then as what it is by that time
+      if(g.kind==="start")return{at:g.at,k:"tilalom",end:g.at+3*864e5,late:"Tilalom kezdődött: "+names,lateAt:g.at+6*36e5,title:"Holnaptól tilalom: "+names,
         text:g.items.map(i=>`${i.name}: ${i.take?"elviteli tilalom":"tilalmi idő"} ${i.until}`).join("; ")+". A helyi horgászrend szigorúbb lehet."};
-      return{at:g.at,title:"Újra fogható: "+names,text:g.items.map(i=>`${i.name} (min. ${i.min} cm)`).join(", ")+": véget ért a tilalom, mától újra horgászhatod."};
+      return{at:g.at,k:"tilalom",end:g.at+3*864e5,title:"Újra fogható: "+names,text:g.items.map(i=>`${i.name} (min. ${i.min} cm)`).join(", ")+": véget ért a tilalom, mától újra horgászhatod."};
     });
     return seasons.concat(log).sort((a,b)=>a.at-b.at);
   }
@@ -3955,7 +3959,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       const why=i>=3?scoreToday(H,i,date).reasons.filter(r=>r[0]!=="neg").slice(0,2).map(r=>r[1].replace(/ \(.*?\)/g,"").replace(/\.$/,"")):[];
       let lure="";const open=sp.find(s=>!ruleStatus(ruleFor(s.name),date)||ruleStatus(ruleFor(s.name),date).kind!=="closed");
       if(open&&lureBox().length){try{const r=rankLures(open,date,["alkony"],planWx(date,["alkony"]));if(r.top&&r.top[0])lure=r.top[0].l.name}catch(e){}}
-      out.push({at:at.getTime(),title:(at.getHours()<12?"Ma ":"Ma este ")+LEVELS[lv].toLowerCase()+" horgászidő · "+loc.name,
+      out.push({at:at.getTime(),k:"ido",end:new Date(date).setHours(21,0,0,0),title:(at.getHours()<12?"Ma ":"Ma este ")+LEVELS[lv].toLowerCase()+" horgászidő · "+loc.name,
         text:[why.map((w,n)=>n?w.charAt(0).toLocaleLowerCase("hu")+w.slice(1):w).join(", ")+(why.length?".":""),set?"Esti rablás "+fmtHM(set)+"–"+fmtHM(new Date(set.getTime()+twilightMs(set,loc.lat)))+".":"",
           lure?"Ajánlott csali"+(open?" ("+open.name.toLowerCase()+")":"")+": "+lure+".":""].filter(Boolean).join(" ")});
     });
@@ -3965,7 +3969,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const p=smartPref();if(!p.on||!p.streak)return[];
     const G=gameState();if(!G.streak||G.active)return[];
     const sun=new Date(G.weekStart);sun.setDate(sun.getDate()+6);sun.setHours(17,0,0,0);if(sun.getTime()<=Date.now())return[];
-    return[{at:sun.getTime(),title:"Ma este véget ér a "+G.streak+" hetes sorozatod",text:"Egy fogás a héten megmenti: rögzítsd a + gombbal, ha ma kint vagy a vízen."}];
+    return[{at:sun.getTime(),k:"ido",end:new Date(sun).setHours(23,0,0,0),title:"Ma este véget ér a "+G.streak+" hetes sorozatod",text:"Egy fogás a héten megmenti: rögzítsd a + gombbal, ha ma kint vagy a vízen."}];
   }
   let lastReminders=null;
   function pushReminders(){

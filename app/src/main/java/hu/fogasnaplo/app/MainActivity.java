@@ -26,6 +26,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import android.util.Base64;
@@ -107,8 +108,6 @@ public class MainActivity extends Activity {
     private String pendingQuick; // species id from a home-screen shortcut, delivered once the page is loaded
     private boolean pendingTrusted; // the intent carried our quickKey (our own shortcut / widget / notification)
     private ValueCallback<Uri[]> fileCallback;
-    private String pendingBackup;
-    private String pendingZipJson;
     private static final List<String> waiting = new ArrayList<>(); // calls for the page (js) while there is none that has loaded; main thread only
     private final Handler main = new Handler(Looper.getMainLooper());
 
@@ -693,65 +692,64 @@ public class MainActivity extends Activity {
         }
         if (locBusy) return;
         final LocationManager lm = (LocationManager) getSystemService(LOCATION_SERVICE);
-        Location best = null;
+        final PlacePick pick = new PlacePick();
         try {
-            for (String p : lm.getProviders(true)) {
-                Location l = lm.getLastKnownLocation(p);
-                if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
-            }
+            for (String p : lm.getProviders(true)) offer(pick, lm.getLastKnownLocation(p));
         } catch (SecurityException ignored) {
         }
-        if (best != null && System.currentTimeMillis() - best.getTime() < 120000) {
-            sendLocation(best);
+        if (pick.enough(0)) {
+            sendLocation(pick);
             return;
         }
-        final Location fallback = best;
+        final long start = SystemClock.elapsedRealtime();
         final boolean[] done = {false};
         final LocationListener[] holder = new LocationListener[1];
+        final Runnable finish = () -> {
+            if (done[0]) return;
+            done[0] = true;
+            locBusy = false;
+            try { lm.removeUpdates(holder[0]); } catch (Exception ignored) {}
+            if (pick.any()) sendLocation(pick);
+            else js("__fnLocation", err("Nem sikerült meghatározni a helyed. Szabad ég alatt jobban megy, vagy jelöld be kézzel."));
+        };
         holder[0] = new LocationListener() {
             @Override public void onLocationChanged(Location l) {
-                if (done[0]) return;
-                done[0] = true;
-                locBusy = false;
-                try { lm.removeUpdates(holder[0]); } catch (Exception ignored) {}
-                sendLocation(l);
+                offer(pick, l);
+                if (pick.enough(SystemClock.elapsedRealtime() - start)) finish.run();
             }
             @Override public void onStatusChanged(String p, int s, Bundle b) {}
             @Override public void onProviderEnabled(String p) {}
             @Override public void onProviderDisabled(String p) {}
         };
         boolean any = false;
-        try {
-            for (String p : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER}) {
-                if (lm.isProviderEnabled(p)) {
-                    lm.requestLocationUpdates(p, 0, 0, holder[0], Looper.getMainLooper());
-                    any = true;
-                }
+        for (String p : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER}) {
+            try {
+                if (!lm.isProviderEnabled(p)) continue;
+                lm.requestLocationUpdates(p, 0, 0, holder[0], Looper.getMainLooper());
+                any = true;
+            } catch (SecurityException ignored) { // only the approximate place is allowed: the other provider can still answer
             }
-        } catch (SecurityException ignored) {
         }
         if (!any) {
-            if (fallback != null) sendLocation(fallback);
+            if (pick.any()) sendLocation(pick);
             else js("__fnLocation", err("Kapcsold be a helymeghatározást a telefonon, aztán próbáld újra."));
             return;
         }
         locBusy = true;
-        main.postDelayed(() -> {
-            if (done[0]) return;
-            done[0] = true;
-            locBusy = false;
-            try { lm.removeUpdates(holder[0]); } catch (Exception ignored) {}
-            if (fallback != null) sendLocation(fallback);
-            else js("__fnLocation", err("Nem sikerült meghatározni a helyed. Szabad ég alatt jobban megy, vagy jelöld be kézzel."));
-        }, 20000);
+        main.postDelayed(() -> { if (pick.enough(PlacePick.SOON)) finish.run(); }, PlacePick.SOON);
+        main.postDelayed(finish, PlacePick.LAST);
     }
 
-    private void sendLocation(Location l) {
+    private static void offer(PlacePick pick, Location l) {
+        if (l != null) pick.offer(l.getLatitude(), l.getLongitude(), l.hasAccuracy() ? l.getAccuracy() : 0, (SystemClock.elapsedRealtimeNanos() - l.getElapsedRealtimeNanos()) / 1000000);
+    }
+
+    private void sendLocation(PlacePick l) {
         JSONObject o = new JSONObject();
         try {
-            o.put("lat", l.getLatitude());
-            o.put("lng", l.getLongitude());
-            o.put("acc", l.getAccuracy());
+            o.put("lat", l.lat);
+            o.put("lng", l.lng);
+            o.put("acc", l.acc);
         } catch (Exception ignored) {}
         js("__fnLocation", o);
     }
@@ -969,14 +967,53 @@ public class MainActivity extends Activity {
         return null;
     }
 
-    /** Lets the user pick where this text goes, as a .json file. */
-    private void createBackupFile(String json, String filename) {
-        pendingBackup = json;
+    /* ---------- "Save as…" (REQ_SAVE: a .json, REQ_ZIP_OUT: the log with its photos) ----------
+       The system may stop the app while the file picker is open, so the text to save waits in a file, not in memory: the picker has already made
+       the empty document, and it must not stay empty without a word. */
+    private File outbox(int req) { return new File(getCacheDir(), req == REQ_ZIP_OUT ? "mentes-zip.json" : "mentes.json"); }
+
+    private void saveAs(int req, String json, String filename) {
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
-        i.setType("application/json");
+        i.setType(req == REQ_ZIP_OUT ? "application/zip" : "application/json");
         i.putExtra(Intent.EXTRA_TITLE, filename);
-        startActivityForResult(i, REQ_SAVE);
+        try (FileOutputStream out = new FileOutputStream(outbox(req))) {
+            out.write(json.getBytes(StandardCharsets.UTF_8));
+            startActivityForResult(i, req);
+        } catch (Exception e) {
+            outbox(req).delete();
+            Toast.makeText(this, "Nem sikerült megnyitni a fájlválasztót", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void writeSaved(boolean zip, File from, Uri to) {
+        int photos = -1;
+        boolean begun = false;
+        try {
+            final String json;
+            try (InputStream in = new FileInputStream(from)) { json = readAll(in, new byte[65536]); }
+            if (json.isEmpty()) throw new Exception("empty");
+            begun = true;
+            try (OutputStream os = emptied(to)) {
+                if (zip) photos = writeZip(os, json);
+                else { os.write(json.getBytes(StandardCharsets.UTF_8)); photos = 0; }
+            }
+        } catch (Exception e) { photos = -1; }
+        from.delete();
+        final boolean ok = photos >= 0;
+        if (!ok && (begun || isEmpty(to))) dropDoc(to); // half a file must not look like a backup; an earlier one chosen again and not touched yet stays
+        if (zip) js("__fnZipDone", ok ? done(null, photos, false) : err("A mentés nem sikerült."));
+        else main.post(() -> Toast.makeText(this, ok ? "Mentés elkészült" : "A mentés nem sikerült", Toast.LENGTH_LONG).show());
+    }
+
+    private boolean isEmpty(Uri u) {
+        try (InputStream in = getContentResolver().openInputStream(u)) { return in == null || in.read() < 0; } catch (Exception e) { return false; }
+    }
+
+    /** Opens a document for writing from scratch; with a plain "w" the end of a longer old file could stay behind the new text. */
+    private OutputStream emptied(Uri u) throws Exception {
+        try { return getContentResolver().openOutputStream(u, "wt"); }
+        catch (Exception e) { return getContentResolver().openOutputStream(u, "w"); }
     }
 
     /** The folder of the earlier states of the log (LogStore). Not part of Google's backup, which has room for 25 MB. */
@@ -1080,11 +1117,13 @@ public class MainActivity extends Activity {
         for (File f : fs) {
             File dst = new File(photos, f.getName());
             if (f.getName().endsWith(".tmp") || dst.exists()) continue;
-            try (InputStream in = new FileInputStream(f); OutputStream out = new FileOutputStream(dst)) {
+            File half = new File(photos, f.getName() + ".tmp"); // the app may be stopped halfway: only a whole picture gets its name
+            try (InputStream in = new FileInputStream(f); OutputStream out = new FileOutputStream(half)) {
                 byte[] buf = new byte[65536];
                 int k;
                 while ((k = in.read(buf)) > 0) out.write(buf, 0, k);
-            } catch (Exception e) { dst.delete(); }
+            } catch (Exception e) { half.delete(); continue; }
+            half.renameTo(dst);
         }
     }
 
@@ -1107,16 +1146,10 @@ public class MainActivity extends Activity {
                 fileCallback.onReceiveValue(u != null ? new Uri[]{u} : null);
                 fileCallback = null;
             }
-        } else if (req == REQ_SAVE) {
-            if (res == RESULT_OK && data != null && data.getData() != null && pendingBackup != null) {
-                try (OutputStream os = getContentResolver().openOutputStream(data.getData())) {
-                    os.write(pendingBackup.getBytes(StandardCharsets.UTF_8));
-                    Toast.makeText(this, "Mentés elkészült", Toast.LENGTH_SHORT).show();
-                } catch (Exception e) {
-                    Toast.makeText(this, "A mentés nem sikerült", Toast.LENGTH_LONG).show();
-                }
-            }
-            pendingBackup = null;
+        } else if (req == REQ_SAVE || req == REQ_ZIP_OUT) {
+            final File f = outbox(req);
+            final Uri u = res == RESULT_OK && data != null ? data.getData() : null;
+            if (u == null) f.delete(); else new Thread(() -> writeSaved(req == REQ_ZIP_OUT, f, u)).start();
         } else if (req == REQ_CAM) {
             final File f = ShotProvider.shotFile(this);
             if (res == RESULT_OK && f.exists() && f.length() > 0) processPhoto(() -> new FileInputStream(f));
@@ -1142,20 +1175,6 @@ public class MainActivity extends Activity {
         } else if (req == REQ_TREE) {
             if (res == RESULT_OK && data != null && data.getData() != null) setBackupTree(data.getData());
             else js("__fnBackupFolder", err(""));
-        } else if (req == REQ_ZIP_OUT) {
-            final String json = pendingZipJson;
-            pendingZipJson = null;
-            if (res == RESULT_OK && data != null && data.getData() != null && json != null) {
-                final Uri u = data.getData();
-                new Thread(() -> {
-                    try (OutputStream os = getContentResolver().openOutputStream(u, "w")) {
-                        int n = writeZip(os, json);
-                        js("__fnZipDone", done(null, n, false));
-                    } catch (Exception e) {
-                        js("__fnZipDone", err("A mentés nem sikerült."));
-                    }
-                }).start();
-            }
         } else if (req == REQ_ZIP_IN) {
             if (res == RESULT_OK && data != null && data.getData() != null) {
                 final Uri u = data.getData();
@@ -1356,31 +1375,42 @@ public class MainActivity extends Activity {
         return o;
     }
 
-    /** Backup into the chosen folder, replacing a same-named file and keeping only the newest few. */
+    /** Backup into the chosen folder, one a day, only the newest few kept. The new file gets a working name first: the earlier one of the same
+     *  day goes only when this one is whole (the app can be stopped, the storage can fill up halfway). */
     private void zipToFolder(String json, String name, boolean auto) {
         String t = prefs().getString("backupTree", null);
         if (t == null) { js("__fnZipDone", err("Nincs kiválasztva mentési mappa.")); return; }
         Uri tree = Uri.parse(t);
         ContentResolver cr = getContentResolver();
         Uri dir = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+        final String half = name.substring(0, name.length() - 4) + HALF; // "fogasnaplo-2026-12-24-uj"
         Uri out = null;
+        int n;
         try {
-            List<String[]> old = backupsIn(tree);
-            for (String[] b : old) if (b[1].equals(name)) DocumentsContract.deleteDocument(cr, DocumentsContract.buildDocumentUriUsingTree(tree, b[0]));
-            out = DocumentsContract.createDocument(cr, dir, "application/zip", name);
+            out = DocumentsContract.createDocument(cr, dir, "application/zip", half + ".zip");
             if (out == null) throw new Exception("create");
-            int n;
             try (OutputStream os = cr.openOutputStream(out, "w")) { n = writeZip(os, json); }
-            List<String[]> all = backupsIn(tree);
-            for (int i = KEEP_BACKUPS; i < all.size(); i++) DocumentsContract.deleteDocument(cr, DocumentsContract.buildDocumentUriUsingTree(tree, all.get(i)[0]));
-            js("__fnZipDone", done(name, n, auto));
         } catch (Exception e) {
-            try { if (out != null) DocumentsContract.deleteDocument(cr, out); } catch (Exception ignored) {}
+            if (out != null) dropDoc(out);
             JSONObject o = err("A mentési mappa nem érhető el. Válaszd ki újra a Mentés résznél.");
             try { o.put("auto", auto); } catch (Exception ignored) {}
             js("__fnZipDone", o);
+            return;
         }
+        try { // from here on the backup is safe; what follows is only tidying up
+            final String mine = DocumentsContract.getDocumentId(out);
+            for (String[] b : backupsIn(tree)) if ((b[1].equals(name) || b[1].startsWith(half)) && !b[0].equals(mine)) dropDoc(DocumentsContract.buildDocumentUriUsingTree(tree, b[0]));
+            boolean named = false; // not every storage app can rename: then the working name stays, and such names are not leftovers there
+            try { named = DocumentsContract.renameDocument(cr, out, name) != null; } catch (Exception ignored) {}
+            int kept = 0;
+            for (String[] b : backupsIn(tree)) if ((named && b[1].contains(HALF)) || ++kept > KEEP_BACKUPS) dropDoc(DocumentsContract.buildDocumentUriUsingTree(tree, b[0]));
+        } catch (Exception ignored) {}
+        js("__fnZipDone", done(name, n, auto));
     }
+
+    private static final String HALF = "-uj"; // in the name of a backup being written: still ours for backupsIn
+
+    private void dropDoc(Uri u) { try { DocumentsContract.deleteDocument(getContentResolver(), u); } catch (Exception ignored) {} }
 
     /** {documentId, name} of our backups in the folder, newest first (names carry the date). */
     private List<String[]> backupsIn(Uri tree) {
@@ -1449,7 +1479,7 @@ public class MainActivity extends Activity {
 
     private class Bridge {
         @JavascriptInterface
-        public void saveBackup(String json, String filename) { runOnUiThread(() -> createBackupFile(json, filename)); }
+        public void saveBackup(String json, String filename) { runOnUiThread(() -> saveAs(REQ_SAVE, json, filename)); }
 
         /** Test build only: asks GitHub for a newer test version; answers through __fnUpdate if there is one. */
         @JavascriptInterface
@@ -1596,14 +1626,7 @@ public class MainActivity extends Activity {
         /** Manual zip backup: the user picks where to save it. */
         @JavascriptInterface
         public void saveZip(String json, String filename) {
-            runOnUiThread(() -> {
-                pendingZipJson = json;
-                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType("application/zip");
-                i.putExtra(Intent.EXTRA_TITLE, filename);
-                startActivityForResult(i, REQ_ZIP_OUT);
-            });
+            runOnUiThread(() -> saveAs(REQ_ZIP_OUT, json, filename));
         }
 
         /** Automatic backup into the chosen folder (background thread). */
@@ -1785,7 +1808,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void saveBrokenLog(String filename) {
             final String text = LogStore.broken(past());
-            if (!text.isEmpty()) runOnUiThread(() -> createBackupFile(text, filename));
+            if (!text.isEmpty()) runOnUiThread(() -> saveAs(REQ_SAVE, text, filename));
         }
 
         /** The editor left open ("" when it is closed): it comes back if the app gets stopped while out of sight. Not part of any backup. */
