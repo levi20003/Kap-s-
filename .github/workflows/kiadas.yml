@@ -2,7 +2,9 @@
 # Builds the real app (hu.fogasnaplo.app) as an Android App Bundle, signed with the real upload key from the repository secrets:
 #   FOGASNAPLO_KEYSTORE_B64   base64 of fogasnaplo.keystore   (base64 -w0 fogasnaplo.keystore)
 #   FOGASNAPLO_KEYSTORE_PASS  its password (store and key password are the same)
-# The key is written to the runner only for the build and deleted at the end; it never goes into the repository or the artifact.
+# The key is written to the runner only for the build and deleted before anything is uploaded; it never goes into the repository or the artifact.
+# Only a package that passed everything is called "…-play": the tests on this very source, the recorded signing key, a versionCode above the last one,
+# and the phone tests ticked by a person. Otherwise the artifact is called "…-PROBA-ne-toltsd-fel" (or there is none). Nothing is published from here.
 name: Kiadás (Play Áruház)
 
 on:
@@ -14,57 +16,101 @@ on:
       versionName:
         description: "versionName (a felhasználó ezt látja, pl. 2.0)"
         required: true
+      telefonos_teszt:
+        description: "A telefonos teszt (store/TELEFONOS-TESZT.md, 1–6. szakasz) két telefonon rendben volt. Nélküle csak próbacsomag készül."
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 jobs:
+  # the cheap questions first, before minutes of building
+  elotte:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Release branch, version numbers, contact details
+        env:
+          VC: ${{ inputs.versionCode }}
+          VN: ${{ inputs.versionName }}
+          FOAG: ${{ github.event.repository.default_branch }}
+        run: |
+          [ "$GITHUB_REF" = "refs/heads/$FOAG" ] || { echo "::error::Kiadni csak a(z) $FOAG ágról lehet, ez a(z) $GITHUB_REF_NAME."; exit 1; }
+          tools/kiadas-ellenorzes.sh elotte "$VC" "$VN"
+
+  # no test code and no npm package ever runs on the machine that gets the key
+  tests:
+    needs: elotte
+    uses: ./.github/workflows/tesztek.yml
+
   bundle:
+    needs: tests
     runs-on: ubuntu-24.04 # pinned: ubuntu-latest moves to Ubuntu 26, the build was tested on 24.04
     env:
       VC: ${{ inputs.versionCode }}
       VN: ${{ inputs.versionName }}
+    outputs:
+      fajta: ${{ steps.check.outputs.fajta }}
     steps:
-      - name: Version check
-        run: |
-          [[ "$VC" =~ ^[0-9]+$ ]] || { echo "A versionCode csak szám lehet."; exit 1; }
-          [[ "$VN" =~ ^[0-9A-Za-z.\-]+$ ]] || { echo "A versionName csak számot, betűt, pontot és kötőjelet tartalmazhat."; exit 1; }
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
-      - name: Pre-release checks (placeholders that must not ship)
-        run: |
-          # the contact details are filled in (B2/B3, 2026-12); this only guards against a placeholder or an empty address coming back
-          if grep -q 'ide jön' docs/adatvedelem.html docs/fiok-torles.html || grep -q 'const FEEDBACK_EMAIL="";' app/src/main/assets/index.html; then echo "Helyőrző vagy üres kapcsolattartási cím maradt (docs/adatvedelem.html, docs/fiok-torles.html, FEEDBACK_EMAIL)."; exit 1; fi
       - name: SDK (platform 36, build-tools 36.0.0)
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
       - name: bundletool
-        run: curl -sSfL -o bundletool.jar https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar
+        run: tools/bundletool.sh
       - name: Upload key from the secrets
         env:
           KS_B64: ${{ secrets.FOGASNAPLO_KEYSTORE_B64 }}
           KS_PASS: ${{ secrets.FOGASNAPLO_KEYSTORE_PASS }}
         run: |
-          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then echo "Hiányzik a FOGASNAPLO_KEYSTORE_B64 vagy a FOGASNAPLO_KEYSTORE_PASS secret."; exit 1; fi
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then echo "::error::Hiányzik a FOGASNAPLO_KEYSTORE_B64 vagy a FOGASNAPLO_KEYSTORE_PASS secret."; exit 1; fi
           echo "$KS_B64" | base64 -d > fogasnaplo.keystore
           printf '%s' "$KS_PASS" > keystore-jelszo.txt
       - name: Build (APK + AAB)
         run: AAB=1 ./build.sh "$VC" "$VN"
-      - name: Check
-        run: |
-          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging out/Fogasnaplo.apk | grep -E "^(package|targetSdkVersion|application-label):"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging out/Fogasnaplo.apk | grep -q "name='hu.fogasnaplo.app' versionCode='$VC'"
-          ! "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump permissions out/Fogasnaplo.apk | grep -q REQUEST_INSTALL_PACKAGES
-          mv out/Fogasnaplo.aab "out/Kapas-$VN.aab"
-          mv out/Fogasnaplo.apk "out/Kapas-$VN.apk"
-      - name: SHA-1 of the upload key (Google Cloud OAuth client for the Google sign-in, package hu.fogasnaplo.app)
-        run: echo "::notice title=Valódi app SHA-1 - Google Cloud OAuth-kliens - hu.fogasnaplo.app::$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "out/Kapas-$VN.apk" | sed -n 's/^Signer #1 certificate SHA-1 digest: //p' | sed 's/../&:/g;s/:$//' | tr a-f A-F)"
       - name: Remove the key
         if: always()
         run: rm -f fogasnaplo.keystore keystore-jelszo.txt
+      - name: Check (the package, the key that signed it, the phone tests)
+        id: check
+        shell: bash # with pipefail: a failed check must stop the job even through the pipe
+        env:
+          TELEFON: ${{ inputs.telefonos_teszt }}
+        run: |
+          tools/kiadas-ellenorzes.sh csomag "$VC" "$VN" "$TELEFON" | tee out/ellenorzes.txt
+          FAJTA=$(sed -n 's/^FAJTA=//p' out/ellenorzes.txt); [ "$FAJTA" = play ] || [ "$FAJTA" = proba ]
+          if [ "$FAJTA" = play ]; then NEV="Kapas-$VN-play"; else NEV="Kapas-$VN-PROBA-ne-toltsd-fel"; fi
+          { echo "fajta=$FAJTA"; echo "nev=$NEV"; } >> "$GITHUB_OUTPUT"
+          { echo "## $NEV (versionCode $VC)"; echo; echo '```'; grep -v '^FAJTA=' out/ellenorzes.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          mv out/Fogasnaplo.aab "out/Kapas-$VN.aab"
+          mv out/Fogasnaplo.apk "out/Kapas-$VN.apk"
+      # several lines on purpose: on one line the command would end for YAML at the " #1" in it
+      - name: SHA-1 of the upload key (Google Cloud OAuth client for the Google sign-in, package hu.fogasnaplo.app)
+        run: |
+          echo "::notice title=Valódi app SHA-1 - Google Cloud OAuth-kliens - hu.fogasnaplo.app::$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "out/Kapas-$VN.apk" | sed -n 's/^Signer #1 certificate SHA-1 digest: //p' | sed 's/../&:/g;s/:$//' | tr a-f A-F)"
       - uses: actions/upload-artifact@v6
         with:
-          name: Kapas-${{ inputs.versionName }}-play
+          name: ${{ steps.check.outputs.nev }}
           path: |
             out/Kapas-${{ inputs.versionName }}.aab
             out/Kapas-${{ inputs.versionName }}.apk
           retention-days: 30
+
+  # a tag on the source of every package that may go to the Play Store: the next one has to have a greater number, and a report about
+  # "version 11" leads to its exact source
+  jeloles:
+    needs: bundle
+    if: needs.bundle.outputs.fajta == 'play'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Tag kiadas-<versionCode>
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VC: ${{ inputs.versionCode }}
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/kiadas-$VC" -f sha="$GITHUB_SHA" --jq .ref

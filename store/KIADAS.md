@@ -20,6 +20,7 @@ A szövegek és válaszok a `play-aruhaz.md`-ben, a képek a `kepek/` mappában 
 - **Google Play Console fejlesztői fiók**: <https://play.google.com/console/signup>. Egyszeri díj (25 USD), személyazonosság-ellenőrzés,
   és egy Android-telefon, amin a Play Console appal igazolod a fiókot. Ez néhány napig tarthat, ezért érdemes most elindítani.
 - **Az aláíró kulcsod**: `fogasnaplo.keystore` és a jelszava (`keystore-jelszo.txt`). Ezzel van aláírva a telefonodon lévő valódi Kapás.
+  A kulcsot és a jelszavát soha ne küldd el csetben vagy e-mailben, senkinek.
   **Ezt soha ne töltsd fel a repóba**, és tarts róla biztonsági másolatot (pl. jelszókezelőben vagy pendrive-on).
 
 ## 1. A kulcs a GitHubra, titkosan (egyszer kell)
@@ -59,11 +60,24 @@ A valódi app (`hu.fogasnaplo.app`) kulcsát ez nem érinti.
 0. ✅ **A workflow-nak az alapértelmezett ágon kell lennie**, különben a GitHub nem kínálja fel a „Run workflow” gombot.
    2026. 12. 22. óta az alapértelmezett ág a `fejlesztesek` (Settings → General → Default branch), a „Kiadás (Play Áruház)” azóta megjelenik az Actions alatt.
    A `main` a régi 1.4-es állapot, nem kell vele foglalkozni.
-1. GitHub → **Actions → „Kiadás (Play Áruház)” → Run workflow**.
-2. `versionCode`: **10** (minden kiadásnál nagyobb szám kell; a mostani valódi app 9-es), `versionName`: pl. **2.0**.
-3. A futás végén az **Artifacts** alatt: `Kapas-2.0.aab` (ezt töltöd fel a Play-be) és `Kapas-2.0.apk` (ugyanez, közvetlen telepítéshez).
+1. **Próbacsomag** (egyszer kell, a kulcs ellenőrzéséhez): GitHub → **Actions → „Kiadás (Play Áruház)” → Run workflow**, `versionCode`: **10** (a mostani valódi app 9-es),
+   `versionName`: pl. **2.0**, a telefonos teszt négyzete üresen. Az **Artifacts** alatt `Kapas-2.0-PROBA-ne-toltsd-fel` lesz.
+2. **Ez a jó kulcs?** A telefonodon lévő valódi Kapásban **Mentés most** (az új verzióban „Mentés fájlba”), a fájlt másold le a telefonról. Aztán telepítsd rá a próbacsomag `.apk`-ját:
+   - ráfrissül, és a naplód megvan → ez a jó kulcs. A futás összefoglalójában ott a kulcs 64 jegyű ujjlenyomata: ez kerüljön a `store/alairokulcs-sha256.txt` végére.
+   - „az alkalmazás nincs telepítve” (ütközik egy meglévő csomaggal) → más kulcs van a GitHubon. **Ne töröld a régi appot**, és ne tölts fel semmit a Play-be.
+3. **Végleges csomag**, ha a `TELEFONOS-TESZT.md` 1–6. szakasza két telefonon rendben volt: ugyanez a futtatás **nagyobb** számmal (a próba után **11**), a négyzet bejelölve.
+   A `Kapas-2.0-play` csomagban a `.aab`-t töltöd fel a Play-be, a `.apk` ugyanez, közvetlen telepítéshez.
 
-A build ellenőrzi, hogy a csomag a valódi `hu.fogasnaplo.app`, targetSdk 36, és nincs benne a tesztapp frissítő-engedélye.
+Mit ellenőriz magától, és mikor áll meg (`tools/kiadas-ellenorzes.sh`):
+
+| Mit | Ha nem stimmel |
+|---|---|
+| Az alapértelmezett ágról indul, a `versionCode` nagyobb az előző kiadásénál (minden Play-be való csomag forrása `kiadas-<szám>` jelet kap) | megáll, mielőtt bármit építene |
+| Az összes teszt lefut pontosan ezen a forráson | megáll |
+| A csomagoló eszköz (bundletool) az, aminek lennie kell | megáll |
+| Csomagnév, verzió, targetSdk 36, név; nem hibakereshető, nincs benne a tesztapp önfrissítője, minden kódfájl benne van | megáll |
+| A rögzített kulccsal készült | más kulcsnál megáll; amíg nincs rögzített kulcs, csak próbacsomag készül |
+| Be van jelölve a telefonos teszt | nélküle csak próbacsomag készül |
 
 ## 4. Az app létrehozása a Play Console-ban
 
@@ -82,7 +96,7 @@ ráfrissülni a telefonodon lévő Kapásra (csak törlés után telepíthető, 
   (a jelszavakat az eszköz kérdezi; a kulcstár jelszava a `keystore-jelszo.txt`-ben van). A keletkező `kapas-kulcs.zip`-et töltsd fel a Console-ban.
   Ez a fájl a titkosított kulcsod: nem kerül a repóba, a feltöltés után töröld. Így a Play a te mostani kulcsoddal ír alá,
   és a telefonodon lévő app adatostul frissíthető marad. Az eljárás egyszeri és **nem visszavonható**, ezért előtte csinálj mentést (6.6 pont).
-- Vagy: a Play-es telepítés előtt a régi appban **Mentés fájlba** (ZIP), töröld a régit, telepítsd a Play-ből, majd **Visszaállítás**.
+- Vagy: a Play-es telepítés előtt a régi appban **Mentés most** (az új verzióban „Mentés fájlba”, ZIP), töröld a régit, telepítsd a Play-ből, majd **Visszaállítás**.
 
 **Az alkalmazás beállítása** (Irányítópult → feladatlista), a válaszok a `play-aruhaz.md`-ben:
 - Adatvédelmi irányelvek URL-je (2. lépés)
@@ -120,7 +134,7 @@ be kell lépnie a zárt tesztbe. Utána kérhetsz hozzáférést az éles kiadá
 
 ## Később: frissítés
 
-Actions → „Kiadás (Play Áruház)” → nagyobb `versionCode` (11, 12, …) → az új `.aab` a Play Console-ba → Éles → Új verzió.
+Actions → „Kiadás (Play Áruház)” → nagyobb `versionCode` (12, 13, …), a telefonos teszt után bejelölt négyzettel → az új `.aab` a Play Console-ba → Éles → Új verzió.
 
 ## Tesztapp és valódi app
 

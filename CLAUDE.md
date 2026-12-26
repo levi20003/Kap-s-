@@ -21,9 +21,11 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   overlayként (`-R`, `--extra-packages`) kerülnek. Manifest-összefésülő nincs: a könyvtárak 4 bejegyzése (SignInHubActivity, RevocationBoundService,
   GoogleApiActivity, `com.google.android.gms.version`) kézzel van a manifestben. Verzióváltás: `tools/gms-deps.py lock …` és a manifest-bejegyzések ellenőrzése.
 - **Google Play: AAB** (a Play új appnál csak ezt fogadja): `AAB=1 ./build.sh …` → `out/Fogasnaplo.aab` is (aapt2 `--proto-format` → `base` modul → `bundletool`,
-  `jarsigner`). Kell hozzá `bundletool.jar` (alapból a projekt gyökerében, vagy `BUNDLETOOL=…`). A CI minden pushnál megépíti és ellenőrzi (universal APK-vá alakítja).
+  `jarsigner`). Kell hozzá `bundletool.jar` (`tools/bundletool.sh` tölti le, rögzített verzió és sha256; vagy `BUNDLETOOL=…`). Az APK-ba és az AAB-ba minden `classes*.dex` bekerül. A CI minden pushnál megépíti és ellenőrzi (universal APK-vá alakítja).
 - **Kiadás**: a „Kiadás (Play Áruház)” workflow (`.github/workflows/kiadas.yml`, kézzel indítva, versionCode/versionName bemenettel) a valódi kulccsal
-  (secrets: `FOGASNAPLO_KEYSTORE_B64`, `FOGASNAPLO_KEYSTORE_PASS`) aláírt AAB-t és APK-t ad artifactként. Lépések, Play Console-válaszok, képek:
+  (secrets: `FOGASNAPLO_KEYSTORE_B64`, `FOGASNAPLO_KEYSTORE_PASS`) aláírt AAB-t és APK-t ad artifactként. Előtte lefut a teljes tesztsor (`tesztek.yml`, ugyanaz, mint a CI-ban; kulcs nélküli gépen),
+  utána a `tools/kiadas-ellenorzes.sh`: csomagnév, verzió, targetSdk, nincs debug és önfrissítő, minden kódfájl benne van, a kulcs a `store/alairokulcs-sha256.txt`-ben rögzített. `…-play` nevű csomag csak akkor készül,
+  ha a telefonos teszt négyzete is be van jelölve; különben `…-PROBA-ne-toltsd-fel`. A Play-be való csomag forrása `kiadas-<versionCode>` taget kap, a következőnek nagyobb szám kell. A CI a CI-kulccsal minden pushnál kipróbálja. Lépések, Play Console-válaszok, képek:
   `store/KIADAS.md`, `store/play-aruhaz.md`, `store/kepek/`. Adatvédelmi oldal: `docs/adatvedelem.html`, fióktörlés: `docs/fiok-torles.html` (GitHub Pages, `docs/` mappa, `.nojekyll`; a kapcsolattartó cím mindkettőben ugyanaz, mint a `FEEDBACK_EMAIL` – teszt védi; a kiadási workflow megáll, ha helyőrző vagy üres cím kerülne vissza).
   Telefonos tesztlista a kiadás előtt: `store/TELEFONOS-TESZT.md`. A Play-követelmények ellenőrzött állapota és a nyitott akadályok: `store/PLAY-ELLENORZOLISTA.md`.
   A „Kiadás” workflow csak az alapértelmezett ágon lévő fájlból indítható kézzel; 2026. 12. 22. óta az alapértelmezett ág a `fejlesztesek` (a `main` a régi 1.4, archívum).
@@ -314,7 +316,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 - `tests/emulator/run.sh <ez a build>.apk [<az előző>.apk]`: ugyanez valódi Androidon (emulátor): 16 kitalált fogás az előző buildben, frissítés, majd az 1082-es hiba
   sorrendje (késő időjárás-válasz, Vissza gomb, újranyitás) és sok gyors kilépés. A CI `emulator` munkája minden pushnál lefuttatja (KVM), egyelőre csak jelez, a közzétételt nem
   állítja meg. Letörli a tesztappot, ezért valódi telefonon nem hajlandó futni. A valódi telefonos próbát nem helyettesíti.
-- `tests/db/run.sh`: a migrációk és 181 jogosultsági teszt (rls + social + engage) valódi PostgreSQL-en (helyben `runuser -u postgres`, CI-ban `PSQL="sudo -u postgres psql"`).
+- `tests/db/run.sh`: a migrációk és a jogosultsági tesztek (rls + social + engage) valódi PostgreSQL-en (helyben `runuser -u postgres`, CI-ban `PSQL="sudo -u postgres psql"`).
 - `PW_CHROMIUM=/opt/pw-browsers/chromium`: egy előre telepített Chromiummal futnak a böngészős tesztek (ha a rögzített Playwright-böngésző nincs meg).
 - Új funkcióhoz tegyél tesztet a `browser.test.js`-be. A GitHub Actions (`.github/workflows/ci.yml`) minden pushnál lefuttatja, és a `build.sh`-val egy eldobható CI-kulccsal megépíti az APK-t.
 
@@ -355,8 +357,10 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 - **Google-bejelentkezés és Drive-mentés** (Profil → Biztonsági mentés `#gAcct`, `renderGAcct`; natív: `googleSignIn` → `AuthorizationClient`,
   hatókör `drive.file`; `DriveSync.java`): a napló (a `naplo.json` tükörből), az összes fotó, videó és előnézet a felhasználó Drive-jának
   „Kapás mentés” mappájába, fájlonként egyszer (név + méret), resumable feltöltéssel. A napló `appProperties` (`catches`, `rev`, `device` – a
-  `no_backup/device-id`): üres napló sosem írja felül a Drive-ot, másik telefon újabb naplóját sem (`state:"remote"` → összefésülés a ZIP-visszaállítás
-  útján: `driveRestore` → `__fnZipIn {drive:true}` → `askImport` → `afterDriveMerge`). A naplóból kikerült fájlok a Drive kukájába mennek.
+  `no_backup/device-id`). Minden naplómentés új fájl: feltöltés után ellenőrzött (méret + MD5), és csak utána megy az előző a kukába. Csak az a mentés cserélhető le,
+  amelynek a tartalma már ebben a naplóban van („ismert”); minden más napló, akármilyen régi, megállítja a mentést (`state:"remote"` → összefésülés a ZIP-visszaállítás
+  útján: `driveRestore` → `__fnZipIn {drive:true}` → `askImport` → `afterDriveMerge`). Üres vagy hirtelen megfogyatkozott napló magától nem ír felül. A kukába csak olyan
+  fotó megy, amelyet ennek a telefonnak az előző mentése használt, és a napló már nem. A szabályok a `DriveSync.java` osztály-megjegyzésében.
   Videó alapból csak nem forgalomkorlátos hálózaton (`fogasnaplo.gvideo`). Indítók: mentés után 20 mp, induláskor, előtérbe jövéskor (`driveSyncSoon`).
   Állapot: `__fnDrive` → `fogasnaplo.gdrive`. Új telefonon bejelentkezés után üres naplónál magától visszaállít. Kijelentkezés: token visszavonása.
   Beállítás (Google Cloud, Android OAuth-kliensek SHA-1-gyel): `store/GOOGLE-BEJELENTKEZES.md`; a CI és a kiadási workflow kiírja a SHA-1-et.

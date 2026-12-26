@@ -155,23 +155,13 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 | 10a.10 | App törlése, újratelepítés, bejelentkezés ugyanazzal a fiókkal | Magától letölti, rákérdez, és minden fogás, fotó és videó visszajön |
 | 10a.11 | Mobilneten új videós fogás | „1 videó wifire vár”; wifin (vagy a kapcsolóval) felmegy |
 
-## 10b. Horgászat-mód
-
-| # | Lépés | Várt eredmény |
-|---|---|---|
-| 10b.1 | Kezdőlap → Horgászat indítása → hely, halak → Indulás | Zöld élő kártya órával; az értesítési sávban „Horgászat · hely” futó stopperrel |
-| 10b.2 | Zárolt képernyőn az értesítés „+ Balin” gombja | Az app megnyílik, a fogás rögzül, a szerkesztő nyitva |
-| 10b.3 | Értesítés „Befejezés” gombja | Az app az összefoglalóval nyílik: idő, fogások, legnagyobb hal |
-| 10b.4 | Egy horgászat fogás nélkül | „Fogás nélküli alkalom” szöveg, mentés után a Statisztika → Horgászataid mutatja |
-| 10b.5 | Horgászat közben az app bezárása, újranyitás | Az élő kártya és az idő megmaradt |
-
 ## 10c. Kezdőképernyő-widget
 
 | # | Lépés | Várt eredmény |
 |---|---|---|
-| 10c.1 | Kezdőképernyő → hosszan nyomni → Modulok / Widgetek → Kapás – horgászidő | Zöld kártya: „Horgászidő ma · Szeged”, értékelés pöttyökkel, esti rablás ideje, 2 „+ hal” és „Horgászat” gomb |
+| 10c.1 | Kezdőképernyő → hosszan nyomni → Modulok / Widgetek → Kapás – horgászidő | Zöld kártya: „Horgászidő ma · Szeged”, értékelés pöttyökkel, esti rablás ideje, 2 „+ hal” és „Megnyitás” gomb |
 | 10c.2 | „+ Balin” a widgeten | Az app megnyílik, a fogás rögzül |
-| 10c.3 | „Horgászat” a widgeten, indítás | A widgeten futó stopper és „Befejezés” |
+| 10c.3 | „Megnyitás” a widgeten | Az app a Kezdőlapon nyílik, új fogás nem jön létre |
 | 10c.4 | Másnap (az app megnyitása nélkül) | A widget a másnapi értékelést mutatja |
 
 ## 10d. Okos értesítés, érzés, helyek
@@ -182,15 +172,14 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 | 10d.2 | Fogás mentése, törlése | Rövid rezgés (ha a telefonon be van kapcsolva az érintési visszajelzés) |
 | 10d.3 | Egy fajnál a rekordnál nagyobb hossz mentése | Konfetti és „Új rekord!” |
 | 10d.4 | Fogások lista: elem húzása jobbra / balra | Jobbra: szerkesztő; balra: törlés, a sávon „Visszavonás” |
-| 10d.5 | Térkép fül → Helyeim (2+ alkalom egy helyen) | Kártyánként mai értékelés, legjobb órák, fogások, legjobb csali; „Horgászat itt” |
-| 10d.6 | Kezdőlap → Ma neked | A ma legjobb helyed, órákkal; „Horgászat indítása itt” a hellyel |
+| 10d.5 | Térkép fül → Helyeim (2+ alkalom egy helyen) | Kártyánként mai értékelés, legjobb órák, fogások, legjobb csali; „Megnézem a térképen” |
+| 10d.6 | Kezdőlap → Ma neked | A ma legjobb helyed, órákkal; „Megnézem a térképen” a Térkép fülön arra a helyre áll |
 
 ## 10e. Állandó kártya
 
 - [ ] Profil → Értesítések → **Állandó kártya** be (Android 13+ engedélyt kér) → az értesítési sávban: „Horgászidő ma: … ●●●○○”, esti rablás, hely.
-- [ ] Lenyitva: „Holnap: …”, gombok: „+ hal” ×2 (a gyakori halaid), „Horgászat”. Mindegyik a megfelelő helyre visz.
+- [ ] Lenyitva: „Holnap: …”, gombok: „+ hal” ×2 (a gyakori halaid): az app megnyílik, a fogás rögzül. Magára a kártyára koppintva csak az app nyílik meg.
 - [ ] Zárolt képernyőn is látszik; nem csörög, nem rezeg.
-- [ ] Horgászat indításakor eltűnik (csak a stopperes értesítés marad), befejezés után visszajön.
 - [ ] Telefon újraindítása után app-megnyitás nélkül is visszajön; éjfél után magától a következő napot mutatja.
 - [ ] Kikapcsolva azonnal eltűnik.
 

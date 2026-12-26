@@ -37,7 +37,7 @@ $BT/aapt2 link -o $O/base.apk -I $JAR --manifest $O/AndroidManifest.xml -A asset
   $O/res/res.zip --auto-add-overlay $LIBRES --extra-packages $LIBPKGS
 javac -nowarn -source 17 -target 17 -classpath $JAR:$LIBCP -d $O/classes java/hu/fogasnaplo/app/*.java $(find $O/gen -name "*.java")
 $BT/d8 --min-api 24 --lib $JAR --release --output $O/dex $(find $O/classes -name "*.class") $LIBJARS
-cp $O/base.apk $O/unsigned.apk && (cd $O/dex && zip -q -j $O/unsigned.apk classes.dex)
+cp $O/base.apk $O/unsigned.apk && (cd $O/dex && zip -q -j $O/unsigned.apk classes*.dex) # above 65536 methods d8 writes a classes2.dex as well
 $BT/zipalign -f -p 4 $O/unsigned.apk $O/aligned.apk
 PW=$(cat $P/keystore-jelszo.txt)
 $BT/apksigner sign --ks $P/fogasnaplo.keystore --ks-key-alias fogasnaplo --ks-pass pass:$PW --key-pass pass:$PW --out $O/Fogasnaplo.apk $O/aligned.apk
@@ -52,7 +52,7 @@ $BT/aapt2 link --proto-format -o $O/proto.apk -I $JAR --manifest $O/AndroidManif
 rm -rf $O/protox $O/base $O/base.zip && mkdir -p $O/base/manifest $O/base/dex && unzip -q $O/proto.apk -d $O/protox
 mv $O/protox/AndroidManifest.xml $O/base/manifest/ && mv $O/protox/resources.pb $O/base/
 for d in res assets; do [ -d $O/protox/$d ] && mv $O/protox/$d $O/base/; done
-cp $O/dex/classes.dex $O/base/dex/
+cp $O/dex/classes*.dex $O/base/dex/
 (cd $O/base && zip -q -r $O/base.zip .)
 java -jar $BTOOL build-bundle --modules=$O/base.zip --output=$O/Fogasnaplo.aab --overwrite
 jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore $P/fogasnaplo.keystore -storepass "$PW" -keypass "$PW" $O/Fogasnaplo.aab fogasnaplo > /dev/null

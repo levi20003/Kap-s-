@@ -1,0 +1,3 @@
+# A valódi app aláírókulcsának ujjlenyomata (a tanúsítvány SHA-256-ja, 64 számjegy/betű). Nem titok: minden telepített példányból kiolvasható.
+# A kiadási folyamat (tools/kiadas-ellenorzes.sh) csak az ezzel aláírt csomagot engedi a Play Áruházba.
+# Amíg üres, csak próbacsomag készül. Kitölteni akkor kell, amikor a próbacsomag a telefonodon lévő valódi Kapásra ráfrissült: store/KIADAS.md, 3. pont.
