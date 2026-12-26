@@ -5,7 +5,7 @@ const ASSETS = path.resolve(__dirname, '../app/src/main/assets');
 const T = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 require('http').createServer((q, r) => { const f = path.join(ASSETS, decodeURIComponent(new URL(q.url, 'http://x').pathname));
   if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
-  r.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(47826, '127.0.0.1').unref();
+  r.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(17826, '127.0.0.1').unref();
 const OUT = process.argv[2] || ''; // a folder for screenshots (optional)
 let fails = 0, n = 0; const ok = (c, m) => { n++; if (!c) { fails++; console.log('FAIL ' + m); } };
 const LOG = { species: [{ id: 's1', name: 'Balin' }], catches: [{ id: 'c1', sp: 's1', at: '2026-09-01T17:00:00.000Z', y: 2026 }] };
@@ -27,7 +27,7 @@ const LOG = { species: [{ id: 's1', name: 'Balin' }], catches: [{ id: 'c1', sp: 
         googleSignIn() { window.__calls.push('signIn'); }, driveSync(v) { window.__calls.push('sync:' + v); }, driveRestore() { window.__calls.push('restore'); },
         googleSignOut() { window.__calls.push('signOut'); sessionStorage.acct = ''; setTimeout(() => window.__fnDrive({ state: 'out' })); } };
     }, { log: LOG, theme });
-    await p.goto('http://127.0.0.1:47826/index.html'); await p.waitForTimeout(400);
+    await p.goto('http://127.0.0.1:17826/index.html'); await p.waitForTimeout(400);
     await p.evaluate(() => document.querySelector('.tabbar button[data-tab="more"]').click()); await p.waitForTimeout(200);
     const box = p.locator('#gAcct');
     const check = async (name, want, buttons) => {
@@ -117,7 +117,7 @@ const LOG = { species: [{ id: 's1', name: 'Balin' }], catches: [{ id: 'c1', sp: 
   const p = await ctx.newPage();
   await p.addInitScript(() => { window.__calls = []; window.FogasnaploAndroid = { saveThumb() { return ''; }, cleanup() {}, getLocation() {}, setReminders() {},
     googleAccount() { return '{}'; }, googleSignIn() { window.__calls.push('signIn'); }, driveSync() {}, driveRestore() { window.__calls.push('restore'); }, canNotify() { return true; } }; });
-  await p.goto('http://127.0.0.1:47826/index.html'); await p.waitForTimeout(500);
+  await p.goto('http://127.0.0.1:17826/index.html'); await p.waitForTimeout(500);
   const w = p.locator('#welcomeWrap');
   ok(await w.isVisible(), '320 üdvözlő: megjelenik üres naplónál');
   const g = w.locator('button', { hasText: 'Bejelentkezés Google-fiókkal' });

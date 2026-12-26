@@ -969,9 +969,22 @@ public class MainActivity extends Activity {
         return null;
     }
 
+    /** Lets the user pick where this text goes, as a .json file. */
+    private void createBackupFile(String json, String filename) {
+        pendingBackup = json;
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("application/json");
+        i.putExtra(Intent.EXTRA_TITLE, filename);
+        startActivityForResult(i, REQ_SAVE);
+    }
+
+    /** The folder of the earlier states of the log (LogStore). Not part of Google's backup, which has room for 25 MB. */
+    private File past() { return new File(getNoBackupFilesDir(), "allapot"); }
+
     /** Deletes photos/thumbs nobody refers to any more, and map tiles not used for 60 days. */
     private void sweepFiles(Set<String> keep) {
-        LogStore.sweep(getFilesDir(), page, keep);
+        LogStore.sweep(getFilesDir(), past(), page, keep);
         long now = System.currentTimeMillis();
         File[] tiles = new File(getCacheDir(), "tiles").listFiles();
         if (tiles != null) for (File f : tiles) if (now - f.lastModified() > 60L * 24 * 3600 * 1000) f.delete();
@@ -1304,9 +1317,10 @@ public class MainActivity extends Activity {
         return "kiválasztott mappa";
     }
 
-    /** Writes the log and every photo/thumbnail file; returns the number of photos. */
+    /** Writes the log and every photo/thumbnail file it names (not those of deleted catches, which stay on the phone for a while); returns the number of photos. */
     private int writeZip(OutputStream os, String json) throws Exception {
         int photos = 0;
+        Set<String> named = LogStore.pictures(json);
         try (ZipOutputStream z = new ZipOutputStream(os)) {
             z.setLevel(Deflater.BEST_SPEED); // jpegs do not shrink anyway
             z.putNextEntry(new ZipEntry("fogasnaplo.json"));
@@ -1317,7 +1331,7 @@ public class MainActivity extends Activity {
                 File[] fs = new File(getFilesDir(), d).listFiles();
                 if (fs == null) continue;
                 for (File f : fs) {
-                    if (!f.isFile() || !(f.getName().endsWith(".jpg") || f.getName().endsWith(".mp4"))) continue;
+                    if (!f.isFile() || !named.contains(f.getName()) || !(f.getName().endsWith(".jpg") || f.getName().endsWith(".mp4"))) continue;
                     z.putNextEntry(new ZipEntry(d + "/" + f.getName()));
                     try (InputStream in = new FileInputStream(f)) {
                         int n;
@@ -1435,16 +1449,7 @@ public class MainActivity extends Activity {
 
     private class Bridge {
         @JavascriptInterface
-        public void saveBackup(String json, String filename) {
-            runOnUiThread(() -> {
-                pendingBackup = json;
-                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType("application/json");
-                i.putExtra(Intent.EXTRA_TITLE, filename);
-                startActivityForResult(i, REQ_SAVE);
-            });
-        }
+        public void saveBackup(String json, String filename) { runOnUiThread(() -> createBackupFile(json, filename)); }
 
         /** Test build only: asks GitHub for a newer test version; answers through __fnUpdate if there is one. */
         @JavascriptInterface
@@ -1682,7 +1687,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void deletePhoto(String src) {
             File f = ownFile(src);
-            if (f != null) f.delete();
+            if (f != null) new Thread(() -> LogStore.drop(past(), f)).start(); // reads the earlier states: not on the page's thread
         }
 
         /** data:image/jpeg;base64,... -> file:// uri of a saved thumbnail, or "" on failure. */
@@ -1752,11 +1757,36 @@ public class MainActivity extends Activity {
 
         /** Saves the log into the app's own file (LogStore); true once it is on the disk. False from any page but the newest. */
         @JavascriptInterface
-        public boolean writeLog(String json) { return LogStore.write(getFilesDir(), page, json); }
+        public boolean writeLog(String json) { return LogStore.write(getFilesDir(), past(), page, json); }
 
-        /** The log from that file, or "" when there is none. */
+        /** The log from that file, or "" when there is none. If every copy is damaged, the longest one as it is: the page reads what it can from it. */
         @JavascriptInterface
-        public String readLog() { return LogStore.read(getFilesDir()); }
+        public String readLog() { return LogStore.readAny(getFilesDir()); }
+
+        /** Looks for catches and lures the earlier states of the log have and the log does not (LogStore.lost). Answers through __fnLost; {} on failure. */
+        @JavascriptInterface
+        public void findLost() {
+            new Thread(() -> {
+                JSONObject r = new JSONObject();
+                try { r = new JSONObject(LogStore.lost(getFilesDir(), past())); } catch (Exception | OutOfMemoryError ignored) {}
+                js("__fnLost", r);
+            }).start();
+        }
+
+        /** Deletes the earlier states: what is not in the log now cannot be brought back any more. */
+        @JavascriptInterface
+        public void forgetLost() { LogStore.forget(past(), page); }
+
+        /** Keeps a log text the page could not (fully) read, untouched. */
+        @JavascriptInterface
+        public boolean keepBrokenLog(String raw) { return LogStore.keepBroken(past(), raw); }
+
+        /** The newest text set aside, into a file the user picks. */
+        @JavascriptInterface
+        public void saveBrokenLog(String filename) {
+            final String text = LogStore.broken(past());
+            if (!text.isEmpty()) runOnUiThread(() -> createBackupFile(text, filename));
+        }
 
         /** The editor left open ("" when it is closed): it comes back if the app gets stopped while out of sight. Not part of any backup. */
         @JavascriptInterface

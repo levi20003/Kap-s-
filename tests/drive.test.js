@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const { compile } = require('./java');
 const fs = require('fs'), http = require('http'), os = require('os'), path = require('path');
-const ROOT = path.resolve(__dirname, '..'), ASSETS = path.join(ROOT, 'app/src/main/assets'), WEB = 47841, DRV = 47842;
+const ROOT = path.resolve(__dirname, '..'), ASSETS = path.join(ROOT, 'app/src/main/assets'), WEB = 17841, DRV = 17842;
 const H = `http://127.0.0.1:${DRV}`, TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'kapas-drive-'));
 let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails++; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -27,9 +27,10 @@ const drive = async () => { const s = JSON.parse(await post('/ctl/state')); cons
 // every log that went to the trash had a complete new one uploaded before it, and no log was ever written over
 const orderly = h => !h.some(x => x === 'replace fogasnaplo.json') && h.every((x, i) => x !== 'trash fogasnaplo.json' || h.slice(0, i).filter(y => y === 'new fogasnaplo.json').length > h.slice(0, i).filter(y => y === 'trash fogasnaplo.json').length);
 
-// n catches with one photo each; the ids and the picture names carry the prefix
+// n catches with one photo each; the ids and the picture names carry the prefix. They are already marked as waiting for their weather: without internet
+// the page then writes nothing into the log by itself, and a check does not depend on whether that would have come before or after a sync
 const mkLog = (pre, n, rev, extra = {}) => ({ species: [{ id: 'sp' + pre, name: 'Balin' }], rev, catches: Array.from({ length: n }, (_, i) => { const u = d => `file:///${pre}/${d}/${pre}-${i}.jpg`;
-  return { id: pre + i, sp: 'sp' + pre, at: new Date(Date.UTC(2026, 5, 1, 5) + i * 36e5).toISOString(), y: 2026, t: true, l: 40 + i % 30, media: [{ src: u('photos'), thumb: u('thumbs') }], photo: { src: u('photos'), thumb: u('thumbs') } }; }), ...extra });
+  return { id: pre + i, sp: 'sp' + pre, at: new Date(Date.UTC(2026, 5, 1, 5) + i * 36e5).toISOString(), y: 2026, t: true, l: 40 + i % 30, wxPending: true, media: [{ src: u('photos'), thumb: u('thumbs') }], photo: { src: u('photos'), thumb: u('thumbs') } }; }), ...extra });
 const native = { // a phone without a page: only its saved log and DriveSync
   async log(name, log) { await post(`/phone/${name}/writeLog`, log); for (const c of log.catches) for (const m of c.media || []) for (const [d, u] of [['photos', m.src], ['thumbs', m.thumb]]) await post(`/phone/${name}/putFile`, `${d}/${u.split('/').pop()} ${d === 'photos' ? 900 : 90}`); },
   async sync(name, what = 'sync') { const r = await post(`/phone/${name}/${what}`), ev = JSON.parse(await post(`/phone/${name}/events`)); return { r, ev, last: ev.filter(e => e.fn === '__fnDrive' && !/ing$/.test(e.arg.state)).map(e => e.arg).pop() || {} }; }
@@ -58,7 +59,7 @@ const native = { // a phone without a page: only its saved log and DriveSync
       window.FogasnaploAndroid = { saveThumb() { return ''; }, cleanup() {}, getLocation() {}, setReminders() {}, isNight: () => false, setTheme() {},
         readLog: () => sync('readLog'), writeLog: j => !window.__broken && sync('writeLog', j) === 'true',
         googleAccount: () => JSON.stringify({ email: 'teszt@example.com', name: 'Teszt' }), googleSignIn() {}, googleSignOut() {},
-        driveSync() { later('sync'); }, driveRestore() { later('restore'); }, driveKeepBoth() { later('keepBoth'); }, driveMerged: j => sync('merged', j) === 'true' };
+        findLost() { window.__fnLost(window.__past || {}); }, forgetLost() {}, driveSync() { later('sync'); }, driveRestore() { later('restore'); }, driveKeepBoth() { later('keepBoth'); }, driveMerged: j => sync('merged', j) === 'true' };
     }, { H, name, log: log ? JSON.stringify(log) : '' });
     await p.goto(`http://127.0.0.1:${WEB}/index.html`); await p.waitForFunction(() => window.__fnGo); await p.evaluate(() => window.__fnGo('more'));
     const until = f => p.waitForFunction(f, null, { timeout: 15000 }).catch(() => ok(false, `${name}: időtúllépés (${f})`));
@@ -206,6 +207,15 @@ const native = { // a phone without a page: only its saved log and DriveSync
   ok(d.logs[0].catches.length === 19 && d.binned.sort().join() === 'a-3.jpg,thumb-a-3.jpg' && orderly(d.history), 'K: a törölt fogás fotója az új mentés után a kukába megy, más nem');
   await post('/phone/A/writeLog', mkLog('a', 2, 3000)); r = await native.sync('A'); d = await drive(); ok(r.last.shrunk && d.logs[0].catches.length === 19 && d.photos.length === 38, 'ha a fogások több mint fele eltűnt, nem ment rá: kérdez');
   r = await native.sync('A', 'keepBoth'); d = await drive(); ok(r.last.state === 'synced' && d.logs[0].catches.length === 2 && JSON.parse(d.aside[0].text).catches.length === 19 && d.photos.length === 38, '„Én töröltem, mentsd így”: a régi napló és a fotók is megmaradnak');
+
+  // a deleted catch comes back from the phone's own earlier states (LogStore): Drive gets it again with its pictures, the other phone is not asked
+  await start('törölt fogás visszahozva'); A = await phone('A', mkLog('a', 6, 1000)); await A.signIn(); const six = await A.data(); B = await phone('B', { species: [], catches: [], rev: 1 }); await B.signIn(); await B.answer('Betöltés');
+  await A.edit("d => { d.catches = d.catches.filter(c => c.id !== 'a2'); }"); await A.sync(); d = await drive(); ok(d.logs[0].catches.length === 5 && d.binned.sort().join() === 'a-2.jpg,thumb-a-2.jpg', 'visszahozás előtt: a törölt fogás fotója a Drive kukájában');
+  await A.p.evaluate(p => { window.__past = p; }, { ...six, when: { a2: Date.now() } }); await A.p.locator('#lostBox button', { hasText: 'Megnézem, mi hiányzik' }).click(); ok(await A.p.locator('#lostBox .lost-r').count() === 1, 'a törölt fogás a listában');
+  await A.p.locator('#lostBox .lost-r button').click(); await A.sync(); d = await drive(); l = await A.data(); f = await A.files();
+  ok(l.catches.length === 6 && JSON.stringify(l.catches.find(c => c.id === 'a2').media) === JSON.stringify(six.catches[2].media) && f['photos/a-2.jpg'] === 900, 'visszahozva: a fogás a fotójával a naplóban');
+  ok(d.logs.length === 1 && d.logs[0].catches.length === 6 && d.photos.length === 12 && orderly(d.history), 'visszahozás után a Drive-on is mind a 6 fogás és a 12 fájl');
+  await B.sync(); ok(!(await B.ask()) && (await B.data()).catches.length === 6 && (await drive()).logs[0].catches.length === 6, 'a másik telefon közben semmit nem veszített'); await A.ctx.close(); await B.ctx.close();
 
   // a small log is worth as much: lost on the phone, then one new catch
   for (const [had, left, asks] of [[4, 0, true], [1, 0, true], [3, 1, true], [2, 1, false]]) {

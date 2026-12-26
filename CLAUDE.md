@@ -33,7 +33,8 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   secret nélkül az Actions cache-ből, amit a GitHub 7 tétlen nap után töröl. A `version.json` `cert` mezője a tanúsítvány SHA-256-ja: ha eltér a telepítettétől
   (vagy a telepítés `INSTALL_FAILED_UPDATE_INCOMPATIBLE`), a tesztapp nem tölt le, hanem a sávon az egyszeri újratelepítés lépéseit mutatja (`resignBar`).
 - A `fejlesztesek` és `main` ágra pusholt tesztbuild a `teszt` GitHub Release-be kerül (`Fogasnaplo-TESZT.apk` + `version.json`,
-  versionCode = 1000 + futásszám). A tesztapp **magától frissül**: induláskor és előtérbe jövéskor (legfeljebb 30 percenként) `checkUpdate` megnézi,
+  versionCode = 1000 + futásszám), **de csak ha a `tests` és az `apk` munka is zöld** (`kozzetetel` munka a `ci.yml`-ben; régebbi build sosem kerül újabb fölé),
+  mert a telefonok magától letöltik. A tesztapp **magától frissül**: induláskor és előtérbe jövéskor (legfeljebb 30 percenként) `checkUpdate` megnézi,
   újabb verziónál a háttérben letölti, és amikor kilépsz az appból (`onStop`, de nem kamera/fájlválasztó közben), `PackageInstaller`-munkamenettel telepíti.
   Android 12+-on ez csendes (`USER_ACTION_NOT_REQUIRED`), ha az app a telepítője önmagának; különben a rendszer egyszer rákérdez, amikor visszajössz.
   A sáv „Frissítés most” gombja azonnal telepít (`installUpdate`). Az eredmény az `UpdateReceiver`-be jön; elutasított verziót nem telepít újra magától.
@@ -43,6 +44,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 
 - A Leaflet (`lib/leaflet.js`) nincs a `<head>`-ben: `withLeaflet(cb)` tölti be, amikor először kell térkép. Új térképes kód is ezen át menjen.
 - Hálózati kérés `fetchT(url, ms)`-sel (15 mp időkorlát), ne nyers `fetch`-csel.
+- **Tizedes mező**: `decField` + `toNum` (szövegmező számbillentyűzettel), ne `type=number`: angol nyelvű telefonon az eldobja a vesszőt, a 2,4 kg-ból 24 lett.
 - Ha az app napváltás után jön előtérbe (és nincs nyitva szerkesztő), újratölti magát, hogy a dátumok és a tilalmi címkék frissek legyenek.
   Más visszatéréskor a lap marad: a köszöntés, az időjárás (45 perc után) és 10 percenként a hiányzó időjárás-adatok (`retryPendingWx`) frissülnek.
 - Értesítések: a JS számolja ki az eseményeket (`reminderEvents`: tilalom előtti este 18:00, vége utáni reggel 8:00, azonos napiak összevonva),
@@ -219,6 +221,11 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   `toLocaleDateString(…, {opciók})`-t ciklusban), `weekQuests` hetenként memoizált, `tripCatches` időrendi indexszel (bináris keresés, a
   `state.catches` hivatkozása szerint újraépül), a Fogások sorai `content-visibility:auto` (`.swipe`): a képernyőn kívüli sor `innerText`-je üres,
   tesztben `textContent`. Mérés: 1000 fogás, 4× lassított CPU mellett fülváltás 0,15–0,4 mp.
+- **Háttérben érkező adat = egy rajzolás**: amit az app magától tölt ki (`save(auto)`: időjárás, vízhozam, hely, előnézet), az a `syncSoon`-on át rajzol: a 0,7 mp-en belül
+  egymás után jövő válaszok egyszer (legfeljebb 4 mp várakozás), és addig sem, amíg a nyitott fül egy mezőjében gépelnek (`typing`) vagy nyomva van egy gomb (`press`):
+  különben elveszne a szöveg, a billentyűzet vagy a koppintás. Ne hívj `render()`-t ciklusban. (Korábban indulás után akár 90 rajzolás jött egymás után.)
+- **Amit a felhasználó elkezdett kitölteni, az minden újrarajzolást túlél**, másik gomb megnyomását is: a cél (`goalDraft`), a nyitott csaliszerkesztő (`lureEditEl`: ugyanaz az
+  elem kerül vissza), a keresett település (`wxPick.q`). Új, rajzolt űrlapnál is így legyen. A tesztek a kitöltés közepén újrarajzoltatják a lapot.
 - Internet nélkül: időjárás „Nincs internet…” (15 mp-es `fetchT` után is), a térkép üres hátterénél `.map-offline` jelzés (`tileerror`/`tileload`).
 - Ha a WebView renderelője összeomlik, a `MainActivity` újraindítja magát (`onRenderProcessGone`).
 
@@ -263,7 +270,10 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 ## Tesztek és CI
 
 - `cd tests && npm ci && npx playwright install chromium && npm test`: tilalmi számítás (`rules.test.js`) és böngészős tesztek ál-Android híddal (`browser.test.js`).
-  A böngészős tesztek egy helyi HTTP-szerverről (127.0.0.1:47821) töltik az oldalt, mert a fej nélküli Chromium `file://` alatt újratöltéskor
+  Az `npm test` (`run.js`) a tesztfájlokat egymás mellett futtatja (mindegyik saját porttal és böngészővel, legfeljebb 3; `JOBS=1` egymás után);
+  egy fájl önállóan: `node <név>.test.js`. Új tesztfájlt a `run.js` listájába is vegyél fel, saját porttal (178xx; 32768 fölött a rendszer a portot
+  bármikor odaadhatja egy kimenő kapcsolatnak, és a teszt „Address already in use” hibával elhasal).
+  A böngészős tesztek egy helyi HTTP-szerverről (127.0.0.1:17821) töltik az oldalt, mert a fej nélküli Chromium `file://` alatt újratöltéskor
   elveszíti a localStorage-ot (a telefon WebView-ja nem); `TEST_FILE_URL=1` a régi módra vált.
 - Hálózat tiltása tesztben: `route('https://**/*', …)`. A `'https://**'` minta a Playwright 1.56-ban **semmit nem fog meg** (a tesztek egy része emiatt
   korábban a valódi Open-Meteót hívta).
@@ -276,6 +286,10 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 - `naplo.test.js` (az `npm test` része, JDK 17+ kell hozzá, mint a `drive.test.js`-hez; közös segéd: `java.js`): egyetlen fogás vagy fotó sem veszhet el. A valódi lap
   a valódi `LogStore.java` fölött (`tests/naplo/LogHarness.java` = az app folyamata): 18 fogás + Vissza + újranyitás + késői válasz, sok gyors újranyitás, leállítás
   mentés közben (SIGKILL), háttér, lassú telefon, fotók, kamera mögötti leállítás, véletlen lépéssorok. `RUNS=<n>` és `SEED=<n>`: véletlen futások; `ONLY=<eset>`.
+  Ugyanitt: törölt vagy elveszett fogás visszahozása a korábbi állapotokból (minden véletlen futás végén is), sérült napló.
+- `tests/emulator/run.sh <ez a build>.apk [<az előző>.apk]`: ugyanez valódi Androidon (emulátor): 16 kitalált fogás az előző buildben, frissítés, majd az 1082-es hiba
+  sorrendje (késő időjárás-válasz, Vissza gomb, újranyitás) és sok gyors kilépés. A CI `emulator` munkája minden pushnál lefuttatja (KVM), egyelőre csak jelez, a közzétételt nem
+  állítja meg. Letörli a tesztappot, ezért valódi telefonon nem hajlandó futni. A valódi telefonos próbát nem helyettesíti.
 - `tests/db/run.sh`: a migrációk és 181 jogosultsági teszt (rls + social + engage) valódi PostgreSQL-en (helyben `runuser -u postgres`, CI-ban `PSQL="sudo -u postgres psql"`).
 - `PW_CHROMIUM=/opt/pw-browsers/chromium`: egy előre telepített Chromiummal futnak a böngészős tesztek (ha a rögzített Playwright-böngésző nincs meg).
 - Új funkcióhoz tegyél tesztet a `browser.test.js`-be. A GitHub Actions (`.github/workflows/ci.yml`) minden pushnál lefuttatja, és a `build.sh`-val egy eldobható CI-kulccsal megépíti az APK-t.
@@ -283,7 +297,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 ## Adattárolás
 
 - A fogásadatok a WebView `localStorage`-ában vannak, kulcs: **`fogasnaplo.v1`**.
-- Egyéb kulcsok: `fogasnaplo.engage`, `fogasnaplo.kihivas_latott` (kihívások), `fogasnaplo.kezdolap`, `fogasnaplo.accent`, `fogasnaplo.betumeret`, `fogasnaplo.mozgas`, `fogasnaplo.vizek`, `fogasnaplo.autogps` (személyre szabás), `fogasnaplo.profil` (horgászprofil), `fogasnaplo.visszajelzes` (ajánlás-visszajelzés), `fogasnaplo.region`, `fogasnaplo.home`, `fogasnaplo.today` (időjárás-gyorsítótár: `h` óránkénti, `d` napi), `fogasnaplo.wxplace` (időjárás helye).
+- Egyéb kulcsok: `fogasnaplo.engage`, `fogasnaplo.kihivas_latott` (kihívások), `fogasnaplo.kezdolap`, `fogasnaplo.accent`, `fogasnaplo.betumeret`, `fogasnaplo.mozgas`, `fogasnaplo.vizek`, `fogasnaplo.autogps` (személyre szabás), `fogasnaplo.profil` (horgászprofil), `fogasnaplo.visszajelzes` (ajánlás-visszajelzés), `fogasnaplo.serult` (sérült naplóról szóló figyelmeztetés), `fogasnaplo.region`, `fogasnaplo.home`, `fogasnaplo.today` (időjárás-gyorsítótár: `h` óránkénti, `d` napi), `fogasnaplo.wxplace` (időjárás helye).
 - A kulcsot vagy az adatformátumot ne változtasd meg migráció nélkül, különben a felhasználók elveszítik a naplójukat.
 - Fotók és videók: fogásonként `media: [{src, thumb, video?, dur?}]` (max. 12; `mediaOf(c)` olvas, `setMedia(c, list)` ír). A régi `photo: {src, thumb}`
   mező **megmarad és mindig az első fotó** (régebbi verziók és mentések miatt); a régi fogásoknak csak `photo`-juk van, a `mediaOf` ebből is listát ad.
@@ -291,6 +305,14 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   előnézet az első képkockából. A teljes kép `files/photos/`, az előnézet `files/thumbs/` (Android), a naplóban csak `file://` uri van.
   1.4-ig az előnézet base64-ként a localStorage-ban volt; induláskor `migrateThumbs` átköltözteti (a localStorage ~5 MB-nál megtelik).
   Új adatot soha ne tegyél base64-ként a naplóba.
+- **Korábbi állapotok** (`LogStore.remember`, `no_backup/allapot/`): a napló addigi állapota tömörítve félrekerül a nap első mentése előtt (`nap-…`, 14 db) és minden
+  olyan mentés előtt, amelyikből kimarad egy addig meglévő rekord (`elott-…`, 60 db; egy órán belüli törlések egy állapotban), akár a felhasználó törölte, akár hiba.
+  30 nap után mind törlődik. Ha nem írható, a napló mentése akkor is megtörténik. Visszahozás: Profil → Biztonsági mentés → „Törölt vagy eltűnt fogások” (`#lostBox`,
+  `ANDROID.findLost` → `__fnLost` → `bringBack` az import útján); „Végleg törlöm” azonnal eldobja őket a fotóikkal. **Fotót törölni csak a `LogStore.drop` / `sweep` útján szabad**:
+  amit egy állapot említ, az marad, amíg vissza lehet hozni. A ZIP-mentésbe csak a naplóban szereplő fotók kerülnek.
+- **Sérült napló** (`readLogText`, `cutLog`): ha a localStorage vagy a fájl szövege sérült, az app az ép másikat használja; ha egyik sem ép, az ép rekordokat olvassa ki. A sérült szöveg
+  érintetlenül félrekerül (`serult-…`, magától nem törlődik; böngészőben a `fogasnaplo.serult` kulcsban), a lap tetején `#hurtBox` szól. Amíg a felhasználó nem döntött (`hurt`),
+  nincs automatikus mentés, Drive-szinkron és fotótakarítás. Új listát a naplóban a `LOG_LISTS`-be is vegyél fel.
 - **Belső tartalék-másolat** (`LogStore.java`: egy zár az egész appban): minden `save()` nagyobb `data.rev`-et ad (időbélyeg, de visszaállított óránál is nő),
   és a naplót **azonnal** fájlba is írja (`ANDROID.writeLog(json)` → `files/naplo.json`), mert a localStorage csak másodpercekkel később ér a lemezre, és az
   appot addig is leállíthatják. Csak az vár 400 ms-ot, amit az app újra le tud tölteni (`save("again")`: időjárás, vízhozam). Írás: ideiglenes fájl → lemez → átnevezés, az előző

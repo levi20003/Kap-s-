@@ -241,6 +241,7 @@
   .bknudge .bkn-t { @apply flex items-start gap-2; }
   .bknudge .bkn-t svg { @apply mt-0.5 h-5 w-5 flex-none; color: var(--accent-txt); }
   .bknudge .btnrow { @apply flex flex-wrap gap-2; }
+  .bknudge .btnrow button { min-height: 44px; }
   .restore-offer { @apply mt-3; }
   .restore-offer .btn-ghost { @apply mt-2; }
 
@@ -520,6 +521,11 @@
   .g-head .hint { @apply block; }
   .gacct .btnrow { @apply flex flex-wrap gap-2; }
   .gacct .note, .gacct .hint { @apply m-0; }
+  .lost { @apply flex flex-col gap-2; }
+  .lost-r { @apply flex flex-wrap items-center gap-2 rounded-xl border p-2; border-color: var(--line); background: var(--surface); }
+  .lost-r img { @apply flex-none rounded-lg object-cover; width: 44px; height: 44px; }
+  .lost-r > div { @apply flex min-w-0 flex-col; flex: 1 1 7rem; overflow-wrap: anywhere; }
+  .lost-r button { @apply ml-auto flex-none; min-height: 44px; }
   .g-opt { @apply flex items-center gap-2 text-xs text-zinc-400 light:text-zinc-600; }
   .g-opt input { @apply h-4 w-4 flex-none; accent-color: var(--water); }
 
