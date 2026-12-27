@@ -35,10 +35,11 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   secret nélkül az Actions cache-ből, amit a GitHub 7 tétlen nap után töröl. A `version.json` `cert` mezője a tanúsítvány SHA-256-ja: ha eltér a telepítettétől
   (vagy a telepítés `INSTALL_FAILED_UPDATE_INCOMPATIBLE`), a tesztapp nem tölt le, hanem a sávon az egyszeri újratelepítés lépéseit mutatja (`resignBar`).
 - **Push nem tesz közzé tesztbuildet**, csak tesztel és épít. A `teszt` GitHub Release-be (`Fogasnaplo-TESZT.apk` + `version.json`, versionCode = 1000 + futásszám)
-  csak kézzel kerül: Actions → CI → Run workflow, a `fejlesztesek` ágról, a `kozzetetel` négyzet bejelölésével, és **csak ha a `tests` és az `apk` munka is zöld**
-  (`kozzetetel` munka a `ci.yml`-ben; régebbi build sosem kerül újabb fölé). Ok: a telefonok magától letöltik, azokon is, ahol valódi napló van, és régebbi buildre
-  csak az app eltávolításával lehet visszatérni, ami a telefonon lévő naplót is törli. Közzététel csak a tulajdonos külön jóváhagyásával. A kézi futás újraépíti az APK-t (azonos forrás, más versionCode).
-  Tesztelőnek a build a CI-futás „Fogasnaplo-TESZT-telefonra” csomagjából adható (14 napig). A tesztapp **magától frissül**: induláskor és előtérbe jövéskor (legfeljebb 30 percenként) `checkUpdate` megnézi,
+  csak kézzel kerül, a „Tesztbuild közzététele” workflow-val (`kozzetetel.yml`, a `fejlesztesek` ágról). Ez **nem épít**: egy korábbi, sikeres CI-futás kész APK-ját
+  teszi ki, a futás azonosítója és a telefonon tesztelt APK SHA-256 értéke alapján. A `tools/kozzetetel.sh` feltöltés előtt ellenőrzi a futást, a commitot, a fájlt, a kulcsot és
+  a verziót, eltérésnél megáll; az előző build az `elozo-build` csomagba kerül. Ok: a telefonok magától letöltik, azokon is, ahol valódi napló van, és régebbi buildre
+  csak az app eltávolításával lehet visszatérni, ami a telefonon lévő naplót is törli. Közzététel csak a tulajdonos külön jóváhagyásával.
+  Tesztelőnek a build a CI-futás „Fogasnaplo-TESZT-telefonra” csomagjából adható (90 napig). A tesztapp **magától frissül**: induláskor és előtérbe jövéskor (legfeljebb 30 percenként) `checkUpdate` megnézi,
   újabb verziónál a háttérben letölti, és amikor kilépsz az appból (`onStop`, de nem kamera/fájlválasztó közben), `PackageInstaller`-munkamenettel telepíti.
   Android 12+-on ez csendes (`USER_ACTION_NOT_REQUIRED`), ha az app a telepítője önmagának; különben a rendszer egyszer rákérdez, amikor visszajössz.
   A sáv „Frissítés most” gombja azonnal telepít (`installUpdate`). Az eredmény az `UpdateReceiver`-be jön; elutasított verziót nem telepít újra magától.
@@ -345,6 +346,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   állítja meg. Letörli a tesztappot, ezért valódi telefonon nem hajlandó futni. A valódi telefonos próbát nem helyettesíti.
 - `tests/db/run.sh`: a migrációk és a jogosultsági tesztek (rls + social + engage + fixes) valódi PostgreSQL-en (helyben `runuser -u postgres`, CI-ban `PSQL="sudo -u postgres psql"`).
 - `PW_CHROMIUM=/opt/pw-browsers/chromium`: egy előre telepített Chromiummal futnak a böngészős tesztek (ha a rögzített Playwright-böngésző nincs meg).
+- `kozzetetel.test.js` (az `npm test` része): a `tools/kozzetetel.sh` ál-GitHubbal, jó és rossz bemenetekkel: rossz bemenetnél semmi nem kerülhet ki.
 - Új funkcióhoz tegyél tesztet a `browser.test.js`-be. A GitHub Actions (`.github/workflows/ci.yml`) minden pushnál lefuttatja, és a `build.sh`-val egy eldobható CI-kulccsal megépíti az APK-t.
 
 ## Adattárolás

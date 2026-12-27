@@ -2,19 +2,13 @@
 # The real build only proves it works. The phone-testable APK is a separate app (hu.fogasnaplo.app.teszt, "Kapás")
 # that installs next to the real one; its CI-only key comes from the FOGASNAPLO_TESZT_SEED passphrase (fallback: Actions cache),
 # and version.json carries its certificate digest so the app can tell a key change from a normal update.
-# The test app on the phones updates itself from the "teszt" release, so a build gets there only when every test has passed AND
-# somebody asked for it by hand (job "kozzetetel"): Actions → CI → Run workflow → branch fejlesztesek → tick the box. A push only tests and builds.
+# The test app on the phones updates itself from the "teszt" release. Nothing here writes to it: kozzetetel.yml puts out a finished build of a run
+# of this workflow, by hand, after the phone tests.
 name: CI
 
 on:
   push:
   pull_request:
-  workflow_dispatch:
-    inputs:
-      kozzetetel:
-        description: Kimenjen ez a build a telefonokra? Minden telepített tesztapp magától frissül rá, és nincs visszaút.
-        type: boolean
-        default: false
 
 jobs:
   tests:
@@ -112,8 +106,8 @@ jobs:
         with:
           name: Fogasnaplo-TESZT-telefonra
           path: out/Fogasnaplo-TESZT.apk
-          retention-days: 14
-      # what the next two jobs need: this build with its version.json, and the build the phones have now
+          retention-days: 90 # the phone tests take time, and exactly this file goes out after them
+      # this build with its version.json (kozzetetel.yml may put it out later), and the build the phones have now (for the emulator)
       - name: version.json and the build before this one
         env:
           GH_TOKEN: ${{ github.token }}
@@ -128,7 +122,7 @@ jobs:
             out/Fogasnaplo-TESZT.apk
             out/version.json
             out/elozo.apk
-          retention-days: 3
+          retention-days: 90 # kozzetetel.yml takes the build from here
 
   # The build before this one on a real Android, 18 made-up catches, the update to this one, then leaving and opening the app again and again:
   # 18 must stay. It only gives a signal for now, publishing does not wait for it.
@@ -193,32 +187,3 @@ jobs:
           name: emulator-diagnosztika
           path: naplo
           retention-days: 7
-
-  # stable link for the phone (no login, no zip), and what the test app's update check reads
-  kozzetetel:
-    needs: [tests, apk]
-    # never on a push: test apps with a real log in them update themselves from this release
-    if: github.event_name == 'workflow_dispatch' && inputs.kozzetetel && github.ref == 'refs/heads/fejlesztesek'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write # publish the test build to the "teszt" release
-    concurrency:
-      group: teszt-kozzetetel # one at a time
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - uses: actions/download-artifact@v7
-        with:
-          name: kozzetetel
-          path: out
-      - name: Publish test build to the "teszt" release
-        run: |
-          # a run that finishes late must not put an older build over a newer one
-          mkdir -p fent && gh release download teszt -p version.json -D fent || true
-          code() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["versionCode"])' "$1" 2>/dev/null || echo 0; }
-          if [ "$(code fent/version.json)" -ge "$(code out/version.json)" ]; then echo "::notice::Már egy újabb build van kint ($(code fent/version.json)), ez a $(code out/version.json)-es nem kerül ki."; exit 0; fi
-          gh release view teszt > /dev/null 2>&1 || gh release create teszt --prerelease --target "$GITHUB_SHA" --title "Kapás – tesztbuild" \
-            --notes "A legutóbbi tesztverzió. Telefonon: koppints a Fogasnaplo-TESZT.apk fájlra. A valódi app mellé települ, annak adataihoz nem nyúl."
-          gh release upload teszt out/Fogasnaplo-TESZT.apk --clobber   # the APK first, so version.json never points ahead of it
-          gh release upload teszt out/version.json --clobber

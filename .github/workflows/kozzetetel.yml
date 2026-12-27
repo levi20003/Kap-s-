@@ -1,0 +1,57 @@
+# Puts a test build on the phones, by hand only: exactly the APK of an earlier CI run, the one the phone tests were done with. Nothing is built here.
+# Installed test apps update themselves from the "teszt" release, some of them have a real log, and there is no way back to an older build.
+# Only with the owner's separate approval. The checks: tools/kozzetetel.sh (tried in tests/kozzetetel.test.js).
+name: Tesztbuild közzététele
+
+on:
+  workflow_dispatch:
+    inputs:
+      futas:
+        description: "A tesztelt build CI-futásának azonosítója (a futás címének végén lévő szám)"
+        type: string
+        required: true
+      sha256:
+        description: "A tesztelt APK SHA-256 értéke, a tesztjegyzőkönyvből"
+        type: string
+        required: true
+      jovahagyva:
+        description: "A telefonos P0- és R1-teszt ezen a builden PASS, és a tulajdonos jóváhagyta a közzétételt."
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  kozzetetel:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # the "teszt" release
+      actions: read # the package of the other run
+    concurrency:
+      group: teszt-kozzetetel # one at a time
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      FUTAS: ${{ inputs.futas }}
+      SHA256: ${{ inputs.sha256 }}
+      JOVAHAGYVA: ${{ inputs.jovahagyva }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Android SDK (aapt2, apksigner)
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0" > /dev/null
+      - name: Ellenőrzés (még semmi nem kerül ki)
+        run: tools/kozzetetel.sh ellenoriz "$FUTAS" "$SHA256" "$JOVAHAGYVA"
+      # what is out now, in case it has to be put back
+      - uses: actions/upload-artifact@v6
+        with:
+          name: elozo-build
+          path: out/elozo
+          if-no-files-found: error
+          retention-days: 90
+      - name: Közzététel
+        run: tools/kozzetetel.sh feltolt "$SHA256"
