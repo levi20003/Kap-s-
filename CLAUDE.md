@@ -415,6 +415,10 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   csak az elvitt halakat számolja: fajonként 3, összesen 5 db (Duna: 2 / 4), a rendelet 9. melléklete szerinti 9 halra. Súlykorlát (`kgVerdict`): `KG_LIMITED`
   (sügér, garda, domolykó, jász, szilvaorrú, paduc, menyhal) fajonként 3 kg, ezek és a `KG_OTHER` együtt 10 kg (Duna: 7). Aki egy hallal átlépi, azt még megtarthatja
   (28. § (13)), utána aznap többet nem. Hiányzó súlynál az app azt írja, hogy nem tudja. Nem őshonos vagy ismeretlen nevű halra nem szól. Csak figyelmeztet, nem tilt.
+- **ZIP és tárhely** (`ZipLog.java`, Android nélküli osztály, teszt: `zip.test.js`): a kész ZIP-et az app visszaolvassa (napló, darabszám, ellenőrzőösszegek), a hibásat törli;
+  a hiányzó fotófájlokat megszámolja (`missing`). Visszaállításkor a napló után megszakadó fájlból is betölti a naplót (`part`), megtelő telefonnál azt törli, amit kibontott.
+  50 MB szabad hely alatt nem vesz át fotót, videót (`ZipLog.room`); 150 MB alatt a lap figyelmeztet (`#lowSpace`, `ANDROID.freeMb`).
+- A rendszer általi leállások oka (Android 11+: nem válaszolt, natív összeomlás, kevés memória használat közben) a hibanaplóba kerül (`noteExits`).
 - ZIP-mentés (Android): ZIP = `fogasnaplo.json` (a napló `file://` uri-kkal) + `photos/` + `thumbs/`. Visszatöltéskor a fotók a saját nevükkel
   kicsomagolódnak, a JS átírja az uri-kat az új telefon mappáira, és az összefésülés ugyanúgy megerősítést kér.
 - Heti automatikus mentés: a mappa SAF tree uri-ja a `SharedPreferences`-ben (`backupTree`), állapot a `fogasnaplo.autobackup` kulcsban.

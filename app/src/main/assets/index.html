@@ -740,6 +740,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     </div>
   </header>
   <p class="note closed" id="startWarn" role="alert" hidden>Az app nem tudott rendesen elindulni. Frissítsd a Play Áruházban az „Android System WebView” és a Chrome alkalmazást, majd nyisd meg újra a Kapást. Ne töröld az appot és az adatait: a naplód a telefonon van.</p>
+  <p class="note closed" id="lowSpace" role="status" hidden></p>
   <p class="note closed" id="saveWarn" role="alert" hidden>A telefon nem engedi menteni a naplót, megtelt a tárhely. A legutóbbi változások újraindításkor elveszhetnek. Készíts mentést: Profil → Biztonsági mentés.</p>
   <section class="bknudge" id="hurtBox" role="alert" hidden></section>
   <div class="autobk" id="updBar" role="status" hidden></div>
@@ -4140,7 +4141,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   document.addEventListener("visibilitychange",()=>{if(document.hidden)return;
     if(ymd(new Date())!==ymd(NOW)&&!ed&&$("picker").hidden){finishDelete();location.reload();return}
     // the page stays when the app is left, so what a new start did is due here too: the greeting of the hour, and filling in what is still missing
-    renderGreet();loadToday(false);maybeAutoBackup();driveSyncSoon(3000);if(Date.now()-wxTry>6e5)retryPendingWx()});
+    renderGreet();loadToday(false);checkSpace();maybeAutoBackup();driveSyncSoon(3000);if(Date.now()-wxTry>6e5)retryPendingWx()});
 
   /* ---------- closed-season reminders (Android): evening before a season starts, morning after it ends ---------- */
   const NOTIFY_KEY="fogasnaplo.notify";
@@ -5023,9 +5024,11 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     if(r&&r.ok){
       lsSet(LASTBK_KEY,Date.now());
       if(r.name){setAutoInfo({ts:Date.now(),name:r.name,photos:r.photos});if(!r.auto)toast("Mentve a mappába")}
-      else{$("backupMsg").textContent=`ZIP-mentés kész: a napló és ${r.photos} fotó.`;toast("Mentés elkészült")}
+      else{$("backupMsg").textContent=`ZIP-mentés kész és ellenőrizve: a napló és ${r.photos} fotó.`;toast("Mentés elkészült")}
+      if(r.missing)$("backupMsg").textContent=(r.name?"A mentés elkészült. ":$("backupMsg").textContent+" ")+Az(r.missing)+" kép vagy videó fájlja már nincs meg a telefonon, ezek nem kerültek a mentésbe.";
+      else if(r.name&&!r.auto)$("backupMsg").textContent=""
     }else{const msg=(r&&r.error)||"A mentés nem sikerült.";
-      if(r&&r.auto){const i=autoInfo();i.err=msg;i.failTs=Date.now();setAutoInfo(i)}else toast(msg)}
+      if(r&&r.auto){const i=autoInfo();i.err=msg;i.failTs=Date.now();setAutoInfo(i)}else {toast(msg);$("backupMsg").textContent=msg}}
     renderAutoBk();renderBkNudge();
   };
   window.__fnBackupFolder=function(r){
@@ -5047,8 +5050,15 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const move=m=>{const p={...m};if(p.src&&p.src.startsWith("file:"))p.src=r.photos+seg(p.src);if(p.thumb&&p.thumb.startsWith("file:"))p.thumb=r.thumbs+seg(p.thumb);return p};
     d.catches.forEach(c=>{if(!c)return;if(c.photo)c.photo=move(c.photo);if(Array.isArray(c.media))c.media=c.media.map(move)});
     if(Array.isArray(d.lures))d.lures.forEach(l=>{if(l&&l.photo)l.photo=move(l.photo)});
+    if(r.part)toast("Ez a mentésfájl hiányos: a napló megvan, de néhány fotó hiányozhat belőle.");
     askImport(d);
   };
+  // little room left: the app stops taking pictures at 50 MB, and below 32 MB it cannot put away the earlier states of the log
+  function checkSpace(){
+    const box=$("lowSpace");let mb=null;try{if(ANDROID&&ANDROID.freeMb)mb=ANDROID.freeMb()}catch(e){}
+    box.hidden=mb==null||mb<0||mb>=150;
+    if(!box.hidden)box.textContent="Kevés a hely a telefonon ("+mb+" MB). A naplót még menteni tudom, de új fotó, videó és a törölt fogások visszahozása hamarosan nem fog működni. Törölj a telefonról, amire nincs szükséged, de a Kapás adatait ne.";
+  }
   function renderAutoBk(){
     $("saveBtn").disabled=zipBusy;
     const box=$("autoBk");box.hidden=!hasZip();if(box.hidden)return;
@@ -5278,7 +5288,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     "A napló legutóbbi változásait a belső másolatból töltöttem vissza."),600);
   if(data.catches.length||data.species.length)mirrorNow(); // the file is behind (the app was stopped in the middle of a save) or missing (an older version)
   setTimeout(()=>migrateThumbs(()=>{sweepFiles();maybeAutoBackup();setTimeout(syncBkPhotos,3000)}),800);
-  setTimeout(retryPendingWx,1500);
+  setTimeout(retryPendingWx,1500);checkSpace();
   setTimeout(()=>{if(ANDROID&&ANDROID.checkUpdate)try{ANDROID.checkUpdate()}catch(e){}},2500);
   setTimeout(()=>loadToday(false),300);
   window.__fnReady=true; // the start got to its end (#startWarn)

@@ -154,9 +154,35 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {}
     }
 
+    /** Why Android ended the app since the last look (11+): what the crash hook cannot see. An app closed in the background for memory is normal, not noted. */
+    private void noteExits() {
+        if (Build.VERSION.SDK_INT < 30) return;
+        try {
+            long seen = prefs().getLong("exitSeen", 0), last = seen;
+            for (android.app.ApplicationExitInfo x : ((android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE)).getHistoricalProcessExitReasons(null, 0, 8)) {
+                if (x.getTimestamp() <= seen) continue;
+                last = Math.max(last, x.getTimestamp());
+                boolean used = x.getImportance() <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE;
+                String why;
+                switch (x.getReason()) {
+                    case android.app.ApplicationExitInfo.REASON_ANR: why = "nem válaszolt"; break;
+                    case android.app.ApplicationExitInfo.REASON_CRASH_NATIVE: why = "natív összeomlás"; break;
+                    case android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE: why = "nem tudott elindulni"; break;
+                    case android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE: why = "túl sok erőforrás"; break;
+                    case android.app.ApplicationExitInfo.REASON_LOW_MEMORY: why = used ? "kevés memória használat közben" : null; break;
+                    default: why = null;
+                }
+                if (why != null && seen > 0) noteCrash(this, "leállás: " + why + " (" + new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.ROOT).format(new java.util.Date(x.getTimestamp())) + ")");
+            }
+            if (seen == 0 && last == 0) last = 1;
+            if (last != seen) prefs().edit().putLong("exitSeen", last).apply();
+        } catch (Exception ignored) {}
+    }
+
     private void installCrashHook() {
         if (crashHook) return;
         crashHook = true;
+        noteExits();
         final android.content.Context app = getApplicationContext();
         final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((th, ex) -> {
@@ -827,7 +853,7 @@ public class MainActivity extends Activity {
                 JSONObject r;
                 try { r = video ? videoFrom(src) : photoFrom(src); }
                 catch (TooBig t) { r = err("A videó túl nagy (legfeljebb 200 MB)."); }
-                catch (Throwable t) { r = err(video ? "A videót nem sikerült betölteni." : "A fotót nem sikerült betölteni."); }
+                catch (Throwable t) { r = err(ZipLog.full(t) ? FULL : video ? "A videót nem sikerült betölteni." : "A fotót nem sikerült betölteni."); }
                 try { r.put("more", k < uris.size() - 1); if (!video) r.putOpt("taken", takenOf(src)); } catch (Exception ignored) {}
                 js("__fnPhoto", r);
             }
@@ -837,7 +863,7 @@ public class MainActivity extends Activity {
     private void processPhoto(StreamSource src) {
         new Thread(() -> {
             try { js("__fnPhoto", photoFrom(src)); }
-            catch (Throwable t) { js("__fnPhoto", err("A fotót nem sikerült betölteni.")); }
+            catch (Throwable t) { js("__fnPhoto", err(ZipLog.full(t) ? FULL : "A fotót nem sikerült betölteni.")); }
         }).start();
     }
 
@@ -845,7 +871,7 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             try { js("__fnPhoto", videoFrom(src)); }
             catch (TooBig t) { js("__fnPhoto", err("A videó túl nagy (legfeljebb 200 MB).")); }
-            catch (Throwable t) { js("__fnPhoto", err("A videót nem sikerült menteni.")); }
+            catch (Throwable t) { js("__fnPhoto", err(ZipLog.full(t) ? FULL : "A videót nem sikerült menteni.")); }
         }).start();
     }
 
@@ -878,6 +904,7 @@ public class MainActivity extends Activity {
         File dir = new File(getFilesDir(), "photos");
         dir.mkdirs();
         File outF = new File(dir, UUID.randomUUID().toString() + ".jpg");
+        ZipLog.room(dir);
         // on the disk before the page hears of it; a full storage is an error, not half a picture
         try (FileOutputStream os = new FileOutputStream(outF)) {
             if (!full.compress(Bitmap.CompressFormat.JPEG, 85, os)) throw new Exception("write");
@@ -902,6 +929,7 @@ public class MainActivity extends Activity {
             byte[] buf = new byte[65536];
             int n;
             while ((n = in.read(buf)) > 0) {
+                if (total >> 20 != total + n >> 20 || total == 0) ZipLog.room(dir); // at every megabyte
                 total += n;
                 if (total > max) throw new TooBig();
                 os.write(buf, 0, n);
@@ -993,22 +1021,23 @@ public class MainActivity extends Activity {
     }
 
     private void writeSaved(boolean zip, File from, Uri to) {
-        int photos = -1;
-        boolean begun = false;
+        ZipLog.Written w = null;
+        boolean begun = false, full = false;
         try {
             final String json;
-            try (InputStream in = new FileInputStream(from)) { json = readAll(in, new byte[65536]); }
+            try (InputStream in = new FileInputStream(from)) { json = ZipLog.text(in, new byte[65536]); }
             if (json.isEmpty()) throw new Exception("empty");
             begun = true;
             try (OutputStream os = emptied(to)) {
-                if (zip) photos = writeZip(os, json);
-                else { os.write(json.getBytes(StandardCharsets.UTF_8)); photos = 0; }
+                if (zip) w = ZipLog.write(os, json, getFilesDir());
+                else { os.write(json.getBytes(StandardCharsets.UTF_8)); w = new ZipLog.Written(); }
             }
-        } catch (Exception e) { photos = -1; }
+            if (zip && !whole(to, json, w)) w = null;
+        } catch (Exception e) { w = null; full = ZipLog.full(e); }
         from.delete();
-        final boolean ok = photos >= 0;
+        final boolean ok = w != null;
         if (!ok && (begun || isEmpty(to))) dropDoc(to); // half a file must not look like a backup; an earlier one chosen again and not touched yet stays
-        if (zip) js("__fnZipDone", ok ? done(null, photos, false) : err("A mentés nem sikerült."));
+        if (zip) js("__fnZipDone", ok ? done(null, w, false) : err(full ? "A mentés nem sikerült: a kiválasztott helyen nincs elég hely." : "A mentés nem sikerült. Próbáld újra, vagy válassz másik helyet."));
         else main.post(() -> Toast.makeText(this, ok ? "Mentés elkészült" : "A mentés nem sikerült", Toast.LENGTH_LONG).show());
     }
 
@@ -1342,40 +1371,22 @@ public class MainActivity extends Activity {
         return "kiválasztott mappa";
     }
 
-    /** Writes the log and every photo/thumbnail file it names (not those of deleted catches, which stay on the phone for a while); returns the number of photos. */
-    private int writeZip(OutputStream os, String json) throws Exception {
-        int photos = 0;
-        Set<String> named = LogStore.pictures(json);
-        try (ZipOutputStream z = new ZipOutputStream(os)) {
-            z.setLevel(Deflater.BEST_SPEED); // jpegs do not shrink anyway
-            z.putNextEntry(new ZipEntry("fogasnaplo.json"));
-            z.write(json.getBytes(StandardCharsets.UTF_8));
-            z.closeEntry();
-            byte[] buf = new byte[65536];
-            for (String d : new String[]{"photos", "thumbs"}) {
-                File[] fs = new File(getFilesDir(), d).listFiles();
-                if (fs == null) continue;
-                for (File f : fs) {
-                    if (!f.isFile() || !named.contains(f.getName()) || !(f.getName().endsWith(".jpg") || f.getName().endsWith(".mp4"))) continue;
-                    z.putNextEntry(new ZipEntry(d + "/" + f.getName()));
-                    try (InputStream in = new FileInputStream(f)) {
-                        int n;
-                        while ((n = in.read(buf)) > 0) z.write(buf, 0, n);
-                    }
-                    z.closeEntry();
-                    if (d.equals("photos")) photos++;
-                }
-            }
-        }
-        return photos;
+    private static final String FULL = "Nincs elég hely a telefonon. Szabadíts fel helyet, és próbáld újra.";
+
+    /** Reads a finished backup back. A storage that cannot be read back yet (some cloud folders) counts as good. */
+    private boolean whole(Uri u, String json, ZipLog.Written w) {
+        InputStream in = null;
+        try { in = getContentResolver().openInputStream(u); } catch (Exception ignored) {}
+        return in == null || ZipLog.whole(in, json, w.entries);
     }
 
-    private static JSONObject done(String name, int photos, boolean auto) {
+    private static JSONObject done(String name, ZipLog.Written w, boolean auto) {
         JSONObject o = new JSONObject();
         try {
             o.put("ok", true);
             if (name != null) o.put("name", name);
-            o.put("photos", photos);
+            o.put("photos", w.photos);
+            if (w.missing > 0) o.put("missing", w.missing);
             o.put("auto", auto);
         } catch (Exception ignored) {}
         return o;
@@ -1391,14 +1402,16 @@ public class MainActivity extends Activity {
         Uri dir = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
         final String half = name.substring(0, name.length() - 4) + HALF; // "fogasnaplo-2026-12-24-uj"
         Uri out = null;
-        int n;
+        ZipLog.Written w;
+        String why = "A mentési mappa nem érhető el. Válaszd ki újra a Mentés résznél.";
         try {
             out = DocumentsContract.createDocument(cr, dir, "application/zip", half + ".zip");
             if (out == null) throw new Exception("create");
-            try (OutputStream os = cr.openOutputStream(out, "w")) { n = writeZip(os, json); }
+            try (OutputStream os = cr.openOutputStream(out, "w")) { w = ZipLog.write(os, json, getFilesDir()); }
+            if (!whole(out, json, w)) { why = "Az elkészült mentés hibásnak bizonyult, ezért töröltem. Próbáld újra, vagy válassz másik mappát."; throw new Exception("broken"); }
         } catch (Exception e) {
             if (out != null) dropDoc(out);
-            JSONObject o = err("A mentési mappa nem érhető el. Válaszd ki újra a Mentés résznél.");
+            JSONObject o = err(ZipLog.full(e) ? "A mentési mappában nincs elég hely. Szabadíts fel helyet, vagy válassz másik mappát." : why);
             try { o.put("auto", auto); } catch (Exception ignored) {}
             js("__fnZipDone", o);
             return;
@@ -1411,7 +1424,7 @@ public class MainActivity extends Activity {
             int kept = 0;
             for (String[] b : backupsIn(tree)) if ((named && b[1].contains(HALF)) || ++kept > KEEP_BACKUPS) dropDoc(DocumentsContract.buildDocumentUriUsingTree(tree, b[0]));
         } catch (Exception ignored) {}
-        js("__fnZipDone", done(name, n, auto));
+        js("__fnZipDone", done(name, w, auto));
     }
 
     private static final String HALF = "-uj"; // in the name of a backup being written: still ours for backupsIn
@@ -1434,53 +1447,21 @@ public class MainActivity extends Activity {
 
     /** Zip backup: unpacks the photos (keeping their names). A plain .json backup works too. The page asks before merging. */
     private void readZip(Uri u) {
-        File photos = new File(getFilesDir(), "photos"), thumbs = new File(getFilesDir(), "thumbs");
-        photos.mkdirs();
-        thumbs.mkdirs();
+        boolean zip = false;
         try (java.io.BufferedInputStream in = new java.io.BufferedInputStream(getContentResolver().openInputStream(u))) {
             in.mark(8);
-            byte[] head = new byte[4];
-            int got = in.read(head);
+            zip = in.read() == 'P' && in.read() == 'K';
             in.reset();
-            String json = null;
-            if (got == 4 && head[0] == 'P' && head[1] == 'K') {
-                ZipInputStream z = new ZipInputStream(in);
-                ZipEntry e;
-                byte[] buf = new byte[65536];
-                while ((e = z.getNextEntry()) != null) {
-                    String n = e.getName();
-                    if (n.equals("fogasnaplo.json")) {
-                        json = readAll(z, buf);
-                    } else if (n.matches("(photos|thumbs)/[A-Za-z0-9-]+\\.(jpg|mp4)")) {
-                        File f = new File(n.startsWith("photos/") ? photos : thumbs, n.substring(7));
-                        if (f.exists()) continue;
-                        File tmp = new File(f.getPath() + ".tmp");
-                        try (OutputStream os = new FileOutputStream(tmp)) {
-                            int k;
-                            while ((k = z.read(buf)) > 0) os.write(buf, 0, k);
-                        }
-                        tmp.renameTo(f);
-                    }
-                }
-            } else {
-                json = readAll(in, new byte[65536]); // a .json backup: no photo files to unpack
-            }
-            if (json == null) throw new Exception("no log");
-            JSONObject o = new JSONObject();
-            o.put("json", json);
-            o.put("photos", Uri.fromFile(photos) + "/");
-            o.put("thumbs", Uri.fromFile(thumbs) + "/");
+            // a .json backup has no photo files to unpack
+            JSONObject o = zip ? ZipLog.read(in, getFilesDir()) : new JSONObject().put("json", ZipLog.text(in, new byte[65536]));
+            if (o.getString("json").isEmpty()) { js("__fnZipIn", err("Ez a fájl nem Kapás mentés.")); return; }
+            o.put("photos", Uri.fromFile(new File(getFilesDir(), "photos")) + "/");
+            o.put("thumbs", Uri.fromFile(new File(getFilesDir(), "thumbs")) + "/");
             js("__fnZipIn", o);
         } catch (Exception ex) {
-            js("__fnZipIn", err("Ez a fájl nem Kapás mentés."));
+            js("__fnZipIn", err(ZipLog.full(ex) ? "Nincs elég hely a telefonon a mentés fotóihoz. Szabadíts fel helyet, és próbáld újra. A naplód nem változott."
+                : zip ? "Ez a mentésfájl sérült vagy hiányos, nem tudom betölteni. A naplód nem változott." : "Nem tudom megnyitni ezt a fájlt. A naplód nem változott."));
         }
-    }
-
-    private static String readAll(InputStream in, byte[] buf) throws Exception {
-        ByteArrayOutputStream bo = new ByteArrayOutputStream();
-        int k;
-        while ((k = in.read(buf)) > 0 && bo.size() < 64 * 1024 * 1024) bo.write(buf, 0, k);
-        return bo.toString("UTF-8");
     }
 
     private class Bridge {
@@ -1838,6 +1819,10 @@ public class MainActivity extends Activity {
             } catch (Exception ignored) {}
             return o.toString();
         }
+
+        /** Free room on the phone, in MB. */
+        @JavascriptInterface
+        public int freeMb() { return (int) Math.min(Integer.MAX_VALUE, getFilesDir().getUsableSpace() >> 20); }
 
         /** The crash notes since the last start (and forgets them), one per line; "" when none. */
         @JavascriptInterface
