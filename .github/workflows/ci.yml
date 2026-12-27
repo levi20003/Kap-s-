@@ -2,12 +2,19 @@
 # The real build only proves it works. The phone-testable APK is a separate app (hu.fogasnaplo.app.teszt, "Kapás")
 # that installs next to the real one; its CI-only key comes from the FOGASNAPLO_TESZT_SEED passphrase (fallback: Actions cache),
 # and version.json carries its certificate digest so the app can tell a key change from a normal update.
-# The test app on the phones updates itself from the "teszt" release, so a build gets there only when every test has passed (job "kozzetetel").
+# The test app on the phones updates itself from the "teszt" release, so a build gets there only when every test has passed AND
+# somebody asked for it by hand (job "kozzetetel"): Actions → CI → Run workflow → branch fejlesztesek → tick the box. A push only tests and builds.
 name: CI
 
 on:
   push:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      kozzetetel:
+        description: Kimenjen ez a build a telefonokra? Minden telepített tesztapp magától frissül rá, és nincs visszaút.
+        type: boolean
+        default: false
 
 jobs:
   tests:
@@ -190,7 +197,8 @@ jobs:
   # stable link for the phone (no login, no zip), and what the test app's update check reads
   kozzetetel:
     needs: [tests, apk]
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/fejlesztesek' || github.ref == 'refs/heads/main')
+    # never on a push: test apps with a real log in them update themselves from this release
+    if: github.event_name == 'workflow_dispatch' && inputs.kozzetetel && github.ref == 'refs/heads/fejlesztesek'
     runs-on: ubuntu-24.04
     permissions:
       contents: write # publish the test build to the "teszt" release
