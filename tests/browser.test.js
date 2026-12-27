@@ -22,6 +22,10 @@ const seed = {species:[{id:'s1',name:'Csuka'},{id:'s2',name:'Süllő'}],
 let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails++; };
 // Statisztika is in three parts (all: Összkép, pat: Mintázatok, game: Kihívások), only the open one is drawn
 const part = async (q, k) => { await q.locator(`#statParts button[data-part="${k}"]`).click(); await q.waitForTimeout(80); };
+// a catch's own weather gets an answer; the forecast does not
+const catchWx = r => { const u = new URL(r.request().url()).searchParams; if (!u.get('start_date')) return r.abort();
+  const time = [u.get('start_date'), u.get('end_date')].flatMap(d => Array.from({ length: 24 }, (_, h) => d + 'T' + String(h).padStart(2, '0') + ':00')), fill = v => time.map(() => v);
+  return r.fulfill({ json: { hourly: { time, temperature_2m: fill(9), pressure_msl: fill(1015), wind_speed_10m: fill(10), wind_direction_10m: fill(200), wind_gusts_10m: fill(15), cloud_cover: fill(60), weather_code: fill(3), precipitation: fill(0) } } }); };
 (async () => {
   const b = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}); // PW_CHROMIUM: a preinstalled Chromium instead of the pinned one
   // reduced motion makes the checks deterministic; the motion tests ask for 'no-preference' themselves
@@ -136,14 +140,15 @@ const part = async (q, k) => { await q.locator(`#statParts button[data-part="${k
   // far down in a long list: whatever redraws it (weather arriving, a closed card, a deleted catch), the reader stays at the same row
   {
     const cx = await b.newContext({ viewport: { width: 412, height: 860 } }); await cx.route('https://**/*', r => r.abort()); const q = await cx.newPage(); q.on('pageerror', e => errs.push(e.message));
+    await cx.route('https://api.open-meteo.com/**', catchWx);
     const Y = new Date().getFullYear(), many = [];
     for (let i = 0; i < 420; i++) many.push({ id: 'm' + i, sp: i % 3 ? 's1' : 's2', at: new Date(Date.now() - 6e4 - i * 1e3).toISOString(), y: Y, l: 40 + i % 30, lure: i % 2 ? 'Wobbler' : 'Gumihal' });
     await q.addInitScript(d => { if (!localStorage.getItem('fogasnaplo.v1')) localStorage.setItem('fogasnaplo.v1', JSON.stringify(d)); }, { species: [{ id: 's1', name: 'Csuka' }, { id: 's2', name: 'Süllő' }], catches: many });
     await q.goto(PAGE);
     // the app fills in what it can by itself (up to 80 answers after a start): that must not redraw the page for each of them
     const redraws = await q.evaluate(async () => { window.__fnGo('list'); let n = 0; new MutationObserver(ms => { if (ms.some(m => m.removedNodes.length)) n++ }).observe(document.getElementById('catchList'), { childList: true });
-      const pending = () => JSON.parse(localStorage.getItem('fogasnaplo.v1')).catches.filter(c => c.wxPending).length; for (const t = performance.now(); pending() < 40 && performance.now() - t < 9000;) await new Promise(r => setTimeout(r, 50)); await new Promise(r => setTimeout(r, 1200)); return { n, pending: pending() } });
-    ok(redraws.pending === 40 && redraws.n >= 1 && redraws.n <= 6, 'háttérben kitöltött időjárás: 40 fogás válasza legfeljebb néhány újrarajzolás (' + redraws.n + ')');
+      const got = () => JSON.parse(localStorage.getItem('fogasnaplo.v1')).catches.filter(c => c.wx).length; for (const t = performance.now(); got() < 40 && performance.now() - t < 9000;) await new Promise(r => setTimeout(r, 50)); await new Promise(r => setTimeout(r, 1200)); return { n, got: got() } });
+    ok(redraws.got === 40 && redraws.n >= 1 && redraws.n <= 6, 'háttérben kitöltött időjárás: 40 fogás válasza legfeljebb néhány újrarajzolás (' + redraws.n + ')');
     const there = id => q.evaluate(id => { const r = [...document.querySelectorAll('#catchList .citem')][id]; return r ? Math.round(r.getBoundingClientRect().top) : null }, id);
     const goto = async n => { await q.waitForFunction(() => document.querySelectorAll('#catchList .citem').length >= 418); for (let k = 0; k < 3; k++) { await q.evaluate(n => document.querySelectorAll('#catchList .citem')[n].scrollIntoView({ block: 'center' }), n); await q.waitForTimeout(120) } return there(n) };
     // painted between the slices, as on a slow phone: the short first part would pull the page up
@@ -1170,13 +1175,13 @@ const part = async (q, k) => { await q.locator(`#statParts button[data-part="${k
       for (let i = 0; i < 12; i++) { const at = new Date(Date.now() - (i + 1) * 36e5); catches.push({ id: 'c' + i, sp: 's1', at: at.toISOString(), y: at.getFullYear(), lure: 'Spintail' }); }
       localStorage.setItem('fogasnaplo.v1', JSON.stringify({ species: [{ id: 's1', name: 'Balin' }], catches, lures: [{ id: 'l1', name: 'Spintail', type: 'spintail' }] })); });
     let letWx, letRiver; const wx = new Promise(r => letWx = r), river = new Promise(r => letRiver = r); // the answers come when the test lets them
-    await q.route('https://**/*', async r => { if (!r.request().url().includes('flood-api')) { await wx; return r.abort(); }
+    await q.route('https://**/*', async r => { if (!r.request().url().includes('flood-api')) { await wx; return catchWx(r); }
       await river; return r.fulfill({ contentType: 'application/json', body: JSON.stringify([{ daily: { time: ['a', 'b', 'c', 'd'], river_discharge: [5, 5, 5, 5] } }]) }); });
     const all = k => q.waitForFunction(k => JSON.parse(localStorage.getItem('fogasnaplo.v1')).catches.every(c => c[k]), k, { timeout: 15000 });
     await q.goto(PAGE); await q.evaluate(() => { window.__fnGo('more'); window.dispatchEvent(new Event('online')); window.__draws = 0;
       new MutationObserver(() => window.__draws++).observe(document.getElementById('lureBoxList'), { childList: true }); });
     await q.locator('#lureBoxList .lure-edit-btn').click(); await q.locator('#lureEditName').fill('Spin'); await q.evaluate(() => { window.__draws = 0; });
-    letWx(); await all('wxPending'); await q.waitForTimeout(900); await q.keyboard.type('tail kék');
+    letWx(); await all('wx'); await q.waitForTimeout(900); await q.keyboard.type('tail kék');
     const name = () => q.evaluate(() => { const i = document.getElementById('lureEditName'); return { v: i && i.value, on: document.activeElement === i, draws: window.__draws }; }), n1 = await name();
     ok(n1.v === 'Spintail kék' && n1.on && n1.draws === 0, 'gépelés közben érkező időjárás: a szöveg, a mező és a billentyűzet is marad (' + JSON.stringify(n1) + ')');
     await q.evaluate(() => document.activeElement.blur()); await q.waitForFunction(() => window.__draws > 0, null, { timeout: 5000 }).catch(() => {}); const n2 = await name();
@@ -1184,7 +1189,7 @@ const part = async (q, k) => { await q.locator(`#statParts button[data-part="${k
     const save = q.locator('#lureBoxList .lure-edit .btn-main'); await save.evaluate(e => e.scrollIntoView({ block: 'center' })); const r = await save.boundingBox();
     await q.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await q.mouse.down(); letRiver(); await all('water'); await q.waitForTimeout(900); await q.mouse.up(); await q.waitForTimeout(150);
     const d = await q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.v1')));
-    ok(d.lures[0].name === 'Spintail kék' && d.catches.length === 12 && d.catches.every(c => c.lure === 'Spintail kék' && c.water && c.wxPending), 'nyomva tartott gomb: a közben érkező adat nem nyeli el a koppintást, és az is megmarad');
+    ok(d.lures[0].name === 'Spintail kék' && d.catches.length === 12 && d.catches.every(c => c.lure === 'Spintail kék' && c.water && c.wx), 'nyomva tartott gomb: a közben érkező adat nem nyeli el a koppintást, és az is megmarad');
     await ctx.close();
   }
   // "Mire jó?": a lure marked for a fish comes first in the advisor for that fish, with the reason; an imported list keeps the marks
@@ -1716,6 +1721,50 @@ const part = async (q, k) => { await q.locator(`#statParts button[data-part="${k
     ok(!pt.includes('Minden fogás'), 'mintázataid: egy fajnál nincs külön „Minden fogás” sor');
     await ctx.close();
   }
+  // the daily limit for every fish of annex 9 of the decree (133/2013. VM), in pieces or in kg, and the 10 kg of the other native fish
+  {
+    const DB = ['Csuka', 'Balin', 'Süllő', 'Kősüllő', 'Márna', 'Ponty', 'Compó', 'Harcsa', 'Sebes pisztráng'], KG = ['Sügér', 'Garda', 'Domolykó', 'Jászkeszeg', 'Szilvaorrú keszeg', 'Paduc', 'Menyhal'];
+    const names = [...DB, ...KG, 'Dévérkeszeg', 'Amur'], id = n => 's' + names.indexOf(n), Y = new Date().getFullYear();
+    // cs: [name, kg, kept], caught one after the other in the morning; the new fish is of noon
+    const open = async (cs, region) => {
+      const ctx = await b.newContext({ viewport: { width: 320, height: 800 } }), q = await ctx.newPage(); q.on('pageerror', e => errs.push(e.message));
+      await q.clock.install({ time: new Date(Y, 5, 20, 12) });
+      await q.addInitScript(({ d, region }) => { if (localStorage.getItem('fogasnaplo.v1')) return; localStorage.setItem('fogasnaplo.v1', d); if (region) localStorage.setItem('fogasnaplo.region', region); }, { region,
+        d: JSON.stringify({ species: names.map((name, i) => ({ id: 's' + i, name })), catches: cs.map(([n, w, kept], i) => ({ id: 'k' + i, sp: id(n), at: new Date(Y, 5, 20, 8, i).toISOString(), y: Y, t: true, kept: kept !== false, ...(w ? { w } : {}) })) }) });
+      await q.goto(PAGE); await q.waitForTimeout(300);
+      await q.locator('.tabbar button[data-tab="list"]').click(); await q.locator('#addLater').click();
+      const note = q.locator('#sheet .fgroup', { hasText: 'A hal sorsa' }).locator('.note');
+      return { q, note, close: () => ctx.close(), pick: async (n, w) => {
+        await q.locator('#edSp').selectOption(id(n)); const el = q.locator('#sheet .chip', { hasText: 'Elvittem' }); if (!/\bsel\b/.test(await el.getAttribute('class'))) await el.click();
+        await q.locator('#edW').fill(w || ''); return (await note.isVisible()) ? { t: await note.innerText(), warn: /warn/.test(await note.getAttribute('class')), good: /good/.test(await note.getAttribute('class')) } : null; } };
+    };
+    let p, v, bad = [];
+    for (const n of DB) { p = await open([[n], [n], [n]]); v = await p.pick(n); if (!(v && v.warn && v.t.includes('Fajonként napi 3 db'))) bad.push(n); await p.close(); }
+    ok(!bad.length, 'napi korlát: a melléklet mind a 9 darabra korlátozott halánál a negyedikre szól ' + bad);
+    p = await open([['Márna'], ['Márna'], ['Compó'], ['Sebes pisztráng'], ['Csuka']]); v = await p.pick('Balin');
+    ok(v && v.warn && v.t.includes('Összesen napi 5 db'), 'napi korlát: a márna, a compó és a sebes pisztráng beleszámít a napi 5-be'); await p.close();
+
+    p = await open([]); bad = [];
+    for (const n of KG) { const a = await p.pick(n, '3'), c = await p.pick(n, '3,1'); if (!(a && a.good && c && c.warn && c.t.includes('3,1 kg') && c.t.includes('fajonként napi 3 kg') && c.t.includes('még megtarthatod'))) bad.push(n); }
+    ok(!bad.length, 'napi korlát: mind a 7 súlyra korlátozott halnál 3 kg még jó, 3,1 kg-nál szól ' + bad);
+    v = await p.pick('Sügér'); ok(v && !v.warn && !v.good && v.t.includes('Írd be a súlyt') && v.t.includes('nem tudom'), 'napi korlát: súly nélkül nem állítja, hogy belefér');
+    ok(await p.pick('Amur', '20') === null, 'napi korlát: nem őshonos halra nem szól');
+    v = await p.pick('Dévérkeszeg', '9'); const w2 = await p.pick('Dévérkeszeg', '10,5');
+    ok(v && v.good && !v.t.includes('3 kg') && w2.warn && w2.t.includes('összesen napi 10 kg'), 'napi korlát: a többi őshonos hal együtt 10 kg');
+    await p.q.locator('#sheet .chip', { hasText: 'Visszaengedtem' }).click(); ok(!(await p.note.isVisible()), 'napi korlát: visszaengedett halra nem szól');
+    ok(await p.q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'napi korlát: 320 px-en nincs vízszintes túlcsordulás'); await p.close();
+
+    // the fish that steps over may be kept, the next may not; released fish and fish of unknown weight
+    p = await open([['Sügér', 1.6], ['Sügér', 1.6]]); v = await p.pick('Domolykó', '0,5'); ok(v && v.warn && v.t.includes('már átlépted'), 'napi korlát: az átlépés után aznap más ilyen halra is szól');
+    v = await p.pick('Csuka', '2'); ok(v && v.good, 'napi korlát: a súlykeret átlépése a csukát nem érinti'); await p.close();
+    p = await open([['Sügér', 1.6], ['Sügér', 5, false]]); v = await p.pick('Sügér', '0,5'); ok(v && v.good && v.t.includes('2,1 kg'), 'napi korlát: a visszaengedett hal súlya nem számít'); await p.close();
+    p = await open([['Sügér']]); v = await p.pick('Sügér', '0,5'); ok(v && !v.good && v.t.includes('1 aznap elvitt halnál nincs súly'), 'napi korlát: a korábbi, súly nélküli halat jelzi');
+    await p.q.locator('#sheet .btn-main').click(); await p.q.waitForTimeout(200);
+    ok(await p.q.evaluate(() => { const c = JSON.parse(localStorage.getItem('fogasnaplo.v1')).catches; return c.length === 2 && c.some(x => x.w === 0.5 && x.kept === true); }), 'napi korlát: a figyelmeztetés nem akadályozza a mentést'); await p.close();
+    p = await open([], 'duna'); v = await p.pick('Dévérkeszeg', '7,5'); const w3 = await p.pick('Dévérkeszeg', '7');
+    ok(v && v.warn && v.t.includes('összesen napi 7 kg') && w3.good, 'napi korlát: a Dunán 7 kg'); await p.close();
+  }
+
   // the official catch log: kept fish by day, place (water code), species; unmarked catches; copy; hand-in reminder
   {
     const ctx = await b.newContext({ viewport: { width: 360, height: 800 } }); const q = await ctx.newPage(); q.on('pageerror', e => errs.push(e.message));

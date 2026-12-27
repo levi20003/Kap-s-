@@ -48,7 +48,11 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 ## Működés, amire figyelni kell
 
 - A Leaflet (`lib/leaflet.js`) nincs a `<head>`-ben: `withLeaflet(cb)` tölti be, amikor először kell térkép. Új térképes kód is ezen át menjen.
-- Hálózati kérés `fetchT(url, ms)`-sel (15 mp időkorlát), ne nyers `fetch`-csel.
+- Hálózati kérés `fetchT(url, ms)`-sel (15 mp időkorlát, a válasz törzsére is), ne nyers `fetch`-csel. Hiba: `e.net` = nem jött válasz, `http <kód>` = a szolgáltató
+  utasított el (`answered(e)`); a felület csak az elsőnél írjon „Nincs internet”-et. A hiányzó adatok pótlása (`retryPendingWx`: időjárás, víz, üres napok) részenként az
+  első ilyen hibánál megáll, elutasítás (429/5xx) után 10–160 percet vár.
+- Ha a fő szkript nem jut a végére (`__fnReady`; pl. elavult WebView), a `<head>` szkriptje kiírja a teendőt (`#startWarn`). A kódban ne legyen `??`, `?.`, `||=`, `replaceAll`:
+  a régi WebView az egész szkriptet elutasítaná. Teszt: `halozat.test.js`.
 - **Tizedes mező**: `decField` + `toNum` (szövegmező számbillentyűzettel), ne `type=number`: angol nyelvű telefonon az eldobja a vesszőt, a 2,4 kg-ból 24 lett.
 - Ha az app napváltás után jön előtérbe (és nincs nyitva szerkesztő), újratölti magát, hogy a dátumok és a tilalmi címkék frissek legyenek.
   Más visszatéréskor a lap marad: a köszöntés, az időjárás (45 perc után) és 10 percenként a hiányzó időjárás-adatok (`retryPendingWx`) frissülnek.
@@ -399,7 +403,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   a legújabb fotókról, amennyi a 22 MB-os keretbe fér a többi adat mellett (`syncBackupPhotos`, JS: `syncBkPhotos`, mentés után 8 mp-cel és induláskor;
   állapot: `__fnBkPhotos` → Profil `#gbkInfo`). Videó nem. Induláskor `restoreBackupPhotos` a hiányzó `photos/<név>`-t a másolatból pótolja
   (`.tmp` néven másol, csak a kész kép kapja meg a nevét).
-- **Mentés-emlékeztető** (Kezdőlap `#bkNudge`, `renderBkNudge`, `backupState`): 3+ fogásnál, ha nincs heti mappás mentés és 30 napja nem volt kézi
+- **Mentés-emlékeztető** (Kezdőlap `#bkNudge`, `renderBkNudge`, `backupState`): 3+ fogásnál, ha 30 napja nem készült el mentés (sem mappába, sem kézzel; a kiválasztott mappa önmagában nem számít)
   (`fogasnaplo.lastbk`); „Később” 14 napra (`fogasnaplo.bknudge`). Üres naplónál a Kezdőlap „Visszaállítás mentésből” kártyát mutat.
 - Induláskor `sweepFiles` → `ANDROID.cleanup` → `LogStore.sweep` törli a naplóban nem szereplő fotókat (1 óra türelmi idővel), üres naplónál nem fut; amit a napló
   bármelyik mentett példánya említ, azt nem, régi lap kérésére pedig semmit.
@@ -408,7 +412,9 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   (mappa) a háttérben megy, a Profilon csak állapotsor és „Másik mappa” / „Kikapcsolás”.
 - Mentésfájl (`version: 2`): az előnézetek beágyazva (data url). Visszatöltés = összefésülés megerősítés után, meglévő fogást nem ír felül.
 - Fogás `kept`: `true` = elvitt, `false` = visszaengedett, hiányzik = nincs megadva. A napi darabszám-figyelmeztetés (`LIMITS`, `LIMITED`, `limitVerdict`)
-  csak az elvitt halakat számolja: fajonként 3, összesen 5 db (Duna: 2 / 4). Csak figyelmeztet, nem tilt.
+  csak az elvitt halakat számolja: fajonként 3, összesen 5 db (Duna: 2 / 4), a rendelet 9. melléklete szerinti 9 halra. Súlykorlát (`kgVerdict`): `KG_LIMITED`
+  (sügér, garda, domolykó, jász, szilvaorrú, paduc, menyhal) fajonként 3 kg, ezek és a `KG_OTHER` együtt 10 kg (Duna: 7). Aki egy hallal átlépi, azt még megtarthatja
+  (28. § (13)), utána aznap többet nem. Hiányzó súlynál az app azt írja, hogy nem tudja. Nem őshonos vagy ismeretlen nevű halra nem szól. Csak figyelmeztet, nem tilt.
 - ZIP-mentés (Android): ZIP = `fogasnaplo.json` (a napló `file://` uri-kkal) + `photos/` + `thumbs/`. Visszatöltéskor a fotók a saját nevükkel
   kicsomagolódnak, a JS átírja az uri-kat az új telefon mappáira, és az összefésülés ugyanúgy megerősítést kér.
 - Heti automatikus mentés: a mappa SAF tree uri-ja a `SharedPreferences`-ben (`backupTree`), állapot a `fogasnaplo.autobackup` kulcsban.

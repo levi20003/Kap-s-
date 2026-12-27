@@ -16,7 +16,11 @@
     localStorage.setItem(K,JSON.stringify(l.slice(-20)))}catch(e){}}
   window.__fnLogError=add;
   addEventListener("error",function(e){if(e&&e.message)add(e.message,(e.filename||"").split("/").pop()+":"+(e.lineno||0)+":"+(e.colno||0))});
-  addEventListener("unhandledrejection",function(e){var r=e&&e.reason;add("Promise: "+(r&&(r.message||r)),"")})})();
+  addEventListener("unhandledrejection",function(e){var r=e&&e.reason;add("Promise: "+(r&&(r.message||r)),"")});
+  // written so that an old WebView understands it: if the main script did not run to its end, say so instead of leaving a dead page
+  addEventListener("load",function(){var w=document.getElementById("startWarn");if(!w||window.__fnReady)return;w.hidden=false;
+    if(!window.__fnBegan)["tab-home","fab","yearbar"].forEach(function(i){var x=document.getElementById(i);if(x)x.style.display="none"})}); // nothing ran: an empty Kezdőlap would show 0 catches
+  if(!Array.prototype.flatMap)Object.defineProperty(Array.prototype,"flatMap",{value:function(f,t){return Array.prototype.concat.apply([],this.map(f,t))},writable:true,configurable:true})})();
 // theme before the first paint: the user's choice, else the phone's dark/light mode
 (function(){var t="auto",n=true;try{t=localStorage.getItem("fogasnaplo.theme")||"auto"}catch(e){}
   try{var A=window.FogasnaploAndroid;n=A&&A.isNight?A.isNight():matchMedia("(prefers-color-scheme: dark)").matches}catch(e){}
@@ -735,6 +739,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       </button>
     </div>
   </header>
+  <p class="note closed" id="startWarn" role="alert" hidden>Az app nem tudott rendesen elindulni. Frissítsd a Play Áruházban az „Android System WebView” és a Chrome alkalmazást, majd nyisd meg újra a Kapást. Ne töröld az appot és az adatait: a naplód a telefonon van.</p>
   <p class="note closed" id="saveWarn" role="alert" hidden>A telefon nem engedi menteni a naplót, megtelt a tárhely. A legutóbbi változások újraindításkor elveszhetnek. Készíts mentést: Profil → Biztonsági mentés.</p>
   <section class="bknudge" id="hurtBox" role="alert" hidden></section>
   <div class="autobk" id="updBar" role="status" hidden></div>
@@ -999,7 +1004,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
         <div class="backup"><button class="btn-ghost" id="feedbackBtn" type="button">Visszajelzés küldése</button></div>
         <p class="hint">A levélben automatikusan szerepel az app verziója, a képernyőméret, a telefon típusa és az app utolsó hibaüzenetei (ha voltak). A naplód, a helyed és a fotóid nincsenek benne. A levelet elküldés előtt látod.</p>
         <details class="more"><summary>Honnan jönnek a tilalmi idők és korlátok?</summary>
-          <p class="hint">Az országos szabályok (133/2013. VM rendelet), évente a rendelet szerint hétvégéhez és ünnepnaphoz igazítva; Duna és Tisza esetén az egységes vízterületi szabályokkal. Napi darabszám az elvitt halakra: csukából, balinból, süllőből, kősüllőből, pontyból és harcsából fajonként 3, összesen 5 db (Dunán 2 és 4). A helyi horgászrend ettől szigorúbb lehet, mindig azt nézd meg a jegyeden.</p>
+          <p class="hint">Az országos szabályok (133/2013. VM rendelet), évente a rendelet szerint hétvégéhez és ünnepnaphoz igazítva; Duna és Tisza esetén az egységes vízterületi szabályokkal. Napi korlát az elvitt halakra: csukából, balinból, süllőből, kősüllőből, márnából, pontyból, compóból, harcsából és sebes pisztrángból fajonként 3, összesen 5 db (Dunán 2 és 4); sügérből, gardából, domolykóból, jászkeszegből, szilvaorrú keszegből, paducból és menyhalból fajonként 3 kg; a darabra nem korlátozott őshonos halakból együtt 10 kg (Dunán 7). A helyi horgászrend ettől szigorúbb lehet, mindig azt nézd meg a jegyeden.</p>
         </details>
       </div>
     </section>
@@ -1057,14 +1062,20 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     tisza:{"ponty":{min:35,max:70},"fogassüllő":{min:40,max:70},"csuka":{min:40,max:70},"harcsa":{extraClosed:[[12,1,2,29]],extraNote:"elviteli tilalom"}}
   };
   const ALIAS={"süllő":"fogassüllő","pisztráng":"sebes pisztráng","sebespisztráng":"sebes pisztráng","jász":"jászkeszeg"};
-  // daily catch limit for kept fish: per species and in total, over the species below (local rules can be stricter)
-  const LIMITED=new Set(["csuka","balin","fogassüllő","kősüllő","ponty","harcsa"]);
-  const LIMITS={orszagos:{per:3,total:5},tisza:{per:3,total:5},duna:{per:2,total:4}};
+  // daily limit for kept fish, from annex 9 and 28. § (10)-(13) of the decree; local rules can be stricter (the Danube's are: per, total and kg)
+  // in pieces: per species and in total, over these species
+  const LIMITED=new Set(["csuka","balin","fogassüllő","kősüllő","márna","ponty","compó","harcsa","sebes pisztráng"]);
+  // in weight: every other native fish together (kg), and of these seven each (kgPer)
+  const KG_LIMITED=new Set(["sügér","garda","domolykó","jászkeszeg","szilvaorrú keszeg","paduc","menyhal"]);
+  const KG_OTHER=new Set(["angolna","bodorka","vörösszárnyú keszeg","küsz","karikakeszeg","dévérkeszeg","laposkeszeg","bagolykeszeg","keszeg"]);
+  const KG_ALIAS={"dévér":"dévérkeszeg","karika keszeg":"karikakeszeg","vörösszárnyú":"vörösszárnyú keszeg","szilvaorrú":"szilvaorrú keszeg"};
+  const LIMITS={orszagos:{per:3,total:5,kgPer:3,kg:10},tisza:{per:3,total:5,kgPer:3,kg:10},duna:{per:2,total:4,kgPer:3,kg:7}};
   const COMMON=["Csuka","Süllő","Balin","Sügér","Harcsa","Domolykó","Kősüllő","Jászkeszeg","Sebes pisztráng","Fekete sügér"];
   const LURES=["Wobbler","Gumihal","Támolygó","Körforgó","Twister","Spinnerbait","Popper","Jig"];
   const HU_CENTER=[47.16,19.5];
 
   const ANDROID=window.FogasnaploAndroid||null;
+  window.__fnBegan=true;
   const NOW=new Date(),NOW_Y=NOW.getFullYear();
   const state={species:[],catches:[],year:NOW_Y,tab:"home",edit:false,confirmId:null,region:"orszagos",filterSp:null,q:"",month:null,part:"all"};
   try{const r=localStorage.getItem("fogasnaplo.region");if(r==="orszagos"||OVERRIDES[r])state.region=r}catch(e){}
@@ -1100,7 +1111,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   function ruleFor(name){
     let k=norm(name);k=ALIAS[k]||k;const base=RULES[k];if(!base)return null;
     const ov=(OVERRIDES[state.region]||{})[k]||{};
-    const r={min:ov.min??base.min,max:ov.max,periods:base.closed.map(p=>({p,note:"tilalmi idő",shift:true}))};
+    const r={min:ov.min!=null?ov.min:base.min,max:ov.max,periods:base.closed.map(p=>({p,note:"tilalmi idő",shift:true}))};
     (ov.extraClosed||[]).forEach(p=>r.periods.push({p,note:ov.extraNote,shift:false}));return r;
   }
   /* ---------- calendar: closed seasons of a given year ---------- */
@@ -1145,12 +1156,28 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   // kept, limited fish on the day of `at`, leaving out catch `skipId`
   const keptLimitedOn=(at,skipId)=>{const day=ymd(new Date(at));return state.catches.filter(c=>c.id!==skipId&&c.kept===true&&ymd(new Date(c.at))===day&&limitKey(spName(c.sp)))};
   function limitVerdict(d,id){
-    if(d.kept!==true)return null;const name=spName(d.sp),k=limitKey(name);if(!k)return null;
+    if(d.kept!==true)return null;const name=spName(d.sp),k=limitKey(name);if(!k)return kgVerdict(d,id);
     const L=LIMITS[state.region]||LIMITS.orszagos,others=keptLimitedOn(d.at,id);
     const same=others.filter(c=>limitKey(spName(c.sp))===k).length+1,total=others.length+1;
     if(same>L.per)return{cls:"warn",text:`Ezzel ${same} db ${name.toLocaleLowerCase("hu")} lenne aznap elvive. Fajonként napi ${L.per} db vihető el.`};
     if(total>L.total)return{cls:"warn",text:`Ezzel ${total} korlátozott halat vinnél el aznap. Összesen napi ${L.total} db vihető el.`};
     return{cls:"good",text:`Aznap elvitt korlátozott hal: ${total}/${L.total} db (${name}: ${same}/${L.per}).`};
+  }
+  const kgKey=name=>{let k=norm(name);k=ALIAS[k]||KG_ALIAS[k]||k;return KG_LIMITED.has(k)||KG_OTHER.has(k)?k:null};
+  // the limit in weight: the fish that steps over it may still be kept, but none after it that day (28. § (13)). Without a weight the app cannot tell, and says so.
+  function kgVerdict(d,id){
+    const name=spName(d.sp),k=kgKey(name);if(!k)return null;
+    const L=LIMITS[state.region]||LIMITS.orszagos,day=ymd(new Date(d.at)),low=name.toLocaleLowerCase("hu"),each=KG_LIMITED.has(k),r2=v=>Math.round(v*100)/100;
+    const others=state.catches.filter(c=>c.id!==id&&c.kept===true&&ymd(new Date(c.at))===day&&kgKey(spName(c.sp)));
+    const sum=(cs,key)=>r2(cs.reduce((a,c)=>a+(!key||kgKey(spName(c.sp))===key?c.w||0:0),0));
+    const before=others.filter(c=>c.at<=d.at),full=sum(before)>L.kg?`összesen napi ${L.kg} kg`:[...KG_LIMITED].some(x=>sum(before,x)>L.kgPer)?`fajonként napi ${L.kgPer} kg`:null;
+    if(full)return{cls:"warn",text:`Aznap már átlépted a súlykeretet (${full}). Csukán, süllőn és a többi darabra korlátozott halon kívül aznap több őshonos hal nem vihető el.`};
+    const all=others.concat(d),mine=sum(all,k),total=sum(all),over=each&&mine>L.kgPer?`Ezzel ${kg(mine)} ${low} lenne aznap elvive, fajonként napi ${L.kgPer} kg vihető el.`:
+      total>L.kg?`Ezzel ${kg(total)} lenne aznap a darabra nem korlátozott őshonos halakból, összesen napi ${L.kg} kg vihető el.`:null;
+    if(over)return{cls:"warn",text:over+" Azt a halat, amelyikkel átléped, még megtarthatod, utána aznap darabra nem korlátozott őshonos halat már nem vihetsz el."};
+    const lim=(each?`${low} ${L.kgPer} kg, `:"")+`a darabra nem korlátozott őshonos halak együtt ${L.kg} kg`,noW=all.filter(c=>!c.w).length;
+    if(noW)return{cls:"",text:`Napi korlát: ${lim}. ${d.w?noW+" aznap elvitt halnál nincs súly":"Írd be a súlyt"}, enélkül nem tudom, belefér-e.`};
+    return{cls:"good",text:`Aznap elvitt ${each?`${low}: ${kg(mine)} a napi ${L.kgPer} kg-ból, a`:"a"} darabra nem korlátozott őshonos halakból együtt: ${kg(total)} a napi ${L.kg} kg-ból.`};
   }
   function sizeVerdict(rule,l){
     if(!rule||!l)return null;
@@ -1754,7 +1781,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       const url="https://api.open-meteo.com/v1/forecast?latitude="+top.map(s=>s.lat.toFixed(3)).join(",")+"&longitude="+top.map(s=>s.lng.toFixed(3)).join(",")+
         "&hourly=temperature_2m,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,weather_code,precipitation"+
         "&daily=sunrise,sunset&past_days=1&forecast_days=7&timezone=auto&wind_speed_unit=kmh";
-      const r=await fetchT(url);if(!r.ok)throw new Error("http");let j=await r.json();if(!Array.isArray(j))j=[j];
+      const r=await fetchT(url);if(!r.ok)throw new Error("http "+r.status);let j=await r.json();if(!Array.isArray(j))j=[j];
       const spots=top.map((s,k)=>({name:s.name,lat:s.lat,lng:s.lng,h:j[k]&&j[k].hourly,d:j[k]&&j[k].daily,water:null})).filter(x=>x.h&&x.h.time&&x.d);
       for(const sp of spots){try{const d=await floodNear(sp.lat,sp.lng,"past_days=4&forecast_days=7");sp.water={time:d.time,q:d.river_discharge}}catch(e){}}
       spotWx={sig,fetched:Date.now(),day:ymd(new Date()),spots};try{localStorage.setItem(SPOT_WX_KEY,JSON.stringify(spotWx))}catch(e){}
@@ -1860,11 +1887,11 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   function blankDays(){const L=tripList().filter(t=>t.none&&t.end);if(!L.length)return[];
     const have=catchDays();return L.map(blankView).filter(b=>!have.has(b.day)&&have.add(b.day))} // two phones may both have written the same day: it counts once
   async function ensureBlank(id){ // its weather and river, the same way as for a catch
-    const get=()=>{const t=tripList().find(x=>x.id===id);return t&&t.none?blankView(t):null};
+    const get=()=>{const t=tripList().find(x=>x.id===id);return t&&t.none?blankView(t):null};let bad;
     if(!get()||wxBusy.has(id))return;wxBusy.add(id);
     for(const [k,key,load] of [["wx",wxKey,fetchWx],["water",waterKey,fetchWater]])try{const x=get(),w0=x&&key(x);if(!w0||(x[k]&&x[k].key===w0))continue;
-      const w=await load(x),now=get();if(w&&now&&key(now)===w0)store.updateTrip(id,{[k]:w},"again")}catch(e){}
-    wxBusy.delete(id);
+      const w=await load(x),now=get();if(w&&now&&key(now)===w0)store.updateTrip(id,{[k]:w},"again")}catch(e){bad=bad||e}
+    wxBusy.delete(id);return bad;
   }
   function openBlank(){noAgain();$("quickWrap").hidden=false;document.body.style.overflow="hidden";renderBlank({day:ymd(new Date()),place:null,err:""})}
   function renderBlank(B){
@@ -2355,9 +2382,10 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const mkNum=(id,label,ph,key)=>{const f=el("div","field");const lb=el("label",null,label);lb.htmlFor=id;const i=document.createElement("input");decField(i,d[key]);i.id=id;i.placeholder=ph;i.className="inp";f.append(lb,i);fs.append(f);return i};
     const wIn=mkNum("edW","Súly (kg)","pl. 2,4","w");const lIn=mkNum("edL","Hossz (cm)",rule?`min. ${rule.min}`:"pl. 55","l");
     gS.append(fs);const verdict=el("p","note");verdict.hidden=true;gS.append(verdict);
+    let upK=()=>{};   // the daily limit in weight follows what is being typed
     const upS=()=>{const w=toNum(wIn.value),l=toNum(lIn.value);
       if(w>0)d.w=Math.round(w*100)/100;else delete d.w;if(l>0)d.l=Math.round(l);else delete d.l;
-      const v=sizeVerdict(rule,d.l);if(v){verdict.className="note "+v.cls;verdict.textContent=v.text;verdict.hidden=false}else verdict.hidden=true};
+      const v=sizeVerdict(rule,d.l);if(v){verdict.className="note "+v.cls;verdict.textContent=v.text;verdict.hidden=false}else verdict.hidden=true;upK()};
     wIn.oninput=upS;lIn.oninput=upS;upS();sh.append(gS);
 
     // kept or released
@@ -2366,7 +2394,8 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     [[true,"Elvittem"],[false,"Visszaengedtem"]].forEach(([v,l])=>{const b=el("button","chip solid"+(d.kept===v?" sel":""),l);b.type="button";
       b.onclick=()=>{if(d.kept===v)delete d.kept;else d.kept=v;renderSheet()};kc.append(b)});
     gK.append(kc);
-    const lv=limitVerdict(d,ed.mode==="edit"?ed.id:null);if(lv)gK.append(el("p","note "+lv.cls,lv.text));
+    const lp=el("p","note");gK.append(lp);
+    upK=()=>{const lv=limitVerdict(d,ed.mode==="edit"?ed.id:null);lp.hidden=!lv;lp.className="note"+(lv&&lv.cls?" "+lv.cls:"");lp.textContent=lv?lv.text:""};upK();
     sh.append(gK);
 
     // lure
@@ -3667,7 +3696,9 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   const trendOf=dp=>dp==null?null:dp>=1?"up":dp<=-1?"down":"flat";
   const TREND_TXT={up:"emelkedő",down:"csökkenő",flat:"stabil"};
   async function fetchT(url,ms){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),ms||15000);
-    try{return await fetch(url,{signal:ac.signal})}finally{clearTimeout(t)}}
+    try{const r=await fetch(url,{signal:ac.signal}),x=await r.text();return{ok:r.ok,status:r.status,json:()=>JSON.parse(x)}}catch(e){const n=new Error("net");n.net=true;throw n}finally{clearTimeout(t)}} // the limit covers the body too
+  // did the service answer, only not with the data? (then it is not the internet that is missing)
+  const answered=e=>e instanceof SyntaxError||/^(http|shape)/.test(e&&e.message);
   async function fetchWx(c){
     const co=wxCoords(c);if(!co)return null;
     const d=new Date(c.at),day=ymd(d);const prev=new Date(d);prev.setDate(prev.getDate()-1);
@@ -3695,18 +3726,28 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     try{const wx=await fetchWx(c);const cur=data.catches.find(x=>x.id===id);
       if(cur&&wxKey(cur)===key){store.updateCatch(id,{wx,wxPending:false},"again");if(ed&&ed.id===id){ed.draft.wx=wx;ed.draft.wxPending=false;softRefresh()}}}
     catch(e){const cur=data.catches.find(x=>x.id===id);if(cur&&!cur.wxPending){store.updateCatch(id,{wxPending:true},"again")}
-      if(ed&&ed.id===id){ed.draft.wxPending=true;softRefresh()}}
+      if(ed&&ed.id===id){ed.draft.wxPending=true;softRefresh()}return e}
     finally{wxBusy.delete(id)}
   }
   let wxTry=0; // when the last round began; 0 while none has
+  let wxRun=false,wxMore=false,wxHold=0,wxFails=0;
+  // One round for what is missing: weather, river, blank days. Each part stops at the first sign that the rest would fail too: no connection, or the
+  // service refuses (429: too many requests, 5xx). After a refusal the next round waits 10, 20, 40… minutes (at most 160).
   async function retryPendingWx(){
-    wxTry=Date.now();
-    // newest first; old catches without weather get it from the archive, a few dozen per start
-    const todo=data.catches.filter(c=>c.wxPending||!c.wx||c.wx.key!==wxKey(c)).sort((a,b)=>a.at<b.at?1:-1);
-    for(const c of todo.slice(0,40))await ensureWx(c.id);
-    const wtodo=data.catches.filter(c=>!c.water||c.water.key!==waterKey(c)).sort((a,b)=>a.at<b.at?1:-1);
-    for(const c of wtodo.slice(0,40))await ensureWater(c.id);
-    for(const b of blankDays().filter(b=>!b.wx||b.wx.key!==wxKey(b)||!b.water||b.water.key!==waterKey(b)).slice(-10))await ensureBlank(b.id);
+    if(wxRun){wxMore=true;return}
+    if(Date.now()<wxHold)return;
+    wxRun=true;wxTry=Date.now();let refused=false;
+    const part=async(ids,get)=>{for(const id of ids){const e=await get(id);if(!e)continue;
+      if(e instanceof SyntaxError||/^http (429|5)/.test(e.message)){refused=true;return}
+      if(e.net)return}}; // any other error is about that one record
+    try{
+      // newest first; old catches without weather get it from the archive, a few dozen per start
+      const newest=(a,b)=>a.at<b.at?1:-1,ids=l=>l.map(x=>x.id);
+      await part(ids(data.catches.filter(c=>c.wxPending||!c.wx||c.wx.key!==wxKey(c)).sort(newest).slice(0,40)),ensureWx);
+      await part(ids(data.catches.filter(c=>!c.water||c.water.key!==waterKey(c)).sort(newest).slice(0,40)),ensureWater);
+      await part(ids(blankDays().filter(b=>!b.wx||b.wx.key!==wxKey(b)||!b.water||b.water.key!==waterKey(b)).slice(-10)),ensureBlank);
+      if(refused)wxHold=Date.now()+Math.min(160,10*2**wxFails++)*6e4;else wxFails=0;
+    }finally{wxRun=false;if(wxMore){wxMore=false;retryPendingWx()}}
   }
   window.addEventListener("online",()=>retryPendingWx());
   /* ---------- river discharge (Open-Meteo Flood API, GloFAS model, m³/s): for anglers the trend matters, not the number ---------- */
@@ -3722,7 +3763,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   async function floodNear(lat,lng,query){
     const la=[],lo=[];[-.05,0,.05].forEach(dy=>[-.05,0,.05].forEach(dx=>{la.push((lat+dy).toFixed(3));lo.push((lng+dx).toFixed(3))}));
     const r=await fetchT(FLOOD+"?latitude="+la.join(",")+"&longitude="+lo.join(",")+"&daily=river_discharge&"+query);
-    if(!r.ok)throw new Error("http");const j=await r.json();
+    if(!r.ok)throw new Error("http "+r.status);const j=await r.json();
     const all=(Array.isArray(j)?j:[j]).map(x=>x&&x.daily).filter(d=>d&&d.time&&Array.isArray(d.river_discharge));
     if(!all.length)throw new Error("shape");
     const size=d=>d.river_discharge.reduce((a,v)=>a+(v||0),0);
@@ -3762,7 +3803,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const day=new Date(c.at);if(day>Date.now()+864e5)return;
     waterBusyIds.add(id);
     try{const w=await fetchWater(c),cur=data.catches.find(x=>x.id===id);if(cur&&waterKey(cur)===key)store.updateCatch(id,{water:w},"again");
-    }catch(e){}finally{waterBusyIds.delete(id)}
+    }catch(e){return e}finally{waterBusyIds.delete(id)}
   }
   const catchWater=c=>c.water&&!c.water.none&&c.water.key===waterKey(c)?c.water:null;
 
@@ -3789,7 +3830,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const dk=wxKey(d);
     if(d.wx&&d.wx.key===dk)gW.append(wxCard(d.wx));
     else if(!dk)gW.append(el("div","wx-state",ed.locating?"Helymeghatározás az időjáráshoz…":"Adj meg helyet, és automatikusan hozzáadom az akkori időjárást."));
-    else if(ed.mode==="edit"&&d.wxPending&&!wxBusy.has(ed.id))gW.append(el("div","wx-state","Nincs internet. Amint lesz, magától letölti."));
+    else if(ed.mode==="edit"&&!wxBusy.has(ed.id))gW.append(el("div","wx-state","Még nincs meg az időjárás. Az app magától letölti, amint tudja."));
     else gW.append(el("div","wx-state",ed.mode==="edit"?"Időjárás letöltése…":"Mentés után letöltöm az akkori időjárást."));
     return gW;
   }
@@ -3817,10 +3858,11 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
         "&hourly=temperature_2m,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,weather_code,precipitation,precipitation_probability"+
         "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant,sunrise,sunset"+
         "&past_days=1&forecast_days=7&timezone=auto&wind_speed_unit=kmh";
-      const r=await fetchT(url);if(!r.ok)throw new Error("http");const j=await r.json();if(!j.hourly||!j.hourly.time||!j.daily||!j.daily.time)throw new Error("shape");
+      const r=await fetchT(url);if(!r.ok)throw new Error("http "+r.status);const j=await r.json();if(!j.hourly||!j.hourly.time||!j.daily||!j.daily.time)throw new Error("shape");
       today.data={fetched:Date.now(),lat:loc.lat,lng:loc.lng,h:j.hourly,d:j.daily};
       try{localStorage.setItem("fogasnaplo.today",JSON.stringify(today.data))}catch(e){}
-    }catch(e){today.err=today.data?"Nincs internet, a legutóbbi adatot látod.":"Nincs internet. Ha lesz kapcsolat, magától betöltöm."}
+    }catch(e){const there=answered(e);
+      today.err=(there?"Az időjárás-szolgáltatás most nem ad adatot":"Nincs internet")+(today.data?", a legutóbbi adatot látod.":there?". Később újra megpróbálom.":". Ha lesz kapcsolat, magától betöltöm.")}
     today.loading=false;renderToday();loadWater(force);
     if(state.tab==="home"&&state.year===NOW_Y){renderDayTop();renderMire();renderPlan()}
   }
@@ -4001,9 +4043,9 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     box.append(res);
     f.onsubmit=async e=>{e.preventDefault();const q=inp.value.trim();if(q.length<2)return;wxPick={q,msg:"Keresés…"};renderToday();
       try{const r=await fetchT("https://geocoding-api.open-meteo.com/v1/search?count=6&language=hu&format=json&name="+encodeURIComponent(q));
-        if(!r.ok)throw new Error("http");const j=await r.json();const rs=(j.results||[]).sort((a,b)=>(b.country_code==="HU")-(a.country_code==="HU"));
+        if(!r.ok)throw new Error("http "+r.status);const j=await r.json();const rs=(j.results||[]).sort((a,b)=>(b.country_code==="HU")-(a.country_code==="HU"));
         wxPick={q,results:rs,msg:rs.length?null:"Nem találtam ilyen települést."}}
-      catch(e){wxPick={q,msg:"Nincs internet, most nem tudok keresni."}}
+      catch(e){wxPick={q,msg:(answered(e)?"A helykereső most nem válaszol":"Nincs internet")+", most nem tudok keresni."}}
       if(wxPick)renderToday();
       const i2=document.querySelector("#today .wxsearch input");if(i2&&!(wxPick.results||[]).length)i2.focus()};
     setTimeout(()=>{if(!wxPick.results&&!wxPick.msg)inp.focus()},0);
@@ -5018,6 +5060,8 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const txt=zipBusy?`Mentés folyamatban ide: ${f}…`:i.err?`Az utolsó automatikus mentés nem sikerült. ${i.err}`:
       i.ts?`Hetente automatikus mentés ide: ${f}. Utoljára: ${fmtDate(new Date(i.ts).toISOString())}, ${i.photos} fotóval.`:`Hetente automatikus mentés ide: ${f}.`;
     box.append(el("span",i.err&&!zipBusy?"err":null,txt));
+    if(!zipBusy&&!i.err&&!i.ts)box.append(el("span",null,"Még nem készült el mentés."));
+    if(!gAcct().email)box.append(el("span",null,"Ha ez a mappa a telefonon van, a telefon elvesztésekor a mentés is elvész. Időnként másold át máshová."));
     btn("no","Másik mappa",()=>ANDROID.pickBackupFolder());
     btn("no","Kikapcsolás",()=>{ANDROID.clearBackupFolder();setAutoInfo({});renderAutoBk()});
   }
@@ -5028,22 +5072,24 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   function backupState(){
     const g=gInfo();if(gAcct().email&&g.ts&&Date.now()-g.ts<14*864e5&&g.state!=="error"&&g.state!=="remote")return{ok:true,google:true,last:g.ts};
     const auto=hasZip()&&ANDROID.backupFolder()?autoInfo():null,last=Math.max(lsNum(LASTBK_KEY),auto&&auto.ts||0);
-    if(auto&&!auto.err)return{ok:true,folder:true,last};               // weekly copy into a folder off the app
-    const age=last?Date.now()-last:Infinity;
-    return{ok:age<30*864e5,folder:false,last,err:auto&&auto.err};
+    const age=last?Date.now()-last:Infinity; // a chosen folder is no backup yet: only a finished, recent copy counts
+    return{ok:age<30*864e5,folder:!!auto,last,err:auto&&auto.err};
   }
   function renderBkNudge(){
     const box=$("bkNudge");if(!box)return;box.replaceChildren();
     const n=data.catches.length,b=backupState(),snooze=lsNum(NUDGE_KEY);
-    box.hidden=n<3||b.ok||(snooze&&Date.now()<snooze);if(box.hidden)return;
+    box.hidden=n<3||b.ok||b.folder&&zipBusy||(snooze&&Date.now()<snooze);if(box.hidden)return;
     const t=el("div","bkn-t");t.append(mkIc("shield"));
     const wait=!!gAcct().email&&gInfo().state==="remote"; // another log is on Drive: nothing gets backed up until it is merged
     t.append(el("span",null,wait?"A Drive-mentés áll: másik mentés van fent, és a döntésedre vár. Addig ennek a telefonnak a fogásai nincsenek a Drive-on.":b.err?"Az automatikus mentés nem sikerült: "+b.err:
-      Az(n)+" fogásod csak ezen a telefonon van"+(b.last?", az utolsó mentés "+fmtDate(new Date(b.last).toISOString())+" óta nem készült új.":". Ha a telefon elveszik vagy újratelepíted az appot, elvesznek.")));
+      b.last?"Régen készült mentés a naplódról. Az utolsó: "+fmtDate(new Date(b.last).toISOString())+". Az azóta rögzített fogásaid csak ezen a telefonon vannak.":
+      b.folder?"A heti mentés be van kapcsolva, de még egy mentés sem készült el. "+Az(n)+" fogásod csak ezen a telefonon van.":
+      Az(n)+" fogásod csak ezen a telefonon van. Ha a telefon elveszik vagy újratelepíted az appot, elvesznek."));
     box.append(t);
     const row=el("div","btnrow");
     const btn=(cls,label,fn)=>{const x=el("button",cls,label);x.type="button";x.onclick=fn;row.append(x)};
     if(wait)btn("btn-main","Megnézem",()=>go("more"));
+    else if(b.folder&&!b.err)btn("btn-main","Mentés fájlba",()=>{backupNow(false);renderBkNudge()});
     else if(hasGoogle()&&!gAcct().email)btn("btn-main","Mentés a Google-fiókodba",()=>{go("more");ANDROID.googleSignIn()});
     else if(hasZip())btn("btn-main",b.err?"Másik mappa":"Heti mentés bekapcsolása",()=>ANDROID.pickBackupFolder());
     else btn("btn-main","Mentés fájlba",()=>$("saveBtn").click());
@@ -5235,6 +5281,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   setTimeout(retryPendingWx,1500);
   setTimeout(()=>{if(ANDROID&&ANDROID.checkUpdate)try{ANDROID.checkUpdate()}catch(e){}},2500);
   setTimeout(()=>loadToday(false),300);
+  window.__fnReady=true; // the start got to its end (#startWarn)
 })();
 </script>
 </body>
