@@ -8,7 +8,7 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 
 - [ ] Android 7 vagy újabb. Ha lehet, két különböző telefonon: egy régebbin (pl. Android 9–11) és egy újabbon (Android 14–16).
 - [ ] Wi-Fi vagy mobilnet, a helymeghatározás bekapcsolva.
-- [ ] A tesztapp telepítve (`Fogasnaplo-TESZT.apk`, a Releases oldalról: `…/releases/download/teszt/Fogasnaplo-TESZT.apk`). A telepítésnél engedélyezd az ismeretlen forrásokat.
+- [ ] A tesztapp telepítve (`Fogasnaplo-TESZT.apk`, a Releases oldalról: `…/releases/download/teszt/Fogasnaplo-TESZT.apk`; ott az utoljára kézzel közzétett build van, a még közzé nem tettet a fejlesztő a CI-futás csomagjából küldi el). A telepítésnél engedélyezd az ismeretlen forrásokat.
 - [ ] Profil → Verzió: felírod (pl. `1.8-abc1234 (1042)`).
 - [ ] **Csak eldobható tesztnaplóval és teszt Google-fiókkal tesztelj, valódi naplóval soha.** Ha a tesztappban valódi napló van, előbb mentsd ki
   (Profil → Biztonsági mentés → „Mentés fájlba”, az 1083-as és régebbi buildekben „Mentés most”), és a fájlt másold le a telefonról; csak utána ürítsd a tesztappot.

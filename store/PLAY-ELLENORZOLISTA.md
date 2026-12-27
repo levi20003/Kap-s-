@@ -79,7 +79,7 @@ Jelölés: ✅ ellenőrizve (és hogyan) · 🟡 kész, de a tulajdonosnak még 
 | B5 | GitHub secretek: `FOGASNAPLO_KEYSTORE_B64`, `FOGASNAPLO_KEYSTORE_PASS` | tulajdonos | ⛔ |
 | B6 | Play Console-fiók, személyazonosság-ellenőrzés | tulajdonos | ⛔ |
 | B7 | Play App Signing döntés (PEPK ajánlott) | tulajdonos | ⛔ az első feltöltéskor |
-| B8 | Telefonos tesztlista végigvitele (`TELEFONOS-TESZT.md`), benne a két adatvesztési javítás igazolása két telefonon (P0: `ad2e102`; R1: Drive-mentés, MANUÁLIS TESZTRE VÁR) | tulajdonos | ⛔ |
+| B8 | Telefonos tesztlista végigvitele (`TELEFONOS-TESZT.md`), benne a két adatvesztési javítás igazolása (P0: NYITOTT / VALÓS TELEFONON NEM ELLENŐRZÖTT, Android 14-es telefon kell hozzá; R1: Drive-mentés két telefonnal, MANUÁLIS TESZTRE VÁR; feltételek: `RELEASE_READINESS.md`) | tulajdonos | ⛔ |
 | B9 | Zárt teszt 12 tesztelővel, 14 nap | tulajdonos | ⛔ |
 | B10 | Google Cloud OAuth-kliens (valódi SHA-1 + Play aláíró SHA-1) | tulajdonos | ⛔ a Drive-mentéshez |
 | R1 | ~~Közösség fül szerver nélkül~~ – elrejtve (2026. 12. 19.) | – | megoldva |

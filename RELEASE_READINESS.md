@@ -2,8 +2,18 @@
 
 > **Google Play-kiadás:** az ellenőrzött állapot és a megjelenést még akadályozó pontok (B1–B10) a `store/PLAY-ELLENORZOLISTA.md`-ben.
 
-> **2026. 12. 25-i állapot:** két adatvesztési hiba (P0: kilépés utáni felülírás, javítva `ad2e102`; R1: Drive-mentés két telefonnal, javítva `45ff703`, `b8193e5`) valódi telefonon még nincs igazolva.
-> Kiadás addig nem lehet, amíg mindkettő két telefonon rendben nem volt. Részletek: `docs/AUDIT.md`, A. pont. A lenti QA-jelentés a december 19-i állapotot írja le.
+## Aktuális állapot (2026. 12. 27.): nem adható ki
+
+| | Állapot | Mi igazolja eddig | Mikor zárható le |
+|---|---|---|---|
+| **P0**: kilépés utáni felülírás, fogás vész el (javítási kód: `ad2e102`, 1083-as tesztbuild) | **NYITOTT / VALÓS TELEFONON NEM ELLENŐRZÖTT** | Android 14-es emulátoron PASS (27 ellenőrzés; az 1082-es ellenpróbán FAIL) | Android 14-es valódi telefonon PASS, bizonyítékkal, tulajdonosi jóváhagyással |
+| **R1**: Drive-mentés két telefonnal (javítási kód: `45ff703`, `b8193e5`) | **MANUÁLIS TESZTRE VÁR** | csak automatikus tesztek | két valódi telefonon, teszt Google-fiókkal PASS, a P0 után, tulajdonosi jóváhagyással |
+
+- A CI, az emulátor és a szóbeli közlés egyiket sem zárja le. A tesztekben csak eldobható napló lehet, valódi soha.
+- A telefonos eredmény csak arra a buildre érvényes, amelyen készült. A `csomagok` ág a naplókezelést is módosítja, ezért azon a P0-tesztet és az R1 fő pontjait meg kell ismételni.
+- Tesztbuild 2026. 12. 27. óta csak kézi indításra kerül a telefonokra (`CLAUDE.md`, Build). A szabály azon az ágon él, amelyiken a `ci.yml` új változata ott van.
+
+Részletek: `docs/AUDIT.md`, A. pont. A lenti QA-jelentés a december 19-i állapotot írja le.
 
 Ág: `fejlesztesek`. A QA-kör (`bbbe850`) pusholva, a CI zöld (tesztek + APK + AAB). **Nincs kiadva.**
 A push és a kiadás a tulajdonos döntése.
@@ -12,7 +22,7 @@ Jelölés: ✅ kész · 🟡 részben kész · ❌ nem kész · ⛔ blokkoló (n
 ## QA- és teljesítménykör – jelentés (2026. 12. 19.)
 
 ### Kritikus hibák
-- **Kódban nyitott kritikus hiba nem volt ismert** (december 19-én; a két későbbi P0: fent). A kiadást a lenti ⛔ tételek blokkolják (valódi telefonos próba, aláírókulcs, zárt teszt), nem programhiba.
+- **Kódban nyitott kritikus hiba nem volt ismert** (december 19-én; a később talált P0 és R1: fent). A kiadást akkor a lenti ⛔ tételek blokkolták (valódi telefonos próba, aláírókulcs, zárt teszt), nem programhiba.
 - Az előző környezetváltáskor elveszett közösségi munka (szerver: 0005, 0006; kliens) újraépítve és tesztelve.
 
 ### Magas prioritású hibák (mind javítva)
@@ -73,7 +83,7 @@ Nyitott (nem blokkoló):
 | Tilalmi idők és méretkorlátok (133/2013. VM rendelet + Duna/Tisza) | ✅ | `rules.test.js`; a 2027-es áthelyezett munkanapok (`BRIDGE_DAYS`) a rendelet megjelenésekor |
 | Térkép, helyválasztó, Helyeim | ✅ | internet nélkül jelzi az üres hátteret |
 | Időjárás, vízhozam, horgászidő-értékelés, widget, értesítések | ✅ | a natív részek telefonon nincsenek kipróbálva |
-| Mentés: belső tükör, ZIP, heti mappa, Android felhőmentés, Google Drive | ✅ | a Drive-ot élesben csak telefonon lehet kipróbálni |
+| Mentés: belső tükör, ZIP, heti mappa, Android felhőmentés, Google Drive | 🟡 | automatikus tesztekkel lefedve; a P0 és az R1 valódi telefonon nincs igazolva (fent) |
 | Adatmegőrzés, migráció | ✅ | a `fogasnaplo.v1` formátuma nem változott; a közösség külön kulcsot használ, migráció nem kellett |
 | Teljesítmény (1000 fogás) | ✅ | fülváltás 0,15–0,4 mp, 4× lassított CPU-val |
 | Biztonság: CSP, a JS-híd fájlelérése, ZIP-visszaállítás | ✅ | `docs/AUDIT.md` C |

@@ -34,9 +34,11 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   A CI-kulcs a `FOGASNAPLO_TESZT_SEED` secret jelmondatából determinisztikusan készül (`tools/ci-teszt-kulcs.py`: mindig ugyanaz a tanúsítvány);
   secret nélkül az Actions cache-ből, amit a GitHub 7 tétlen nap után töröl. A `version.json` `cert` mezője a tanúsítvány SHA-256-ja: ha eltér a telepítettétől
   (vagy a telepítés `INSTALL_FAILED_UPDATE_INCOMPATIBLE`), a tesztapp nem tölt le, hanem a sávon az egyszeri újratelepítés lépéseit mutatja (`resignBar`).
-- A `fejlesztesek` és `main` ágra pusholt tesztbuild a `teszt` GitHub Release-be kerül (`Fogasnaplo-TESZT.apk` + `version.json`,
-  versionCode = 1000 + futásszám), **de csak ha a `tests` és az `apk` munka is zöld** (`kozzetetel` munka a `ci.yml`-ben; régebbi build sosem kerül újabb fölé),
-  mert a telefonok magától letöltik. A tesztapp **magától frissül**: induláskor és előtérbe jövéskor (legfeljebb 30 percenként) `checkUpdate` megnézi,
+- **Push nem tesz közzé tesztbuildet**, csak tesztel és épít. A `teszt` GitHub Release-be (`Fogasnaplo-TESZT.apk` + `version.json`, versionCode = 1000 + futásszám)
+  csak kézzel kerül: Actions → CI → Run workflow, a `fejlesztesek` ágról, a `kozzetetel` négyzet bejelölésével, és **csak ha a `tests` és az `apk` munka is zöld**
+  (`kozzetetel` munka a `ci.yml`-ben; régebbi build sosem kerül újabb fölé). Ok: a telefonok magától letöltik, azokon is, ahol valódi napló van, és régebbi buildre
+  csak az app eltávolításával lehet visszatérni, ami a telefonon lévő naplót is törli. Közzététel csak a tulajdonos külön jóváhagyásával. A kézi futás újraépíti az APK-t (azonos forrás, más versionCode).
+  Tesztelőnek a build a CI-futás „Fogasnaplo-TESZT-telefonra” csomagjából adható (14 napig). A tesztapp **magától frissül**: induláskor és előtérbe jövéskor (legfeljebb 30 percenként) `checkUpdate` megnézi,
   újabb verziónál a háttérben letölti, és amikor kilépsz az appból (`onStop`, de nem kamera/fájlválasztó közben), `PackageInstaller`-munkamenettel telepíti.
   Android 12+-on ez csendes (`USER_ACTION_NOT_REQUIRED`), ha az app a telepítője önmagának; különben a rendszer egyszer rákérdez, amikor visszajössz.
   A sáv „Frissítés most” gombja azonnal telepít (`installUpdate`). Az eredmény az `UpdateReceiver`-be jön; elutasított verziót nem telepít újra magától.
