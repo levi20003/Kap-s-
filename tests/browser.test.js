@@ -1447,10 +1447,11 @@ const catchWx = r => { const u = new URL(r.request().url()).searchParams; if (!u
       'üdvözlő: „Bemutató átugrása” egy koppintással bezár, semmit nem állít be');
     // a new install starts with a short Kezdőlap; what is left out opens from the buttons at the top
     const cards = () => q.$$eval('#tab-home > [data-card]', a => a.filter(x => !x.classList.contains('card-off')).map(x => x.dataset.card).join());
-    const SHORT = 'fav,total,today,daytop,species';
+    const SHORT = 'fav,lastyear,total,today,daytop,species';
     ok(await cards() === SHORT, 'rövid kezdőlap: új telepítésnél az öt fő kártya látszik (' + await cards() + ')');
+    ok(await q.locator('#lastYearSec').isHidden(), 'rövid kezdőlap: üres naplónál a „Tavaly ilyenkor” kártya nem látszik');
     await q.locator('#favBar .fav[data-fav="mire"]').click(); await q.waitForTimeout(250);
-    ok(await q.locator('#mireSec').isVisible() && await cards() === 'fav,total,today,daytop,mire,species', 'rövid kezdőlap: a „Mire menj?” gomb megnyitja a rejtett kártyát');
+    ok(await q.locator('#mireSec').isVisible() && await cards() === 'fav,lastyear,total,today,daytop,mire,species', 'rövid kezdőlap: a „Mire menj?” gomb megnyitja a rejtett kártyát');
     await q.locator('#favBar .fav[data-fav="plan"]').click(); await q.waitForTimeout(250);
     ok(await q.locator('#planSec').isVisible(), 'rövid kezdőlap: a „Csaliajánló” gomb is');
     await q.reload(); await q.waitForTimeout(300); ok(await cards() === SHORT && await q.locator('#welcomeWrap').isHidden(), 'rövid kezdőlap: a következő indításnál újra rövid');
@@ -1462,7 +1463,7 @@ const catchWx = r => { const u = new URL(r.request().url()).searchParams; if (!u
     // someone coming back with a saved log gets the whole page
     { const f = path.join(TMP, 'vissza.json'); fs.writeFileSync(f, JSON.stringify({ app: 'fogasnaplo', version: 2, species: [{ id: 's1', name: 'Csuka' }], catches: [{ id: 'v1', sp: 's1', at: '2026-05-01T10:00:00.000Z', y: 2026 }] }));
       await q.evaluate(() => window.__fnGo('more')); await q.locator('#importFile').setInputFiles(f); await q.waitForTimeout(300); await q.locator('#importAsk .btn-main').click(); await q.waitForTimeout(200); await q.evaluate(() => window.__fnGo('home')); await q.waitForTimeout(150);
-      ok((await cards()).split(',').length === 10, 'rövid kezdőlap: visszaállított naplónál a teljes Kezdőlap jön vissza'); }
+      ok((await cards()).split(',').length === 11, 'rövid kezdőlap: visszaállított naplónál a teljes Kezdőlap jön vissza'); }
     await ctx.close();
   }
   // Google account + Drive backup: sign in, state, restore on a new phone, sign out (fake bridge stands in for MainActivity/DriveSync)
@@ -2045,11 +2046,11 @@ const catchWx = r => { const u = new URL(r.request().url()).searchParams; if (!u
     let { ctx, q } = await mk();
     ok((await q.locator('#favBar .fav').allInnerTexts()).join('|') === 'Fogás utólag|Mire menj?|Csaliajánló|Statisztika|Szerkesztés', 'gyorselérés: alapból 4 gomb + szerkesztés a Kezdőlap tetején');
     const def = await cards(q);
-    ok(def.join() === 'fav,momentum,total,today,daytop,foryou,mire,plan,species,records', 'kezdőlap: az alap sorrend');
+    ok(def.join() === 'fav,momentum,lastyear,total,today,daytop,foryou,mire,plan,species,records', 'kezdőlap: az alap sorrend');
     await q.locator('#favBar .fav[data-fav="stats"]').click(); await q.waitForTimeout(150);
     ok(await q.locator('#tab-stats').isVisible(), 'gyorselérés: egy koppintás a Statisztikára');
     await q.evaluate(() => window.__fnGo('home')); await q.locator('#homeEditBtn').click(); await q.waitForTimeout(100);
-    ok(await q.locator('#prefWrap').isVisible() && await q.locator('.herow').count() === 10, 'testreszabás: a lap mind a 10 kártyát listázza');
+    ok(await q.locator('#prefWrap').isVisible() && await q.locator('.herow').count() === 11, 'testreszabás: a lap mind a 11 kártyát listázza');
     ok(await q.locator('.herow').first().locator('.hmove[data-dir="up"]').isDisabled() && await q.locator('.herow').last().locator('.hmove[data-dir="down"]').isDisabled(), 'testreszabás: a szélső kártya nem mozdul ki');
     await q.locator('.herow[data-card="records"] .hmove[data-dir="up"]').click();
     await q.locator('.herow[data-card="records"] .hmove[data-dir="up"]').click();
@@ -2060,7 +2061,7 @@ const catchWx = r => { const u = new URL(r.request().url()).searchParams; if (!u
     ok(await q.locator('#pref .pill.on').count() === 6 && (await q.locator('#toast').innerText()).includes('Legfeljebb 6'), 'gyorselérés: legfeljebb 6 gomb, a hetediknél szól');
     ok(await q.evaluate(() => window.__fnBack()) && await q.locator('#prefWrap').isHidden(), 'testreszabás: a Vissza gomb bezárja');
     const mine = await cards(q);
-    ok(mine.join() === 'fav,today,daytop,foryou,mire,records,plan,species' && await q.locator('#totalSec').isHidden(), 'kezdőlap: az új sorrend és a rejtett kártyák azonnal érvényesek');
+    ok(mine.join() === 'fav,lastyear,today,daytop,foryou,mire,records,plan,species' && await q.locator('#totalSec').isHidden(), 'kezdőlap: az új sorrend és a rejtett kártyák azonnal érvényesek');
     ok(await q.locator('#favBar .fav').count() === 7, 'gyorselérés: a választott 6 gomb + szerkesztés');
     await q.reload(); await q.waitForTimeout(300);
     ok((await cards(q)).join() === mine.join() && await q.locator('#favBar .fav').count() === 7, 'kezdőlap: újraindítás után is megmarad (fogasnaplo.kezdolap)');

@@ -449,6 +449,12 @@ textarea.inp{resize:vertical;min-height:68px}
 .vinfo dt{color:var(--muted);font-size:.82rem;padding-top:2px}
 .vinfo dd{margin:0;font-size:.94rem;overflow-wrap:anywhere}
 .vmoon{display:inline-flex;align-items:center;gap:6px}
+.ly-card{display:flex;align-items:flex-start;gap:12px;width:100%;padding:12px 16px;border:1px solid var(--edge);border-radius:16px;background:var(--surface);color:var(--fg);font:inherit;font-size:.875rem;text-align:left}
+.ly-card>div{display:flex;flex-direction:column;gap:2px;min-width:0}.ly-card b{font-size:.75rem;letter-spacing:.05em;text-transform:uppercase;color:var(--accent-txt)}
+.paper{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 0;border-bottom:1px solid var(--line)}.paper>div{flex:1 1 160px;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
+.paper span{font-size:.85rem;color:var(--muted)}.paper.soon span,.paper.gone span{color:var(--accent-txt);font-weight:600}.paper .btn-ghost{padding:10px 14px}.paper-add{margin-top:12px;padding:12px 18px}
+.paper-form{display:flex;flex-direction:column;gap:12px;margin-top:14px}.paper-form .field{flex:none}.paper-note{margin-top:14px}.paper-note .btn-ghost{padding:10px 14px}
+#feedbackBtn{min-height:46px}
 .headbtns{row-gap:20px} /* in two rows on a narrow screen: the touch areas do not overlap */
 .bulk-img{display:block;width:100%;height:25vh;object-fit:contain;border-radius:16px;background:var(--water-soft)}.bulk-at{margin:0;font-weight:600}.bulk-sum{margin:0;padding-left:20px}.bulk .btnrow{flex-direction:column;flex-wrap:nowrap}.bulk .btnrow .btn-ghost{flex:none}.bulk .btn-ghost.on{border-color:var(--water);font-weight:700}
 .media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
@@ -769,8 +775,10 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   <div id="tab-home" class="wrap" role="main" style="gap:22px">
     <div class="greet"><h1 id="greetT">Szép napot!</h1><p id="greetS"></p></div>
     <section class="bknudge" id="bkNudge" role="status" hidden></section>
+    <section class="bknudge" id="paperNudge" role="status" hidden></section>
     <section id="favSec" data-card="fav" aria-label="Gyorselérés"><div class="favbar" id="favBar"></div></section>
     <section class="momentum" id="momentumSec" data-card="momentum" hidden></section>
+    <section id="lastYearSec" data-card="lastyear" aria-label="Tavaly ilyenkor" hidden></section>
     <section class="total" id="totalSec" data-card="total" aria-live="polite">
       <svg class="scene" viewBox="0 0 360 210" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
         <circle class="sun" cx="282" cy="86" r="24"/>
@@ -939,7 +947,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
         <div class="btnrow"><button class="btn-ghost" id="homeEditBtn2" type="button">Kezdőlap testreszabása</button></div>
       </div>
     </section>
-    <h2 class="setgroup" id="grpFish">Horgászati preferenciák<span>profil, halfajok, vizek, csalik</span></h2>
+    <h2 class="setgroup" id="grpFish">Horgászati preferenciák<span>profil, papírok, halfajok, vizek, csalik</span></h2>
     <section id="angProfSec">
       <div class="sechead"><h2><span class="ic" data-ic="target"></span>Horgászprofilom</h2></div>
       <div class="panel">
@@ -950,6 +958,10 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     <section id="logTypeSec">
       <div class="sechead"><h2><span class="ic" data-ic="notebook"></span>Hivatalos naplóm</h2></div>
       <div class="panel" id="logTypeBox"></div>
+    </section>
+    <section id="paperSec">
+      <div class="sechead"><h2><span class="ic" data-ic="calendar"></span>Papírjaim</h2></div>
+      <div class="panel" id="paperBox"></div>
     </section>
     <section id="speciesPrefSec">
       <div class="sechead"><h2><span class="ic" data-ic="fish"></span>Halfajaim</h2></div>
@@ -1538,7 +1550,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     if(wxLv&&state.year===NOW_Y){p.append(" · Ma ");p.append(el("b",null,LEVELS[wxLv].toLowerCase()));p.append(" horgászidő")}
   }
   function renderHome(st){
-    const y=state.year;applyHomeLayout();renderFavBar();renderGreet();renderMomentum();renderBkNudge();
+    const y=state.year;applyHomeLayout();renderFavBar();renderGreet();renderMomentum();renderLastYear();renderBkNudge();renderPaperNudge();
     $("todaySec").hidden=y!==NOW_Y;if(y===NOW_Y)renderToday();
     renderDayTop();
     $("mireSec").hidden=y!==NOW_Y;if(y===NOW_Y)renderMire();
@@ -2212,7 +2224,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const chips=$("chips");chips.replaceChildren();
     COMMON.filter(n=>!have.has(norm(n))).forEach(n=>{const b=el("button","chip","+ "+n);b.type="button";b.onclick=()=>addSpecies(n);chips.append(b)});
     $("meSec").hidden=!window.__kapas.cfg().url;if(!$("meSec").hidden)withCommunity(C=>C.renderMe($("meSec")));
-    renderNotify();renderWidgetBox();renderAutoBk();renderLureBox();renderLook();renderAngProfile();renderLogType();renderWaterPref();renderPrivacy();renderLost();
+    renderNotify();renderWidgetBox();renderAutoBk();renderLureBox();renderLook();renderAngProfile();renderLogType();renderPapers();renderWaterPref();renderPrivacy();renderLost();
     { const noN=$("notifySec").hidden&&$("widgetSec").hidden;$("grpNotify").hidden=noN;const nb=document.querySelector('#setNav [data-to="grpNotify"]');if(nb)nb.hidden=noN }
     $("verLine").textContent=appVersionText();
   }
@@ -3477,6 +3489,62 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   function ringSvg(pct){
     const r=22,c=2*Math.PI*r,v=Math.max(0,Math.min(1,pct));
     return'<svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="'+r+'" class="rg-track"/><circle cx="28" cy="28" r="'+r+'" class="rg-val" stroke-dasharray="'+(c*v).toFixed(1)+' '+c.toFixed(1)+'" transform="rotate(-90 28 28)"/></svg>'}
+  /* ---------- "Papírjaim": the last day of the licences (fogasnaplo.papirok = [{id,k,name,until:"2027-12-31"}]) ----------
+     Kind, a name and a date, nothing else: no numbers of documents. How long a licence is good for is not known here, the user types the date. */
+  const PAPER_KEY="fogasnaplo.papirok",PAPER_SEEN="fogasnaplo.papir_latott",PAPER_MAX=10,PAPER_SOON=14,PAPER_KINDS=[["allami","Állami horgászjegy"],["teruleti","Területi jegy"],["kartya","Horgászkártya"],["egyeb","Egyéb"]];
+  let paperDraft=null,paperErr=""; // {id?,k,name,until}: the form being filled in, it survives a redraw
+  const paperDay=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s||"");if(!m)return null;const d=new Date(+m[1],m[2]-1,+m[3],12);return +m[1]>=2000&&+m[1]<2100&&ymd(d)===s?d:null};
+  function papers(){let l=[];try{l=JSON.parse(pget(PAPER_KEY)||"[]")}catch(e){}
+    return(Array.isArray(l)?l:[]).filter(p=>p&&p.id&&PAPER_KINDS.some(x=>x[0]===p.k)&&paperDay(p.until)).slice(0,PAPER_MAX).map(p=>({id:String(p.id),k:p.k,name:String(p.name||"").slice(0,40),until:p.until}))}
+  const paperName=p=>p.name?(p.k==="egyeb"?p.name:PAPER_KINDS.find(x=>x[0]===p.k)[1]+", "+p.name):PAPER_KINDS.find(x=>x[0]===p.k)[1];
+  const paperLeft=p=>Math.round((paperDay(p.until)-new Date().setHours(12,0,0,0))/864e5); // days; 0: today is the last one
+  const paperTxt=n=>n<0?"lejárt":n===0?"ma jár le":n===1?"holnap jár le":"még "+n+" nap";
+  function setPapers(l){pset(PAPER_KEY,l.length?JSON.stringify(l):null);pushReminders();renderPapers();renderNotify()}
+  // part of the reminders under Profil → Értesítések: two weeks before the last day, and on its eve
+  function paperEvents(){const out=[];papers().forEach(p=>[PAPER_SOON,1].forEach(n=>{const d=paperDay(p.until);d.setDate(d.getDate()-n);d.setHours(18,0,0,0);
+      if(d>Date.now())out.push({at:d.getTime(),k:"tilalom",end:paperDay(p.until).setHours(23,0,0,0),title:"Lejárat "+fmtDM(paperDay(p.until))+": "+paperName(p),text:"Eddig a napig érvényes. Ha megújítottad, írd át a dátumot: Profil → Papírjaim."})}));return out}
+  function renderPapers(){
+    const box=$("paperBox");if(!box)return;box.replaceChildren();const L=papers().sort((a,b)=>a.until<b.until?-1:1),D=paperDraft;
+    const btn=(cls,label,fn)=>{const b=el("button",cls,label);b.type="button";b.onclick=fn;return b};
+    box.append(el("p","hint","Írd be, meddig érvényes a jegyed, és lejárat előtt szólok. Csak a nevet és a dátumot kérem, sorszámot ne írj be. A Kapás mentéseibe nem kerül bele."));
+    if(L.length){const ul=el("div","mylist");L.forEach(p=>{const n=paperLeft(p),r=el("div","paper"+(n<0?" gone":n<=PAPER_SOON?" soon":"")),t=el("div");t.append(el("b",null,paperName(p)),el("span",null,fmtDate(paperDay(p.until))+" · "+paperTxt(n)));
+        const e=btn("btn-ghost",n<=PAPER_SOON?"Megújítottam":"Módosítás",()=>{paperDraft={...p};paperErr="";renderPapers();$("paperUntil").focus()});e.setAttribute("aria-label",e.textContent+": "+paperName(p));r.append(t,e);ul.append(r)});box.append(ul)}
+    if(!D){if(L.length<PAPER_MAX)box.append(btn(L.length?"btn-ghost paper-add":"btn-main paper-add",L.length?"Új papír":"Papír felvétele",()=>{paperDraft={k:L.some(p=>p.k==="allami")?"teruleti":"allami",name:"",until:""};paperErr="";renderPapers();$("paperKind").focus()}))}
+    else{const f=el("form","paper-form");f.autocomplete="off";const fld=(label,i,id)=>{const d=el("div","field"),l=el("label",null,label);i.id=id;l.htmlFor=id;d.append(l,i);f.append(d);return d};
+      const k=el("select");PAPER_KINDS.forEach(([v,t])=>{const o=el("option",null,t);o.value=v;o.selected=v===D.k;k.append(o)});k.onchange=()=>{D.k=k.value};fld("Milyen papír?",k,"paperKind");
+      const n=document.createElement("input");n.className="inp";n.maxLength=40;n.value=D.name;n.placeholder="pl. Tisza, Szeged";n.oninput=()=>{D.name=n.value};fld("Név vagy víz (nem kötelező)",n,"paperName");
+      const u=document.createElement("input");u.type="date";u.className="inp";u.value=D.until;u.oninput=u.onchange=()=>{D.until=u.value};const d=fld("Utolsó érvényes nap",u,"paperUntil");
+      if(paperErr){const e=el("p","hint err",paperErr);e.id="paperErr";e.setAttribute("role","alert");u.setAttribute("aria-invalid","true");u.setAttribute("aria-describedby","paperErr");d.append(e)}
+      const a=el("div","btnrow"),ok=el("button","btn-main","Mentés");ok.type="submit";const close=()=>{paperDraft=null;paperErr=""};a.append(btn("btn-ghost","Mégse",()=>{close();renderPapers()}),ok);
+      if(D.id)a.append(btn("btn-ghost","Törlés",()=>{const was=papers();close();setPapers(was.filter(p=>p.id!==D.id));toast("Papír törölve",{label:"Visszavonás",fn:()=>{const x=was.find(p=>p.id===D.id);if(x&&!papers().some(p=>p.id===x.id))setPapers(papers().concat(x))}})}));
+      f.append(a);f.onsubmit=e=>{e.preventDefault();if(!paperDay(D.until)){paperErr="Add meg az utolsó érvényes napot.";renderPapers();$("paperUntil").focus();return}
+        const x={id:D.id||rid(),k:D.k,name:D.name.trim(),until:D.until},l=papers();close();setPapers(l.some(p=>p.id===x.id)?l.map(p=>p.id===x.id?x:p):l.concat(x));buzz("confirm");toast(paperName(x)+": "+paperTxt(paperLeft(x)))};box.append(f)}
+    if(L.length&&hasNotify()&&!notifyOn()){const r=el("div","paper-note");r.append(el("p","hint","Az értesítések ki vannak kapcsolva: most csak a Kezdőlapon szólok."),btn("btn-ghost","Értesítések bekapcsolása",()=>ANDROID.enableNotifications()));box.append(r)}
+  }
+  // Kezdőlap: from two weeks before the last day until 30 days after it; "Értem" puts it away until it gets more pressing
+  function renderPaperNudge(){
+    const box=$("paperNudge");if(!box)return;box.replaceChildren();const L=papers().map(p=>({p,n:paperLeft(p)})).filter(x=>x.n<=PAPER_SOON&&x.n>=-30).sort((a,b)=>a.n-b.n);
+    const sig=L.map(({p,n})=>p.id+p.until+(n<0?"x":n<2?"!":"")).join();box.hidden=!L.length||pget(PAPER_SEEN)===sig;if(box.hidden)return;
+    const t=el("div","bkn-t");t.append(mkIc("calendar"),el("span",null,L.map(({p,n})=>paperName(p)+": "+paperTxt(n)+" ("+fmtDM(paperDay(p.until))+")").join(" · ")));box.append(t);
+    const r=el("div","btnrow"),a=el("button","btn-main","Papírjaim"),b=el("button","no","Értem");a.type=b.type="button";a.onclick=()=>goSettings("paperSec");b.onclick=()=>{pset(PAPER_SEEN,sig);renderPaperNudge()};r.append(a,b);box.append(r);
+  }
+
+  /* ---------- "Tavaly ilyenkor": the catches of these seven days (±3) a year ago; without any, of the latest earlier year that has some. No points, no badge. */
+  function yearsAgo(now){
+    if(!state.catches.length)return null;const Y=now.getFullYear(),first=Math.min(...state.catches.map(c=>c.y||new Date(c.at).getFullYear()));
+    for(let k=1;Y-k>=first;k++){const a=new Date(Y-k,now.getMonth(),now.getDate()-3),b=new Date(Y-k,now.getMonth(),now.getDate()+4),l=state.catches.filter(c=>{const d=new Date(c.at);return d>=a&&d<b});
+      if(l.length)return{k,a,b:new Date(Y-k,now.getMonth(),now.getDate()+3),l}}
+    return null;
+  }
+  function renderLastYear(){
+    const box=$("lastYearSec");box.replaceChildren();const R=state.year===NOW_Y?yearsAgo(new Date()):null;box.hidden=!R;if(!R)return;
+    const low=c=>spName(c.sp).toLocaleLowerCase("hu"),cnt=new Map();R.l.forEach(c=>cnt.set(low(c),(cnt.get(low(c))||0)+1));const [top,n]=[...cnt].sort((a,b)=>b[1]-a[1])[0],N=R.l.length;
+    let big=null;R.l.forEach(c=>{if((c.l||c.w)&&better(c,big))big=c});
+    const b=el("button","ly-card"),t=el("div");b.type="button";const ic=el("span","mo-tipic");ic.append(mkIc("calendar"));
+    t.append(el("b",null,R.k===1?"Tavaly ilyenkor":R.k+" éve ilyenkor"),el("span",null,(cnt.size===1?N+" "+top:N+" fogás, ebből "+n+" "+top)+(N===1&&big?", "+sizeText(big):"")+" ("+fmtDM(R.a)+" – "+fmtDM(R.b)+")."+(big&&N>1?" A legnagyobb: "+low(big)+", "+sizeText(big)+".":"")));
+    b.append(ic,t);b.onclick=()=>{const d=new Date((big||R.l[0]).at);state.year=d.getFullYear();state.month=d.getMonth();state.filterSp=null;state.q="";$("catchSearch").value="";go("list")};box.append(b);
+  }
+
   function renderMomentum(){
     const box=$("momentumSec");if(!box)return;
     const show=state.year===NOW_Y&&(state.catches.length>0||tripList().length>0);box.hidden=!show;if(!show)return;box.replaceChildren();
@@ -4343,7 +4411,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
         text:g.items.map(i=>`${i.name}: ${i.take?"elviteli tilalom":"tilalmi idő"} ${i.until}`).join("; ")+". A helyi horgászrend szigorúbb lehet."};
       return{at:g.at,k:"tilalom",end:g.at+3*864e5,title:"Újra fogható: "+names,text:g.items.map(i=>`${i.name} (min. ${i.min} cm)`).join(", ")+": véget ért a tilalom, mától újra horgászhatod."};
     });
-    return seasons.concat(log).sort((a,b)=>a.at-b.at);
+    return seasons.concat(log,paperEvents()).sort((a,b)=>a.at-b.at);
   }
   /* good fishing days (at most one notification a day, up to 3 days ahead, only "Nagyon jó" or "Kiváló") and the streak saver;
      settings in fogasnaplo.smart = {on, h (hour), streak} */
@@ -4388,7 +4456,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     renderSmart();renderPin();renderEngageBox();
     const box=$("notifyBox");box.replaceChildren();
     const btn=(cls,label,fn)=>{const b=el("button",cls,label);b.type="button";b.onclick=fn;box.append(b)};
-    if(!notifyOn()){box.append(el("span",null,"Szólok a tilalom előtti estén és amikor újra fogható, a te halfajaidra."));
+    if(!notifyOn()){box.append(el("span",null,"Szólok a tilalom előtti estén és amikor újra fogható, a te halfajaidra, és ha lejár egy papírod."));
       btn("btn-main","Bekapcsolás",()=>ANDROID.enableNotifications());return}
     const next=reminderEvents()[0];
     box.append(el("span",null,next?`Bekapcsolva. Következő: ${fmtDM(new Date(next.at))}, ${next.title.charAt(0).toLocaleLowerCase("hu")+next.title.slice(1)}.`:
@@ -4650,7 +4718,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   const pget=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
   const pset=(k,v)=>{try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}};
   const LAYOUT_KEY="fogasnaplo.kezdolap";
-  const HOME_CARDS=[["fav","Gyorselérés"],["momentum","Lendület (sorozat, szint, napi tipp)"],["total","Fogások összesítője"],["today","Időjárás"],
+  const HOME_CARDS=[["fav","Gyorselérés"],["momentum","Lendület (sorozat, szint, napi tipp)"],["lastyear","Tavaly ilyenkor"],["total","Fogások összesítője"],["today","Időjárás"],
     ["daytop","A nap legjobbja"],["foryou","Ma neked (legjobb helyed)"],["mire","Mire menj?"],["plan","Mivel horgássz? (csaliajánló)"],
     ["species","Halfajok és tilalmak"],["records","Rekordok"]];
   const goSettings=id=>{go("more");setTimeout(()=>{const s=$(id);if(s)s.scrollIntoView({block:"start",behavior:reducedMotion()?"auto":"smooth"})},60)};

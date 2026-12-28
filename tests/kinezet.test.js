@@ -18,7 +18,7 @@ const LURES = [['l1', 'Shad 10', 'gumi', 'zold', 10], ['l2', 'Salmo Thrill 7 ez�
 const DAY = 864e5;
 const LOG = { rev: 1, species: SP, lures: LURES, catches: Array.from({ length: 24 }, (_, i) => { const d = new Date(Date.now() - (i === 1 ? DAY / 48 : i * 3 * DAY)); // the second one is today's too: the word about the official log is in its editor
   return { id: 'c' + i, sp: 's' + i % 5, at: d.toISOString(), y: d.getFullYear(), t: true, l: i % 7 === 6 ? undefined : 40 + i * 3, w: i % 2 ? 1.5 + i * 0.35 : undefined, lure: LURES[i % 3].name, kept: i % 4 === 3 ? undefined : i % 3 > 0,
-    wx: { temp: 4, p: 1013, ws: 10, wd: 200, code: 3, cc: 60 }, place: { name: i % 4 ? 'Tisza, Tápé' : 'Csongrád-Bokros, Holt-Tisza alsó vége', lat: 46.25 + (i % 4 ? 0 : 0.4), lng: 20.15 } }; }) };
+    wx: { temp: 4, p: 1013, ws: 10, wd: 200, code: 3, cc: 60 }, place: { name: i % 4 ? 'Tisza, Tápé' : 'Csongrád-Bokros, Holt-Tisza alsó vége', lat: 46.25 + (i % 4 ? 0 : 0.4), lng: 20.15 } }; }).concat((d => ({ id: 'tavaly', sp: 's1', at: d.toISOString(), y: d.getFullYear(), t: true, l: 62 }))(new Date(new Date().setFullYear(new Date().getFullYear() - 1)))) }; // and one a year ago
 const p2 = x => String(x).padStart(2, '0'), day = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
 const forecast = () => { const t0 = new Date(); t0.setHours(0, 0, 0, 0); t0.setDate(t0.getDate() - 1); const N = 9 * 24, H = { time: [] }, D = { time: [] };
   for (let i = 0; i < N; i++) { const d = new Date(+t0 + i * 36e5); H.time.push(day(d) + 'T' + p2(d.getHours()) + ':00'); }
@@ -32,6 +32,9 @@ const weather = r => { const u = r.request().url(); if (u.includes('flood-api'))
   if (/open-meteo.*\/(forecast|archive)/.test(u)) { const one = forecast(), k = (new URL(u).searchParams.get('latitude') || '').split(',').length; return r.fulfill({ json: k > 1 ? Array(k).fill(one) : one }); }
   return r.abort(); };
 // the phone's side: only what the pages show something of, so that every box of the Profil is there
+// licences: one ending soon, one good for long
+const inDays = n => { const d = new Date(Date.now() + n * 864e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const PAPERS = JSON.stringify([{ id: 'p1', k: 'teruleti', name: 'Tisza, Szeged és környéke', until: inDays(5) }, { id: 'p2', k: 'allami', name: '', until: inDays(200) }]);
 // a photo held upright, for "Régi fotókból"
 const PIC = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200"><rect width="900" height="1200" fill="#6d8791"/><rect y="760" width="900" height="440" fill="#7a6a4c"/><ellipse cx="450" cy="700" rx="330" ry="95" fill="#c9cfc4"/></svg>');
 const bridge = () => { const none = () => {}; window.FogasnaploAndroid = { saveThumb: () => '', readThumb: () => '', readPhoto: () => '', deletePhoto: none, cleanup: none, getLocation: none, pickPhoto: none, saveZip: none, restoreZip: none,
@@ -96,12 +99,13 @@ const cards = () => { const bad = []; [...document.querySelectorAll('#catchList 
   const open = async ({ w, h = w < 350 ? 640 : 844, font = 100, mode = 'light', season }) => { const c = await b.newContext({ reducedMotion: 'reduce', viewport: { width: w, height: h }, hasTouch: true, isMobile: true }); c.setDefaultTimeout(8000); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message));
     await p.route('https://**/*', weather); await p.addInitScript(bridge);
     await p.addInitScript(([d, ls]) => { if (sessionStorage.k) return; sessionStorage.k = 1; localStorage.setItem('fogasnaplo.v1', d); for (const k in ls) localStorage.setItem(k, ls[k]); },
-      [JSON.stringify(LOG), { 'fogasnaplo.welcome': '1', 'fogasnaplo.theme': mode, 'fogasnaplo.todayOpen': '1', 'fogasnaplo.naplotipus': JSON.stringify({ [new Date().getFullYear()]: mode === 'dark' || w === 320 || w === 390 && !season ? 'e' : 'papir' }), ...(font !== 100 ? { 'fogasnaplo.betumeret': String(font) } : {}), ...(season ? { 'fogasnaplo.season': season } : {}) }]);
+      [JSON.stringify(LOG), { 'fogasnaplo.welcome': '1', 'fogasnaplo.papirok': PAPERS, 'fogasnaplo.theme': mode, 'fogasnaplo.todayOpen': '1', 'fogasnaplo.naplotipus': JSON.stringify({ [new Date().getFullYear()]: mode === 'dark' || w === 320 || w === 390 && !season ? 'e' : 'papir' }), ...(font !== 100 ? { 'fogasnaplo.betumeret': String(font) } : {}), ...(season ? { 'fogasnaplo.season': season } : {}) }]);
     await p.goto(`http://127.0.0.1:${PORT}/index.html`); await p.waitForSelector('#today .sun-arc'); return p; };
   // every page of the app, the parts of the statistics, the quick sheet, a catch and its editor
   const walk = async (p, tag, see) => {
     const at = async n => { if (OUT) await p.screenshot({ path: path.join(OUT, tag.replace(/\W+/g, '-') + '-' + n.replace(/\W+/g, '-') + '.png'), fullPage: !/lap|fogás|szerk/.test(n) }); await see(n); };
     for (const t of ['home', 'list', 'stats', 'map', 'more']) { await p.evaluate(t => window.__fnGo(t), t); await p.waitForTimeout(t === 'map' ? 400 : 150);
+      if (t === 'more') { await p.locator('#paperBox .paper button').first().click(); await p.locator('#paperUntil').fill(''); await p.locator('#paperBox .paper-form .btn-main').click(); }
       if (t !== 'stats') { await at(t); continue; }
       for (const k of ['all', 'pat', 'game']) { await p.locator(`#statParts button[data-part="${k}"]`).click(); await p.waitForTimeout(100); await at('stats-' + k); if (k === 'all') { await p.locator('#offSec summary').click(); await at('stats-all-nyitva'); } } }
     await p.evaluate(() => window.__fnGo('home')); await p.locator('#fab').click(); await p.waitForTimeout(150); await at('gyors lap');

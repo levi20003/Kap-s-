@@ -108,7 +108,7 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 | 7.3 | Várj a tilalom előtti estére | 18:00 után legfeljebb 10 perccel értesítés érkezik („Holnaptól tilalom: …”); alvó, nem használt telefonon ritkán később |
 | 7.3b | A tilalom előtti estén 17:30-kor kapcsold ki a telefont, 19:00-kor vissza | Bekapcsolás után magától megjön a „Holnaptól tilalom: …”; ha csak másnap kapcsolod vissza, akkor „Tilalom kezdődött: …” |
 | 7.3c | Legyen bekapcsolva a „Jó horgászidő” is, 18 órára. Olyan estén nézd, amikor mindkettő esedékes | Mindkét értesítés látszik, egyik sem tünteti el a másikat |
-| 7.3d | Telefon Beállításai → Alkalmazások → Kapás → Értesítések (az első értesítések után) | Külön sorok: „Tilalmi idők, naplóleadás”, „Jó horgászidő, sorozat”, „Kihívások, heti összefoglaló”; bármelyik külön kikapcsolható |
+| 7.3d | Telefon Beállításai → Alkalmazások → Kapás → Értesítések (az első értesítések után) | Külön sorok: „Tilalmi idők, naplóleadás, papírok”, „Jó horgászidő, sorozat”, „Kihívások, heti összefoglaló”; bármelyik külön kikapcsolható |
 | 7.4 | Kezdőlap → Időjárás | Érték, hőmérséklet, szél, napív (napkelte, napnyugta), óránkénti sáv, 7 napos sáv; a „Ma” elöl, kiemelve |
 | 7.5 | Település keresése (pl. Csongrád) | Találatok jönnek, a választás megmarad újraindítás után |
 
@@ -256,6 +256,13 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 - [ ] Hal gombja → a következő képre lép; „Ugyanaz a hal” → két kép egy fogás; „Kihagyom” → nem kerül a naplóba. A végén összesítő → „Mentés” → a fogások a saját évükben vannak, a galériában minden kép megmaradt.
 - [ ] Üzenetben kapott kép (nincs benne dátum) → napot kér, nap nélkül nem lép tovább; a fogás időpont nélkül kerül be.
 - [ ] A harmadik képnél zárd be az appot a legutóbbi appok közül → újranyitva ott folytatja. Vissza gomb → rákérdez, mielőtt eldobná.
+
+## 10m. Papírjaim, Tavaly ilyenkor
+
+- [ ] Profil → Papírjaim → „Papír felvétele” → fajta, víz, holnapi nap → „Mentés” → a Kezdőlap tetején „holnap jár le”; „Értem” után eltűnik.
+- [ ] Bekapcsolt értesítéssel ugyanez → aznap este 18 órakor értesítés jön a lejáratról (ha 18 óra előtt vetted fel).
+- [ ] „Megújítottam” → új dátum → a figyelmeztetés eltűnik. Törlés → „Visszavonás” visszahozza.
+- [ ] Ha tavaly ezen a héten volt fogásod: a Kezdőlapon „Tavaly ilyenkor”; koppintásra a Napló arra a hónapra nyílik.
 
 ## 11. Közösség (ha a Supabase be van állítva)
 - [ ] Profil → Közösségi fiók → **Vized, vízszakaszod** → mentés után a Kezdőlap „Mire menj?” is arra áll; a profilodon látszik.

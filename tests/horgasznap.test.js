@@ -261,6 +261,31 @@ const log = x => ({ rev: 1, species: SP, catches: CATCHES, lures: LURES, ...x })
     p = await bulk({ rev: 1, species: [], catches: [] }); await p.tab('list'); ok(await p.locator('#catchList button', { hasText: 'Régi fotókból' }).count() === 1, 'régi fotókból: a Napló üres kártyáján is ott van, halfaj nélkül is'); await p.tab('home'); await p.locator('#list button', { hasText: 'Régi fotókból' }).click(); await p.pic('a', '2024:06:12 05:10:00', false); await p.tap('Balin'); await p.tap('Mentés'); L = await p.log();
     ok(L.species.length === 1 && L.species[0].name === 'Balin' && L.catches[0].sp === L.species[0].id, 'régi fotókból: üres naplónál a Kezdőlapról is, a halfajt felveszi', L); await p.close(); }
 
+  // ---------- "Papírjaim" (the made-up day is 10 December 2026)
+  p = await open(log()); await p.evaluate(() => { window.__rem = []; const A = window.FogasnaploAndroid; A.setReminders = j => window.__rem.push(JSON.parse(j)); A.enableNotifications = () => window.__fnNotify({}); });
+  const nudge = () => p.evaluate(() => { const x = document.getElementById('paperNudge'); return x.hidden ? null : x.textContent.trim(); }), pap = () => p.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.papirok') || '[]')), rem = () => p.evaluate(() => (window.__rem[window.__rem.length - 1] || []).filter(e => /^Lejárat/.test(e.title)));
+  const pb = t => p.locator('#paperBox button', { hasText: t }).first().click(), addP = async (k, name, until) => { await pb(/Papír felvétele|Új papír/); await p.selectOption('#paperKind', k); await p.fill('#paperName', name); await p.fill('#paperUntil', until); await pb('Mentés'); await p.waitForTimeout(60); };
+  ok(await nudge() === null, 'papírok: üresen a Kezdőlapon semmi'); await p.tab('more'); await pb('Papír felvétele'); await pb('Mentés'); ok(/Add meg az utolsó érvényes napot/.test(await p.txt('#paperBox')) && !(await pap()).length, 'papírok: dátum nélkül nem ment');
+  await p.fill('#paperName', 'Tisza'); await p.evaluate(() => { document.activeElement.blur(); window.__fnGo('home'); window.__fnGo('more'); }); ok(await p.inputValue('#paperName') === 'Tisza', 'papírok: a félig kitöltött űrlap túléli az újrarajzolást'); await pb('Mégse');
+  await addP('teruleti', 'Tisza <b>', '2026-12-31'); await addP('allami', '', '2027-01-31'); let P = await pap();
+  ok(P.length === 2 && P[0].name === 'Tisza <b>' && /Területi jegy, Tisza <b>2026\. dec\. 31\. · még 21 nap/.test(await p.txt('#paperBox')), 'papírok: felvétel, hátralévő napok, a név csak szöveg', await p.txt('#paperBox')); await p.tab('home'); ok(await nudge() === null, 'papírok: két hétnél távolabb nem szól');
+  await p.tab('more'); await pb('Értesítések bekapcsolása'); await p.waitForTimeout(60); let ev = await rem(); const six = (m, d) => new Date(2026, m, d, 18).getTime();
+  ok(ev.length === 4 && ev[0].at === six(11, 17) && ev[1].at === six(11, 30) && ev[1].end === new Date(2026, 11, 31, 23).getTime() && /^Lejárat dec\. 31\.: Területi jegy, Tisza/.test(ev[0].title), 'papírok: értesítés két héttel és egy nappal előtte 18 órakor', ev);
+  await p.locator('#paperBox .paper button').first().click(); await p.fill('#paperUntil', '2026-12-11'); await pb('Mentés'); await p.tab('home'); ok(/Területi jegy, Tisza <b>: holnap jár le \(dec\. 11\.\)/.test(await nudge()), 'papírok: holnap lejáró a Kezdőlapon', await nudge());
+  await p.locator('#paperNudge button', { hasText: 'Értem' }).click(); await p.tab('list'); await p.tab('home'); ok(await nudge() === null, 'papírok: „Értem” után csend');
+  await p.clock.setSystemTime(new Date(2026, 11, 12, 9)); await p.evaluate(() => { window.__fnGo('list'); window.__fnGo('home'); }); ok(/lejárt/.test(await nudge()), 'papírok: amikor lejárt, újra szól', await nudge()); await p.clock.setSystemTime(NOW);
+  await p.tab('more'); await p.locator('#paperBox .paper button', { hasText: 'Megújítottam' }).click(); await pb('Törlés'); ok((await pap()).length === 1, 'papírok: törlés'); await p.act(); ok((await pap()).length === 2, 'papírok: a törlés visszavonható');
+  ok(!/papir/.test(JSON.stringify(Object.keys(await p.log()))), 'papírok: a naplóba nem kerül bele'); await p.evaluate(() => localStorage.setItem('fogasnaplo.papirok', '[{"id":"a","k":"allami","until":"2026-02-31"},null,7,{"id":"b","k":"kartya","until":"2026-12-12"}]')); await p.reload(); await p.waitForTimeout(500);
+  ok(/^Horgászkártya: még 2 nap/.test(await nudge()), 'papírok: hibás tárolt elem kimarad', await nudge()); await p.close();
+
+  // ---------- "Tavaly ilyenkor"
+  const oldC = (y, m, d, sp, x) => { const at = new Date(y, m, d, 16); return { id: 'o' + y + m + d + sp, sp, at: at.toISOString(), y, t: true, ...x }; }, ly = () => p.evaluate(() => { const x = document.getElementById('lastYearSec'); return x.hidden ? null : x.textContent.trim(); });
+  p = await open(log({ catches: [CATCHES[0], oldC(2025, 11, 7, 's0', { l: 62 }), oldC(2025, 11, 13, 's0', { l: 48 }), oldC(2025, 11, 10, 's2'), oldC(2025, 11, 6, 's1', { l: 70 }), oldC(2025, 11, 14, 's1'), oldC(2024, 11, 10, 's1')] }));
+  ok(await ly() === 'Tavaly ilyenkor3 fogás, ebből 2 süllő (dec. 7. – dec. 13.). A legnagyobb: süllő, 62 cm.', 'tavaly ilyenkor: hét nap, a legtöbb és a legnagyobb hal', await ly());
+  await p.click('.ly-card'); await p.waitForTimeout(100); ok(await p.locator('#catchList .citem').count() === 5 && await p.locator('#catchList').isVisible(), 'tavaly ilyenkor: a Napló tavaly decemberre nyílik', await p.locator('#catchList .citem').count()); await p.close();
+  p = await open(log({ catches: [CATCHES[0], oldC(2023, 11, 10, 's1', { l: 55 })] })); ok(await ly() === '3 éve ilyenkor1 balin, 55 cm (dec. 7. – dec. 13.).', 'tavaly ilyenkor: ha tavaly nem volt, a legutóbbi év', await ly()); await p.close();
+  p = await open(log()); ok(await ly() === null, 'tavaly ilyenkor: régi fogás nélkül nincs kártya', await ly()); await p.close();
+
   // ---------- small and normal phone: nothing wider than the screen
   for (const w of [320, 412]) { p = await open(log({ lures: LURES.map((l, i) => i ? l : { ...l, out: true }), trips: [none(4, TAPE), none(7, TAPE)] }), { w }); await p.waitForTimeout(400); const bad = [];
     for (const t of ['home', 'list', 'stats', 'map', 'more']) { await p.tab(t); if (await p.over() > 0) bad.push(t); }

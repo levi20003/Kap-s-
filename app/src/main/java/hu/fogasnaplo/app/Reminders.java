@@ -47,7 +47,7 @@ final class Reminders {
         switch (r.optString("k")) {
             case "ido": return new String[]{"horgaszido", "Jó horgászidő, sorozat"};
             case "kihivas": return new String[]{"kihivas", "Kihívások, heti összefoglaló"};
-            default: return new String[]{"tilalom", "Tilalmi idők, naplóleadás"};
+            default: return new String[]{"tilalom", "Tilalmi idők, naplóleadás, papírok"};
         }
     }
 }

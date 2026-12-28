@@ -155,6 +155,9 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   a képek a `takeBulk`-ba jönnek (`photoFor.bulk`), idő szerint sorba. Képenként egy lépés (`#bulkWrap`, `renderBulk`): hal, hossz; „Ugyanaz a hal” összevon (`same`, legfeljebb `MEDIA_MAX` kép), „Kihagyom” (`bulkSkip`: a hal következő képe lép a helyére).
   **Semmit nem talál ki**: a nap és az idő a képből jön (`exifDate`), dátum nélküli képnél a felhasználó adja a napot (`t:false`, dél); hely, csali, a hal sorsa üres. A napló a „Mentés”-ig nem változik, akkor egyetlen `save()` (`saveBulk`), visszavonható.
   Addig a `bulk` a `nyitva.json`-ban van (`keepEditor`), leállás után `reopenEditor` visszahozza; a `sweepFiles` a képeit megtartja. Ha ugyanarra a percre már van fogás, szól.
+- **Papírjaim** (Profil `#paperSec`, `renderPapers`; `fogasnaplo.papirok` = `[{id, k, name, until}]`, legfeljebb 10; hibás elem kimarad): horgászjegyek utolsó érvényes napja. Érvényességi időt az app nem feltételez, okmányszámot nem kér; a naplóba és a mentésekbe nem kerül.
+  A Kezdőlapon `#paperNudge` 14 nappal előtte és utána 30 napig („Értem” = `fogasnaplo.papir_latott`, sürgősebb állapotnál újra szól); értesítés 14 nappal és 1 nappal előtte 18:00 (`paperEvents`, a tilalmi emlékeztetők kapcsolójával). A félig kitöltött űrlap a `paperDraft`.
+- **Tavaly ilyenkor** (Kezdőlap `#lastYearSec`, `renderLastYear`, `yearsAgo`): a mai nap ±3 napja egy éve, ennek híján a legutóbbi olyan évben, amelyikben volt fogás; saját kártya (`lastyear`), mert új telepítésnél a Lendület rejtett. XP nincs.
 - **Hasonló napok a naplódban** (`similarDays`, „A nap legjobbja” alján és a „Miért ezt ajánlom?”-ban): a választott naphoz hasonló fogások: az évszak (±6 hét) kötelező, a hőmérséklet (±4 °C), a szél
   (±8 km/h), a légnyomás és a víz iránya közül egy eltérhet, a fogás órájában összevetve. 10-nél több időjárásos fogástól és 3 találattól, darabszámmal. **A pontozást és a sorrendet nem változtatja.**
 - **Statisztika három része** (`#statParts`, `state.part`): Összkép (`all`: évösszefoglaló, számok, hivatalos napló, hónapok, halfajok) · Mintázatok (`pat`: mintázatok, csalik,
@@ -216,7 +219,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   `no_backup/crash.txt` őrzi, a következő induláskor `ANDROID.takeCrashes()` veszi át. Csak a visszajelző levélbe kerül (`errLogText`).
 - **Személyre szabás** (minden helyben, `localStorage`, fiók nélkül is; hibás érték → alapérték):
   - **Kezdőlap-elrendezés** (`fogasnaplo.kezdolap` = `{v, order, off, fav}`, `homePref`/`setHomePref`/`applyHomeLayout`): a kártyák `data-card` attribútuma
-    (`HOME_CARDS`: fav, momentum, total, today, daytop, foryou, mire, plan, species, records); a köszöntés és a mentés-emlékeztető fix. Elrejtés: `.card-off`
+    (`HOME_CARDS`: fav, momentum, lastyear, total, today, daytop, foryou, mire, plan, species, records); a köszöntés és a mentés-emlékeztető fix. Elrejtés: `.card-off`
     (nem a `hidden`, mert azt a renderelők állítják). Új kártya a régi mentésben az alapértelmezett szomszédja mögé kerül. Szerkesztő: `#prefWrap` lap
     (`openHomeEdit`, ↑/↓ gombok + kapcsoló, fókusz megmarad), a Kezdőlap alján és a Megjelenésben gomb; „Alapértelmezett” törli a kulcsot.
     **Új telepítésnél rövid a Kezdőlap**: az első indítás végén, üres naplónál `fogasnaplo.kezdolap_alap` = `rovid` (`closeWelcome`), ilyenkor saját elrendezés híján a `SHORT_OFF`
@@ -363,7 +366,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 ## Adattárolás
 
 - A fogásadatok a WebView `localStorage`-ában vannak, kulcs: **`fogasnaplo.v1`**.
-- Egyéb kulcsok: `fogasnaplo.eszkoz` (melyik telefoné ez a tár: csak a közösségi belépéshez), `fogasnaplo.engage`, `fogasnaplo.kihivas_latott` (kihívások), `fogasnaplo.kezdolap`, `fogasnaplo.kezdolap_alap`, `fogasnaplo.accent`, `fogasnaplo.betumeret`, `fogasnaplo.mozgas`, `fogasnaplo.vizek`, `fogasnaplo.autogps` (személyre szabás), `fogasnaplo.profil` (horgászprofil), `fogasnaplo.visszajelzes` (ajánlás-visszajelzés), `fogasnaplo.vizho` (mért vízhő), `fogasnaplo.naplotipus` (papír vagy e-napló), `fogasnaplo.serult` (sérült naplóról szóló figyelmeztetés), `fogasnaplo.region`, `fogasnaplo.home`, `fogasnaplo.today` (időjárás-gyorsítótár: `h` óránkénti, `d` napi), `fogasnaplo.wxplace` (időjárás helye).
+- Egyéb kulcsok: `fogasnaplo.eszkoz` (melyik telefoné ez a tár: csak a közösségi belépéshez), `fogasnaplo.engage`, `fogasnaplo.kihivas_latott` (kihívások), `fogasnaplo.kezdolap`, `fogasnaplo.kezdolap_alap`, `fogasnaplo.accent`, `fogasnaplo.betumeret`, `fogasnaplo.mozgas`, `fogasnaplo.vizek`, `fogasnaplo.autogps` (személyre szabás), `fogasnaplo.profil` (horgászprofil), `fogasnaplo.visszajelzes` (ajánlás-visszajelzés), `fogasnaplo.vizho` (mért vízhő), `fogasnaplo.naplotipus` (papír vagy e-napló), `fogasnaplo.papirok` és `fogasnaplo.papir_latott` (Papírjaim), `fogasnaplo.serult` (sérült naplóról szóló figyelmeztetés), `fogasnaplo.region`, `fogasnaplo.home`, `fogasnaplo.today` (időjárás-gyorsítótár: `h` óránkénti, `d` napi), `fogasnaplo.wxplace` (időjárás helye).
 - A kulcsot vagy az adatformátumot ne változtasd meg migráció nélkül, különben a felhasználók elveszítik a naplójukat.
 - Fotók és videók: fogásonként `media: [{src, thumb, video?, dur?}]` (max. 12; `mediaOf(c)` olvas, `setMedia(c, list)` ír). A régi `photo: {src, thumb}`
   mező **megmarad és mindig az első fotó** (régebbi verziók és mentések miatt); a régi fogásoknak csak `photo`-juk van, a `mediaOf` ebből is listát ad.
