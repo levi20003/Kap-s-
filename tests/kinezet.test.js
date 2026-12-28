@@ -37,7 +37,7 @@ const bridge = () => { const none = () => {}; window.FogasnaploAndroid = { saveT
 
 /* what the page function measures, everything in CSS pixels */
 const scan = want => {
-  const vis = e => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && getComputedStyle(e).visibility !== 'hidden'; };
+  const vis = e => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && getComputedStyle(e).visibility !== 'hidden' && (!e.checkVisibility || e.checkVisibility()); }; // not what is in a closed <details>
   const name = e => ((typeof e.className === 'string' && e.className.split(' ')[0]) || e.id || e.tagName) + ' „' + String(e.getAttribute('aria-label') || e.textContent || e.type || '').trim().replace(/\s+/g, ' ').slice(0, 24) + '”';
   const root = [...document.querySelectorAll('.overlay')].reverse().find(o => !o.hidden) || document.body;
   const out = { over: document.documentElement.scrollWidth - innerWidth, frame: [], small: [], tiny: [], tall: [] };
@@ -101,10 +101,11 @@ const cards = () => { const bad = []; [...document.querySelectorAll('#catchList 
     const at = async n => { if (OUT) await p.screenshot({ path: path.join(OUT, tag.replace(/\W+/g, '-') + '-' + n.replace(/\W+/g, '-') + '.png'), fullPage: !/lap|fogás|szerk/.test(n) }); await see(n); };
     for (const t of ['home', 'list', 'stats', 'map', 'more']) { await p.evaluate(t => window.__fnGo(t), t); await p.waitForTimeout(t === 'map' ? 400 : 150);
       if (t !== 'stats') { await at(t); continue; }
-      for (const k of ['all', 'pat', 'game']) { await p.locator(`#statParts button[data-part="${k}"]`).click(); await p.waitForTimeout(100); await at('stats-' + k); } }
+      for (const k of ['all', 'pat', 'game']) { await p.locator(`#statParts button[data-part="${k}"]`).click(); await p.waitForTimeout(100); await at('stats-' + k); if (k === 'all') { await p.locator('#offSec summary').click(); await at('stats-all-nyitva'); } } }
     await p.evaluate(() => window.__fnGo('home')); await p.locator('#fab').click(); await p.waitForTimeout(150); await at('gyors lap');
     await p.evaluate(() => window.__fnBack()); await p.evaluate(() => window.__fnGo('list')); await p.locator('.citem').nth(1).click(); await p.waitForTimeout(200); await at('fogás');
     await p.locator('#sheet button', { hasText: 'Szerkesztés' }).first().click(); await p.waitForTimeout(200); await at('szerkesztő');
+    await p.evaluate(() => { __fnBack(); __fnBack(); __fnQuick({ sp: 's1', trusted: true }); }); await p.waitForTimeout(200); await at('friss szerkesztő'); await p.locator('#sheet .ed-more summary').click(); await at('friss szerkesztő nyitva');
   };
   const MAX = +process.env.LIST || 6, list = a => a.length ? ' (' + a.slice(0, MAX).join(' | ') + (a.length > MAX ? ' | +' + (a.length - MAX) : '') + ')' : '';
   const eye = await (await b.newContext()).newPage(); // looks at the pictures

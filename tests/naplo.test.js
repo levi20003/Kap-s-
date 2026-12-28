@@ -244,7 +244,7 @@ function age(dir, uris) { const at = new Date(Date.now() - 72e5); for (const u o
     ok(!fs.existsSync(path.join(t.dir, 'photos/eldob.jpg')) && !JSON.stringify(await t.log()).includes('eldob'), '„Elvetés”: csak a most készített, el nem mentett fotó törlődik');
     await bk(); await edit(); await p.locator('#sheet .media-add button', { hasText: 'Fotó' }).click(); await p.evaluate(() => window.__fnPhoto({})); await bk(); ok(await p.locator('#sheet .vhead').isVisible(), 'a kamera fotó nélkül bezárva: a Vissza gomb nem kérdez'); await bk();
     await edit(); await p.evaluate(() => window.__fnQuick({ sp: 's2' })); ok((await t.log()).catches.length === 19, 'nyitva felejtett, változatlan szerkesztő mellett a widget „+ hal” gombja rögzít');
-    await p.locator('#edNote').fill('félkész'); await p.evaluate(() => window.__fnQuick({ sp: 's1' })); ok((await t.log()).catches.length === 20 && await p.locator('#edNote').inputValue() === 'félkész', 'félig kitöltött szerkesztő mellett is rögzít, a szerkesztő a beírt szöveggel nyitva marad');
+    await p.locator('#sheet .ed-more summary').click(); await p.locator('#edNote').fill('félkész'); await p.evaluate(() => window.__fnQuick({ sp: 's1' })); ok((await t.log()).catches.length === 20 && await p.locator('#edNote').inputValue() === 'félkész', 'félig kitöltött szerkesztő mellett is rögzít, a szerkesztő a beírt szöveggel nyitva marad');
     await p.evaluate(() => window.__fnQuick({ sp: 's1', trusted: false })); ok((await t.log()).catches.length === 20, 'más app indítására ilyenkor sem kerül fogás a naplóba'); await p.locator('#sheet .btn-main', { hasText: 'Mentés' }).click();
     await whole(t, all(await t.log()), 'szerkesztő elhagyása többféleképp', pics); await t.end();
   });

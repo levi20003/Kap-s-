@@ -80,7 +80,7 @@ const log = x => ({ rev: 1, species: SP, catches: CATCHES, lures: LURES, ...x })
   ok((await p.log()).catches.length === N + 2, 'még egy: a dupla koppintás második fele nem vonja vissza', (await p.log()).catches.length - N);
   // each fish has its own size, photo, note and fate
   await p.evaluate(() => __fnQuick({ sp: 's1', trusted: true })); await p.waitForTimeout(120);
-  await p.fill('#edL', '61'); await p.locator('#edW').pressSequentially('2,4'); await p.locator('#sheet .chip', { hasText: 'Visszaengedtem' }).click(); await p.fill('#edNote', 'nagy rablás');
+  await p.fill('#edL', '61'); await p.locator('#edW').pressSequentially('2,4'); await p.locator('#sheet .chip', { hasText: 'Visszaengedtem' }).click(); await p.click('#sheet .ed-more summary'); await p.fill('#edNote', 'nagy rablás');
   await p.evaluate(() => __fnPhoto({ src: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', thumb: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7' }));
   await p.locator('#sheet .sheet-actions .btn-main').click(); await p.waitForTimeout(100);
   ok(/Még egy ugyanilyen$/.test(await p.toast()), 'még egy: mentés után is', await p.toast()); await p.act(); await p.waitForTimeout(80); c = await p.last();

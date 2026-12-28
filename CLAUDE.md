@@ -141,7 +141,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   hiányzó csalitípus javaslata (`MISSING`, éjszakára sötét szín), tilalmi időben lévő halra nem ajánl. Éjszakánál figyelmeztet a helyi szabályra.
 - **Gyors rögzítés** (`#fab`, lebegő gomb a fülsáv felett): a `#quickWrap` lapon csali (egy érintés kiválaszt/visszavon) és hal gombok.
   Csalik (`quickLures`): ★ a mai ajánlás a legjobb nyitott saját halra (`rankSpecies` → `rankLures`), a 3 legutóbb használt, a kedvencek, a doboz többi csalija használat szerint; üres
-  Csalitárnál `QUICK_LURES`. Halak (`quickFish`): kedvencek, majd a leggyakoribbak, 5-ig a `QUICK_SPECIES`. Soronként `QUICK_MAX` (6) látszik, a többi a „Mind (n)” alatt; a kiválasztott mindig. Halra koppintva `quickPick` → `quickCatch(sp, lure)` mentés, és a részletek szerkesztő azonnal nyílik. Ha a halfaj még nincs
+  Csalitárnál `QUICK_LURES`. Halak (`quickFish`): kedvencek, majd a leggyakoribbak, 5-ig a `QUICK_SPECIES`. Soronként `QUICK_MAX` (6) látszik, a többi a „Mind (n)” alatt; a kiválasztott mindig. Halra koppintva `quickPick` → `quickCatch(sp, lure)` mentés, és a részletek szerkesztő azonnal nyílik. Friss fogásnál (`ed.fresh`) felül csak a méret, a hal sorsa és a fotó van, minden más a „Több adat” alatt (`.ed-more`, nyitva-csukva: `ed.more`); később megnyitott és utólagos fogásnál minden mező egyben, a halfajjal elöl. Ha a halfaj még nincs
   a listán, `store.addSpecies` felveszi. A `__fnBack` is bezárja.
 - **Még egy ugyanilyen** (`sameAgain`, `canAgain`: a mai vagy 6 óránál frissebb fogás): ugyanaz a hal, csali, hely és GPS, a mostani idővel; méret, fotó, megjegyzés, a hal sorsa nem másolódik.
   A mentés / „Kihagyás” utáni sávon (`againAct`), a fogás kártyáján (`#again`) és a gyors lap tetején (`.again-btn`). A sáv a ＋ gomb fölött van, nem takarja; amelyik gomb a másik helyén jelenik meg
@@ -445,7 +445,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   naplóba, nem olvas belőle, és nem állítja, hogy a bejegyzés megtörtént**. Mai elvitt halnál a szerkesztő szól (`logNote`): darabra korlátozott (`limitKey`) = azonnal; `ONE_BY_ONE` (amur, angolna…) e-naplónál egyenként; a többi a horgászat végén.
   A nap első fogásáig a gyors lap rákérdez a kezdésre (`logStart`). E-naplónál a táblázat helyett rövid összevetés, és arra az évre nincs februári emlékeztető; papírnál a darabra korlátozott halak időpontja is látszik.
   Gomb: `ANDROID.openOfficialLog()` (`hu.mohosz.horgaszapp`, ennek híján a Play-oldala; adat nem megy át). Szabály: a rendelet fogási naplóról szóló bekezdései és a HORINFO e-napló oldala (2025. febr. 14.): **januárban ellenőrizd**.
-- **Hivatalos fogási napló** (Statisztika `#offSec`, `renderOfficial`): az év elvitt (`kept:true`) halai naponta + helyenként + fajonként (`officialRows`),
+- **Hivatalos fogási napló** (Statisztika `#offSec`, `renderOfficial`): az év elvitt (`kept:true`) halai naponta + helyenként + fajonként (`officialRows`), a kártyán csak az összesítés és a hiányok, a sorok, a víztérkódok és a jelöletlen fogások lenyitva (`.off-more`, `offOpen`: jelölés után is nyitva marad),
   víztérkód helyenként egyszer (`fogasnaplo.vtk`), hiányzó súly/kód jelzése, jelöletlen fogások „Elvittem/Elengedtem” gombbal, összesítő vágólapra
   (`ANDROID.copyText`). Halfajkódot nem talál ki (a hivatalos kódlistát nem tudtuk ellenőrizni). Leadás: következő év febr. 28. (2025-ös szabály);
   értesítés febr. 21-én és 27-én 18:00-kor, ha abban az évben volt elvitt hal (`reminderEvents` → `log`).

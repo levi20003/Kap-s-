@@ -1784,6 +1784,10 @@ const catchWx = r => { const u = new URL(r.request().url()).searchParams; if (!u
     await q.evaluate(() => window.__fnGo('stats')); await q.waitForTimeout(150);
     const sec = q.locator('#offSec'), txt = async () => (await sec.innerText()).replace(/\s+/g, ' ');
     let t = await txt();
+    // the card is short: how much there is and what is missing; the rows open on a tap
+    ok(t.includes('Összesen: Balin 2 db') && t.includes('Hiányzó víztérkód') && t.includes('Beírandó sorok (2), nincs megjelölve, elvitted-e (2)') && !(await q.locator('#offSec .off-tab').isVisible()) && !(await q.locator('#offSec .off-q').first().isVisible()),
+      'fogási napló: a kártya röviden, a sorok egy koppintásra');
+    await q.locator('#offSec summary').click(); t = await txt();
     ok(await sec.isVisible() && t.includes('2 fogásnál nincs megadva, elvitted-e'), 'fogási napló: a jelöletlen fogásokat külön kéri megjelölni');
     const rows = q.locator('#offSec .off-tab tr');
     ok(await rows.count() === 3, 'fogási napló: csak az elvitt halak, naponta, helyenként, fajonként egy sor (' + (await rows.count() - 1) + ')');
@@ -1793,6 +1797,7 @@ const catchWx = r => { const u = new URL(r.request().url()).searchParams; if (!u
     ok((await rows.nth(1).innerText()).includes('06-123') && (await q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.vtk'))['Bertalan híd'])) === '06-123', 'fogási napló: a víztérkód megmarad, és a sorokban látszik');
     await q.locator('#offSec .off-q').first().locator('button', { hasText: 'Elvittem' }).click(); await q.waitForTimeout(150);
     t = await txt();
+    ok(await q.locator('#offSec .off-tab').isVisible(), 'fogási napló: jelölés és víztérkód után is nyitva marad');
     ok(t.includes('1 fogásnál nincs megadva') && await rows.count() === 4 && (await q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.v1')).catches.find(c => c.id === 'u1').kept)) === true, 'fogási napló: „Elvittem” után bekerül a naplóba');
     ok(t.includes('Összesen: Balin 3 db (1,2 kg), Süllő 1 db (1,5 kg)') && t.includes('Horgásznap elvitt hallal: 3'), 'fogási napló: összesítő fajonként és a horgásznapok száma');
     await q.locator('#offSec button', { hasText: 'Összesítő másolása' }).click(); await q.waitForTimeout(100);
@@ -1842,8 +1847,8 @@ const catchWx = r => { const u = new URL(r.request().url()).searchParams; if (!u
     // paper: at once too, with the time, without the button
     p = await open({ cs: [fish({ sp: 's1' })], type: PAPER }); await p.edit(); t = await p.note(); const hm = await p.q.locator('#edTime').inputValue();
     ok(t.includes('Írd be most a papír naplóba is.') && t.includes(hm) && await p.q.locator('#sheet .logslot button').count() === 0, 'papír napló: azonnal, a fogás idejével, HORGÁSZ-gomb nélkül');
-    await p.q.evaluate(() => { window.__fnBack(); window.__fnBack(); }); t = await p.off(); ok(t.includes('Víztérkódok') && (await p.q.locator('#offSec .off-tab small').innerText()) === hm && t.includes('február 28-ig'), 'papír napló: a táblázatban ott a fogás ideje');
-    await p.q.locator('#offSec button', { hasText: 'Összesítő másolása' }).click(); t = await p.q.evaluate(() => window.__b.clip); ok(t.includes('kg | Idő') && t.includes('1,5 | ' + hm) && (await p.rem()).length === 2, 'papír napló: az időpont a másolatban is, a leadási emlékeztető marad'); await p.close();
+    await p.q.evaluate(() => { window.__fnBack(); window.__fnBack(); }); t = await p.off(); ok(t.includes('Víztérkódok') && (await p.q.locator('#offSec .off-tab small').textContent()) === hm && t.includes('február 28-ig'), 'papír napló: a táblázatban ott a fogás ideje');
+    await p.q.locator('#offSec summary').click(); await p.q.locator('#offSec button', { hasText: 'Összesítő másolása' }).click(); t = await p.q.evaluate(() => window.__b.clip); ok(t.includes('kg | Idő') && t.includes('1,5 | ' + hm) && (await p.rem()).length === 2, 'papír napló: az időpont a másolatban is, a leadási emlékeztető marad'); await p.close();
 
     // a new year without a choice: asks whoever chose last year
     p = await open({ cs: [fish()], type: JSON.stringify({ [new Date(now - 6e4).getFullYear() - 1]: 'e' }) }); await p.edit(); t = await p.note(); await p.q.locator('#sheet .logslot [data-log="e"]').click();
@@ -1874,6 +1879,29 @@ const catchWx = r => { const u = new URL(r.request().url()).searchParams; if (!u
       await p.q.evaluate(() => { window.__fnGo('more'); document.getElementById('logTypeSec').scrollIntoView(); }); await see('profil', '#logTypeSec [data-log="e"]');
       ok(!bad.length, 'e-napló híd: ' + w + ' px, ' + mode + ': semmi nem lóg ki, a gombok legalább 44 px ' + bad); await p.close(); }
   }
+  // right after a quick catch: size, kept or not and photo on top, the rest under "Több adat"; a catch opened later is as it was
+  {
+    const q = await b.newPage({ viewport: { width: 360, height: 700 } }); q.on('pageerror', e => errs.push(e.message)); await q.route('https://**/*', r => r.abort());
+    await q.addInitScript(() => { if (!localStorage.getItem('fogasnaplo.v1')) localStorage.setItem('fogasnaplo.v1', JSON.stringify({ species: [{ id: 's1', name: 'Süllő' }, { id: 's2', name: 'Balin' }], catches: [], lures: [{ id: 'l1', name: 'Kopyto 10', type: 'gumi' }] }));
+      window.__k = sessionStorage.k || ''; window.FogasnaploAndroid = { saveThumb() { return ''; }, cleanup() {}, getLocation() {}, pickPhoto() {}, keepOpen(s) { sessionStorage.k = s; }, readOpen() { return window.__k; } }; });
+    const load = async () => { await q.goto(PAGE); await q.waitForTimeout(300); }, log = () => q.evaluate(() => JSON.parse(localStorage.getItem('fogasnaplo.v1')).catches), sees = s => q.locator('#sheet ' + s).first().isVisible(), sum = q.locator('#sheet .ed-more summary');
+    await load(); await q.locator('#fab').click(); await q.locator('#quickWrap .chip, #quickWrap button', { hasText: 'Kopyto 10' }).first().click(); await q.locator('#quickWrap button', { hasText: 'Süllő' }).first().click(); await q.waitForTimeout(150);
+    const low = await q.evaluate(() => ({ a: document.querySelector('#sheet .sheet-actions').getBoundingClientRect().top, m: document.querySelector('#sheet .ed-more').getBoundingClientRect().bottom, wide: document.documentElement.scrollWidth > innerWidth, first: document.querySelector('#sheet input').id, sub: document.querySelector('#sheet .sub').textContent }));
+    ok(await sees('#edL') && await sees('#edW') && await sees('.chip:has-text("Elvittem")') && await sees('.media-add button') && low.first === 'edL' && !low.wide, 'friss fogás: felül a hossz, a súly, a hal sorsa és a fotó');
+    ok(low.m <= low.a + 1, 'friss fogás: 360×700-on görgetés nélkül elfér (' + Math.round(low.m) + ' / ' + Math.round(low.a) + ')'); ok(/^\d\d:\d\d · Kopyto 10 · /.test(low.sub), 'friss fogás: látszik, mi van már beírva (' + low.sub + ')');
+    ok(!(await sees('#edSp')) && !(await sees('#edNote')) && !(await sees('#edLure')) && !(await sees('#edDate')), 'friss fogás: a többi mező csukva');
+    await q.locator('#edL').fill('52'); await sum.click(); await q.locator('#edNote').fill('kő mellett'); await q.locator('#sheet .chip', { hasText: 'Visszaengedtem' }).click();
+    ok(await sees('#edNote') && await q.locator('#edNote').inputValue() === 'kő mellett' && await q.locator('#edL').inputValue() === '52', 'Több adat: újrarajzolás után is nyitva, a beírtak megmaradnak');
+    await q.locator('#edSp').selectOption('s2'); ok(await sees('#edSp') && (await q.locator('#sheet h3').innerText()).includes('Balin'), 'Több adat: a halfaj itt javítható'); await q.locator('#edSp').selectOption('s1');
+    await q.waitForTimeout(400); await load(); ok(await sees('#edNote') && await q.locator('#edNote').inputValue() === 'kő mellett' && await q.locator('#edL').inputValue() === '52', 'Több adat: a közben leállított app után is nyitva, a beírtakkal');
+    await sum.click(); ok(!(await sees('#edNote')), 'Több adat: becsukható'); await q.locator('#sheet .sheet-actions .btn-main').click(); await q.waitForTimeout(150); let c = await log();
+    ok(c.length === 1 && c[0].l === 52 && c[0].note === 'kő mellett' && c[0].kept === false && c[0].lure === 'Kopyto 10' && c[0].sp === 's1' && Object.keys(c[0]).every(k => ['id', 'sp', 'at', 'y', 't', 'l', 'note', 'kept', 'lure', 'wxPending', 'wx', 'water', 'gps'].includes(k)), 'csukott „Több adat” mellett is minden mentődik, új mező nélkül (' + Object.keys(c[0]) + ')');
+    await q.evaluate(() => window.__fnGo('list')); await q.locator('.citem').first().click(); await q.locator('#sheet .btn-main', { hasText: 'Szerkesztés' }).click(); ok(await q.locator('#sheet .ed-more').count() === 0 && await sees('#edSp') && await sees('#edNote'), 'későbbi szerkesztés: minden mező egyben, mint eddig');
+    await q.evaluate(() => { window.__fnBack(); window.__fnBack(); }); await q.locator('#addLater').click(); ok(await q.locator('#sheet .ed-more').count() === 0 && await sees('#edDate'), 'fogás utólag: a dátum elöl, mint eddig'); await q.evaluate(() => window.__fnBack());
+    await q.locator('#fab').click(); await q.locator('#quickWrap button', { hasText: 'Balin' }).first().click(); await q.waitForTimeout(150); ok(!(await sees('#edNote')) && await sees('.danger-link'), 'új friss fogásnál megint csukva, a törlés elérhető');
+    await q.locator('#sheet .danger-link').click(); await q.locator('#sheet .confirm .yes').click(); await q.waitForTimeout(100); ok((await log()).length === 1, 'félrenyomott hal: egyből törölhető'); await q.close();
+  }
+
   // tabs: structure, home content, species management
   {
     const ctx = await b.newContext({ viewport: { width: 412, height: 915 } }); const q = await ctx.newPage(); q.on('pageerror', e => errs.push(e.message));

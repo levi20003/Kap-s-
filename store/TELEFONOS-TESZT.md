@@ -148,7 +148,7 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 | 10a.3 | Heti mentés bekapcsolva | A figyelmeztetés eltűnik |
 | 10a.4 | Kezdőlap → Időjárás (Szeged) | „Víz … m³/s” és irány (árad / stagnál / apad); a „Részletek” magyarázata leírja |
 | 10a.5 | Régi fogás kártyája (néhány perc internet után) | „Víz” sor a fogás napjának vízhozamával |
-| 10a.6 | Statisztika → Hivatalos fogási napló | Az elvitt halak naponta; jelöletlen fogásoknál „Elvittem / Elengedtem”; víztérkód helyenként megmarad |
+| 10a.6 | Statisztika → Hivatalos fogási napló, lenyitva | Az elvitt halak naponta; jelöletlen fogásoknál „Elvittem / Elengedtem”; víztérkód helyenként megmarad |
 | 10a.7 | „Összesítő másolása”, majd beillesztés egy jegyzetbe | Soronként: dátum, víztérkód, halfaj, db, kg, a végén összesítő |
 | 10a.8 | Profil → Bejelentkezés Google-fiókkal (Google Cloud beállítva) | Fiókválasztó, engedélykérés; utána név és e-mail, „Feltöltés a Drive-ra…”, majd „Minden fent van” |
 | 10a.9 | drive.google.com → Kapás mentés mappa | Benne a `fogasnaplo.json`, a fotók, a videók (wifin) és az előnézetek |
@@ -242,6 +242,13 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 - [ ] Olyan telefonon, ahol nincs HORGÁSZ app: a Play Áruházban az oldala nyílik meg, és az a MOHOSZ appja.
 - [ ] Napló → Statisztika → Hivatalos fogási napló: „Egyezik az e-naplóddal?”; **Papír**-ra váltva a táblázat visszajön, a süllő alatt a fogás idejével.
 - [ ] A választást újra megkoppintva törlöd → sehol nincs e-naplós üzenet.
+
+## 10k. Friss fogás és hivatalos napló röviden
+
+- [ ] ＋ → hal → felül: hossz, súly, a hal sorsa, fotó; görgetés nélkül elérhető a „Mentés”. „Több adat” → halfaj, idő, csali, hely, megjegyzés.
+- [ ] Friss fogásnál hossz beírása → „Több adat” → megjegyzés → fotó a kamerával → visszatéréskor minden ott van, a „Több adat” nyitva maradt → „Mentés”.
+- [ ] Félrenyomott hal: ＋ → hal → „Fogás törlése” → a fogás eltűnik, a sávon visszavonható.
+- [ ] Napló → Statisztika → Hivatalos fogási napló: röviden az összesítés és a hiányok; lenyitva a sorok, a víztérkódok és a jelöletlen fogások. „Elvittem” után nyitva marad.
 
 ## 11. Közösség (ha a Supabase be van állítva)
 - [ ] Profil → Közösségi fiók → **Vized, vízszakaszod** → mentés után a Kezdőlap „Mire menj?” is arra áll; a profilodon látszik.

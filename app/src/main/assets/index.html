@@ -698,6 +698,11 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
 .why-more summary{min-height:44px;display:flex;align-items:center;font-size:.85rem;font-weight:600;color:var(--water);cursor:pointer}
 .why-more[open]{padding-bottom:10px}
 .why-more .flabel{margin-top:6px}
+.ed-more summary,.off-more summary{position:relative;padding:8px 28px 8px 0}.ed-more summary::after,.off-more summary::after{content:"";position:absolute;right:6px;top:50%;width:8px;height:8px;margin-top:-7px;border:solid var(--water);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.ed-more[open] summary::after,.off-more[open] summary::after{margin-top:-2px;transform:rotate(225deg)}
+.off-more{border-width:1px 0 0;border-radius:0;background:none;padding:0}
+.ed-more summary{flex-wrap:wrap;align-content:center}.ed-more summary b{flex:1 1 100%}.ed-more summary small{font-weight:400;font-size:.8rem;color:var(--muted)}
+.ed-more>.fields,.ed-more>.fgroup{margin-top:14px}
 .why-list{margin:2px 0 4px;padding-left:18px;font-size:.85rem;line-height:1.4;color:var(--fg)}
 .why-list li{margin:2px 0}
 .conf{margin:8px 0 0;font-size:.82rem;line-height:1.4;color:var(--muted)}
@@ -2072,13 +2077,16 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(()=>toast("Kimásolva"),()=>toast("Nem sikerült kimásolni."));
     else toast("Nem sikerült kimásolni.");
   }
+  const offOpen={};
   function renderOfficial(y,yc){
     const box=$("offBox");box.replaceChildren();
+    // the card tells how much there is and what is missing; the rows to copy and the catches to mark open on a tap (and stay open while they are being filled in)
+    const det=el("details","why-more off-more"),sm=el("summary");det.open=!!offOpen[y];sm.onclick=()=>{offOpen[y]=!det.open};det.append(sm);
     const open=yc.filter(c=>c.kept==null),rows=officialRows(yc);
     $("offSec").hidden=!yc.length;if(!yc.length)return;
     const type=logType(y),e=type==="e";if(y>=2025)box.append(logTypeEl(y,render));
-    if(e)box.append(el("p","hint lead","E-naplót vezetsz: hivatalosan az számít, ami a HORGÁSZ appban van. A Kapás nem ír bele, és nem látja, mit írtál be."));
-    else box.append(el("p","hint lead","Az elvitt halakat a hivatalos fogási naplódba is be kell írnod. Itt sorrendben látod, mit kell átmásolnod: nap, víztérkód, halfaj, darab és súly."));
+    if(e)det.append(el("p","hint lead","E-naplót vezetsz: hivatalosan az számít, ami a HORGÁSZ appban van. A Kapás nem ír bele, és nem látja, mit írtál be."));
+    else det.append(el("p","hint lead","Az elvitt halakat a hivatalos fogási naplódba is be kell írnod. Itt sorrendben látod, mit kell átmásolnod: nap, víztérkód, halfaj, darab és súly."));
     // catches nobody marked yet: only kept fish go into the log
     if(open.length){
       const q=el("div","off-open");q.append(el("b",null,open.length+" fogásnál nincs megadva, elvitted-e"),el("span","hint","Csak az elvitt halat kell beírni. Jelöld meg őket:"));
@@ -2088,7 +2096,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
         b1.onclick=()=>store.updateCatch(c.id,{kept:true});b2.onclick=()=>store.updateCatch(c.id,{kept:false});
         r.append(b1,b2);q.append(r)});
       if(open.length>30)q.append(el("span","hint","…és még "+(open.length-30)+". A fogás szerkesztőjében is megadhatod."));
-      box.append(q);
+      det.append(q);
     }
     if(!rows.length){box.append(el("p","hint",inYear(y)+" még nincs elvittnek jelölt hal, nincs mit beírni."));}
     else if(e){
@@ -2105,20 +2113,21 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       const vt=el("div","off-vtk");vt.append(el("div","flabel","Víztérkódok (a horgászjegyeden vagy a vízterület szabályzatában találod)"));
       places.forEach(pl=>{const lab=el("label","off-vrow");lab.append(el("span",null,pl));const inp=el("input");inp.value=vtkMap()[pl]||"";inp.maxLength=12;inp.placeholder="pl. 06-123";
         inp.setAttribute("aria-label","Víztérkód: "+pl);inp.onchange=()=>{setVtk(pl,inp.value);setTimeout(render,0)}; /* after the blur that fired it, not inside it */lab.append(inp);vt.append(lab)});
-      box.append(vt);
+      det.append(vt);
       const t=el("table","off-tab");const hd=el("tr");["Dátum","Víztérkód","Halfaj","db","kg"].forEach(h=>hd.append(el("th",null,h)));t.append(hd);
       rows.forEach(r=>{const tr=el("tr"),sp=el("td",null,r.sp);if(type&&r.times)sp.append(el("small",null,r.times.join(", ")));
         tr.append(el("td",null,fmtDM(r.date)),el("td",r.code?null:"miss",r.code||"?"),sp,el("td","num",String(r.n)),
           el("td","num"+(r.noW?" miss":""),r.noW?(r.kg?kgTxt(r.kg)+"+?":"?"):kgTxt(r.kg)));t.append(tr)});
-      const wrap=el("div","off-scroll");wrap.append(t);box.append(wrap);
-      const noW=rows.reduce((a,r)=>a+r.noW,0),noC=rows.filter(r=>!r.code).length;
-      if(noW||noC)box.append(el("p","note warn",[noC?"Hiányzó víztérkód: írd be fent.":null,noW?noW+" elvitt halnál nincs súly; ahol a naplód súlyt kér, add meg a fogásnál.":null].filter(Boolean).join(" ")));
+      const wrap=el("div","off-scroll");wrap.append(t);det.append(wrap);
       const sum=new Map();rows.forEach(r=>{const o=sum.get(r.sp)||{n:0,kg:0};o.n+=r.n;o.kg+=r.kg;sum.set(r.sp,o)});
       box.append(el("p","off-sum","Összesen: "+[...sum].map(([sp,o])=>sp+" "+o.n+" db"+(o.kg?" ("+kgTxt(o.kg)+" kg)":"")).join(", ")+
         ". Horgásznap elvitt hallal: "+new Set(rows.map(r=>ymd(r.date))).size+"."));
-      const bt=el("button","btn-ghost","Összesítő másolása");bt.type="button";bt.onclick=()=>copyOut("Fogási napló "+y,officialText(y,rows));box.append(bt);
+      const noW=rows.reduce((a,r)=>a+r.noW,0),noC=rows.filter(r=>!r.code).length;
+      if(noW||noC)box.append(el("p","note warn",[noC?"Hiányzó víztérkód: a beírandó soroknál add meg.":null,noW?noW+" elvitt halnál nincs súly; ahol a naplód súlyt kér, add meg a fogásnál.":null].filter(Boolean).join(" ")));
+      const bt=el("button","btn-ghost","Összesítő másolása");bt.type="button";bt.onclick=()=>copyOut("Fogási napló "+y,officialText(y,rows));det.append(bt);
     }
-    box.append(el("p","hint",e?"E-naplónál nincs papír, amit februárban le kell adnod: a leadást és az éves összesítést a horgászszövetség rendszere végzi.":"A "+y+". évi papír fogási naplót "+(y+1)+". február 28-ig kell leadnod (a 2025-ös szabály szerint; ha változik, az egyesületed szól). 2025-től elektronikus fogási napló is kérhető. Ha be vannak kapcsolva az értesítések, a határidő előtt szólok."));
+    const parts=[rows.length&&!e?"beírandó sorok ("+rows.length+")":null,open.length?"nincs megjelölve, elvitted-e ("+open.length+")":null].filter(Boolean).join(", ")||"részletek";sm.textContent=parts.charAt(0).toUpperCase()+parts.slice(1);
+    det.append(el("p","hint",e?"E-naplónál nincs papír, amit februárban le kell adnod: a leadást és az éves összesítést a horgászszövetség rendszere végzi.":"A "+y+". évi papír fogási naplót "+(y+1)+". február 28-ig kell leadnod (a 2025-ös szabály szerint; ha változik, az egyesületed szól). 2025-től elektronikus fogási napló is kérhető. Ha be vannak kapcsolva az értesítések, a határidő előtt szólok."));box.append(det);
   }
 
   // "Mintázataid": for each species (5+ catches, every year), the conditions most of its catches came in.
@@ -2426,8 +2435,11 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const d=ed.draft,sh=$("sheet");sh.classList.remove("viewing");const keepScroll=sh.scrollTop;sh.replaceChildren();requestAnimationFrame(()=>{sh.scrollTop=keepScroll});
     const s=state.species.find(s=>s.id===d.sp);const rule=s?ruleFor(s.name):null;
     sh.append(el("h3",null,ed.fresh?(s?s.name:"Fogás")+" rögzítve":ed.mode==="create"?"Új fogás":"Fogás részletei"));
-    sh.append(el("div","sub",ed.fresh?"Minden mező opcionális. Töltsd ki, amit szeretnél, vagy hagyd ki.":"Minden mező opcionális."));
     const dt=new Date(d.at);
+    sh.append(el("div","sub",ed.fresh?[d.t?hm(dt):null,d.lure||null].filter(Boolean).concat("Már a naplóban van, a többi opcionális.").join(" · "):"Minden mező opcionális."));
+    // Right after a quick catch only what is at hand with the fish on the bank is on top (size, kept or not, photo); the rest is one tap away.
+    const more=ed.fresh?el("details","why-more ed-more"):null,rest=more||sh;
+    if(more){const m=el("summary");m.append(el("b",null,"Több adat"),el("small",null,"Halfaj, idő, csali, hely, megjegyzés"));more.open=!!ed.more;m.onclick=()=>{ed.more=!more.open};more.append(m)}
     const rs=rule?ruleStatus(rule,dt):null;
     if(rs&&rs.kind==="closed")sh.append(el("p","note closed",rs.note==="tilalmi idő"?`${s.name}: ${ymd(dt)===ymd(new Date())?"most":"ekkor"} tilalmi idő van (${rs.until}), a halat vissza kell engedni.`:`${s.name}: ezen a vízen elviteli tilalom van, a halat vissza kell engedni.`));
 
@@ -2440,13 +2452,13 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const f3=el("div","field");f3.style.flex="0 1 110px";const l3=el("label",null,"Idő");l3.htmlFor="edTime";const ti=document.createElement("input");ti.type="time";ti.id="edTime";ti.className="inp";ti.value=d.t?hm(dt):"";
     const upDT=()=>{const dv=di.value||ymd(new Date());const [Y,M,D]=dv.split("-").map(Number);let h=12,mi=0;d.t=!!ti.value;if(ti.value){[h,mi]=ti.value.split(":").map(Number)}d.at=new Date(Y,M-1,D,h,mi).toISOString();d.y=Y};
     di.onchange=()=>{upDT();renderSheet()};ti.onchange=()=>{upDT();const a=$("astroGroup");if(a)a.replaceWith(astroGroupEl(d))};
-    f2.append(l2,di);f3.append(l3,ti);g1.append(f1,f2,f3);sh.append(g1);
+    f2.append(l2,di);f3.append(l3,ti);g1.append(f1,f2,f3);rest.append(g1);
 
     // size
     const gS=el("div","fgroup");gS.append(el("div","flabel","Méret"));
     const fs=el("div","fields");
     const mkNum=(id,label,ph,key)=>{const f=el("div","field");const lb=el("label",null,label);lb.htmlFor=id;const i=document.createElement("input");decField(i,d[key]);i.id=id;i.placeholder=ph;i.className="inp";f.append(lb,i);fs.append(f);return i};
-    const wIn=mkNum("edW","Súly (kg)","pl. 2,4","w");const lIn=mkNum("edL","Hossz (cm)",rule?`min. ${rule.min}`:"pl. 55","l");
+    const lIn=mkNum("edL","Hossz (cm)",rule?`min. ${rule.min}`:"pl. 55","l"),wIn=mkNum("edW","Súly (kg)","pl. 2,4","w");
     gS.append(fs);const verdict=el("p","note");verdict.hidden=true;gS.append(verdict);
     let upK=()=>{};   // the daily limit in weight follows what is being typed
     const upS=()=>{const w=toNum(wIn.value),l=toNum(lIn.value);
@@ -2473,7 +2485,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const li=document.createElement("input");li.className="inp";li.id="edLure";li.maxLength=60;li.placeholder="Vagy írd be, pl. Rapala X-Rap 10 cm";
     if(d.lure&&!knownLures().some(n=>norm(n)===norm(d.lure)))li.value=d.lure;
     li.oninput=()=>{const v=li.value.trim();if(v)d.lure=v;else delete d.lure;lc.querySelectorAll(".chip").forEach(c=>c.classList.toggle("sel",!!d.lure&&norm(c.textContent)===norm(d.lure)))};
-    gL.append(li);sh.append(gL);
+    gL.append(li);rest.append(gL);
 
     // place
     const gP=el("div","fgroup");gP.append(el("div","flabel","Hely"));
@@ -2488,7 +2500,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       const kp=knownPlaces().filter(p=>p.name);
       if(kp.length){const pc=el("div","chips");kp.forEach(p=>{const c=el("button","chip solid",p.name);c.onclick=()=>{d.place={...p};renderSheet()};pc.append(c)});gP.append(pc)}
     }
-    sh.append(gP);
+    rest.append(gP);
 
     // photos and videos
     const gF=el("div","fgroup");gF.append(el("div","flabel","Fotók és videók"));
@@ -2509,16 +2521,15 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     if(tk&&(!d.t||Math.abs(tk-dt)>6e5)){const cf=el("div","confirm rows");cf.id="photoTime";cf.append(el("span",null,"A kép ideje: "+fmtDate(ed.taken)+" "+fmtTime(ed.taken)+". Ezt állítsam be?"));
       const y=el("button","btn-ghost","Beállítom"),n=el("button","btn-ghost","Nem");y.type=n.type="button";
       y.onclick=()=>{d.at=ed.taken;d.t=true;d.y=tk.getFullYear();ed.taken=null;renderSheet()};n.onclick=()=>{ed.taken=null;renderSheet()};cf.append(y,n);gF.append(cf)}
-    sh.append(gF);
+    sh.append(gF);if(more)sh.append(more);
 
     // moon + sun, weather
-    sh.append(astroGroupEl(d));
-    sh.append(wxGroupEl(d));
+    rest.append(astroGroupEl(d),wxGroupEl(d));
 
     // note
     const gN=el("div","fgroup");const ln=el("label","flabel","Megjegyzés");ln.htmlFor="edNote";
     const ta=document.createElement("textarea");ta.className="inp";ta.id="edNote";ta.maxLength=500;ta.placeholder="pl. vízállás, idő, mire jött";ta.value=d.note||"";
-    ta.oninput=()=>{const v=ta.value.trim();if(v)d.note=ta.value;else delete d.note};gN.append(ln,ta);sh.append(gN);
+    ta.oninput=()=>{const v=ta.value.trim();if(v)d.note=ta.value;else delete d.note};gN.append(ln,ta);rest.append(gN);
 
     // delete
     if(ed.mode==="edit"){
