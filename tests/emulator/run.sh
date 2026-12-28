@@ -30,6 +30,14 @@ ok "$(count)" "18 / 18" "a késői válasz után (élő lapok, várakozó kéré
 adb shell am force-stop $PKG; open; ok "$(count)" "18 / 18" "az app leállítása után"
 for i in 19 20 21 22; do catch s1; leave; open; done; ok "$(count)" "22 / 22" "négy új fogás, mindegyik után kilépés és újranyitás"
 catch s2; adb shell am force-stop $PKG; open; ok "$(count)" "23 / 23" "fogás után azonnal leállítva"
+# half way through a catch the way leads to the HORGÁSZ app (its page in the store, or a message), and the app is ended meanwhile: the editor has to be there again
+Y="new Date().getFullYear()"; job "localStorage.setItem('fogasnaplo.naplotipus',JSON.stringify({[$Y]:'e'}));w.__fnGo('list');document.querySelector('.citem').click()"; sleep 1
+job "[...document.querySelectorAll('#sheet button')].find(b=>/Szerkesztés/.test(b.textContent)).click()"; sleep 1
+job "const e=document.getElementById('edW');e.value='1,5';e.dispatchEvent(new Event('input',{bubbles:true}));const c=[...document.querySelectorAll('#sheet .chip')].find(b=>b.textContent==='Elvittem');if(!c.classList.contains('sel'))c.click()"; sleep 1
+ok "$(ask "/e-naplóba/.test((document.querySelector('#sheet .lognote')||{}).textContent)")" true "e-napló híd: „Elvittem” után szól"
+job "document.querySelector('#sheet .lognote button').click()"; sleep 4; say "     megnyílt: $(adb shell "dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'" 2>/dev/null | grep -o '[a-z.]*/[A-Za-z.]*' | head -1)"
+adb shell input keyevent 3; sleep 2; adb shell am force-stop $PKG; open; sleep 1
+ok "$(ask "(document.getElementById('edW')||{}).value")" "1,5" "közben leállítva: a félig kitöltött szerkesztő visszajött"; ok "$(count)" "23 / 23" "és minden fogás megvan"
 ok "$(adb logcat -d -b crash 2>/dev/null | grep -cE "Process: $PKG|>>> $PKG")" 0 "összeomlás a rendszernaplóban"
 [ $FAILS = 0 ] || stop "$FAILS hibás lépés, a FAIL sorok mutatják, melyik"
 say "minden fogás megmaradt"

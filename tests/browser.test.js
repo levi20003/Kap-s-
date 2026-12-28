@@ -1804,6 +1804,76 @@ const catchWx = r => { const u = new URL(r.request().url()).searchParams; if (!u
     ok(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fogási napló: 360 px-en nincs vízszintes túlcsordulás');
     await ctx.close();
   }
+  // the e-napló bridge: which official log it is this year, a word at „Elvittem", the way to the HORGÁSZ app
+  {
+    const Y = new Date().getFullYear(), H = 36e5, now = Date.now(), iso = ms => new Date(ms).toISOString();
+    const open = async (o = {}) => { const ctx = await b.newContext({ viewport: { width: o.w || 360, height: 800 }, colorScheme: 'light' }); const q = await ctx.newPage(); q.on('pageerror', e => errs.push(e.message));
+      await q.addInitScript(o => { if (!sessionStorage.k) { sessionStorage.k = 1; localStorage.setItem('fogasnaplo.v1', JSON.stringify({ species: [{ id: 's1', name: 'Süllő' }, { id: 's2', name: 'Sügér' }, { id: 's3', name: 'Amur' }], catches: o.cs || [] }));
+          localStorage.setItem('fogasnaplo.notify', '1'); localStorage.setItem('fogasnaplo.theme', o.mode || 'light'); if (o.type !== undefined) localStorage.setItem('fogasnaplo.naplotipus', o.type); }
+        window.__b = { open: [], rem: '[]', clip: '' }; window.FogasnaploAndroid = { saveThumb() { return ''; }, cleanup() {}, getLocation() {}, copyText(l, t) { window.__b.clip = t; return true; }, setReminders(j) { window.__b.rem = j; } };
+        if (!o.old) window.FogasnaploAndroid.openOfficialLog = (...a) => { window.__b.open.push(a.length); }; }, o);
+      await q.route('https://**/*', r => r.abort()); await q.goto(PAGE); await q.waitForTimeout(250);
+      const edit = async id => { await q.evaluate(() => window.__fnGo('list')); await q.locator('.citem').nth(id || 0).click(); await q.locator('#sheet button', { hasText: 'Szerkesztés' }).first().click(); await q.waitForTimeout(80); };
+      const note = async () => { const n = q.locator('#sheet .logslot'); return await n.isVisible() ? (await n.innerText()).replace(/\s+/g, ' ') : null; };
+      const rem = async () => JSON.parse(await q.evaluate(() => window.__b.rem)).filter(r => r.title.startsWith('Fogási napló')).map(r => new Date(r.at).getFullYear());
+      const off = async y => { await q.evaluate(() => window.__fnGo('stats')); await q.waitForTimeout(100); return (await q.locator('#offBox').textContent()).replace(/\s+/g, ' '); };
+      return { q, edit, note, rem, off, wide: () => q.evaluate(() => document.documentElement.scrollWidth - innerWidth), close: () => ctx.close() }; };
+    const E = JSON.stringify({ [Y]: 'e' }), PAPER = JSON.stringify({ [Y]: 'papir' }), fish = (o = {}) => ({ id: 'n1', sp: 's1', at: iso(now - 6e4), y: new Date(now - 6e4).getFullYear(), t: true, kept: true, l: 52, w: 1.5, ...o });
+    let p, t;
+
+    // no choice, or a broken one: as if there was no bridge
+    for (const type of [undefined, 'x{', '[]', 'null', '"e"', JSON.stringify({ [Y]: 'E' })]) { p = await open({ cs: [fish()], type }); await p.edit(); const n = await p.note(); await p.q.evaluate(() => { window.__fnBack(); window.__fnBack(); }); t = await p.off(); const r = await p.rem(); await p.q.locator('#fab').click();
+      ok(n === null && t.includes('Víztérkódok') && await p.q.locator('#offSec .off-tab small').count() === 0 && r.length === 2 && await p.q.locator('.logstart').count() === 0 && !t.includes('HORGÁSZ'), 'e-napló híd: választás nélkül minden a régi (' + type + ')'); await p.close(); }
+
+    // e-napló: said at „Elvittem", by the kind of the fish
+    p = await open({ cs: [fish({ kept: undefined, w: undefined, l: undefined })], type: E }); await p.edit(); ok(await p.note() === null, 'e-napló híd: jelöletlen halnál nem szól');
+    const kept = p.q.locator('#sheet .chip', { hasText: 'Elvittem' }), sp = v => p.q.locator('#edSp').selectOption(v); await kept.click(); t = await p.note();
+    ok(t && t.includes('Írd be most az e-naplóba is.') && t.includes('azonnal') && t.includes('Az e-napló súlyt és méretet is kér.'), 'e-napló híd: darabra korlátozott halnál azonnal, és kéri a hiányzó súlyt és méretet');
+    await p.q.locator('#edW').fill('1,5'); await p.q.locator('#edL').fill('52'); t = await p.note(); ok(t.includes('Süllő · 1,5 kg · 52 cm') && !t.includes('Mérd meg') && await p.q.evaluate(() => document.activeElement.id) === 'edL', 'e-napló híd: gépelés közben követi az adatokat, a mező megmarad');
+    const btn = p.q.locator('#sheet .logslot button'); await btn.click(); ok(JSON.stringify(await p.q.evaluate(() => window.__b.open)) === '[0]' && await p.q.locator('#edW').inputValue() === '1,5', 'e-napló híd: a gomb egyszer nyitja meg az appot, adatot nem ad át, a szerkesztő marad');
+    await sp('s2'); t = await p.note(); ok(t.includes('összsúlyát a horgászat végén') && !t.includes('azonnal'), 'e-napló híd: a többi halnál a horgászat végén');
+    await sp('s3'); t = await p.note(); ok(t.includes('egyenként') && !t.includes('összsúlyát'), 'e-napló híd: az amurt egyenként kell');
+    await p.q.locator('#sheet .chip', { hasText: 'Visszaengedtem' }).click(); ok(await p.note() === null, 'e-napló híd: visszaengedett halnál nem szól');
+    await kept.click(); await p.q.locator('#edW').fill(''); await p.q.locator('#sheet .btn-main').click(); await p.q.waitForTimeout(150);
+    ok(await p.q.evaluate(() => { const c = JSON.parse(localStorage.getItem('fogasnaplo.v1')).catches[0]; return c.kept === true && !c.w && !Object.keys(c).some(k => /naplo|log/i.test(k)); }), 'e-napló híd: súly nélkül is ment, a fogás új mezőt nem kap'); await p.close();
+    p = await open({ cs: [fish({ at: iso(now - 30 * H), y: new Date(now - 30 * H).getFullYear() })], type: JSON.stringify({ [Y]: 'e', [Y - 1]: 'e' }) }); await p.edit(); ok(await p.note() === null, 'e-napló híd: régi fogásnál nem szól'); await p.close();
+    p = await open({ cs: [fish()], type: E, old: true }); await p.edit(); ok((await p.note()).includes('e-naplóba') && await p.q.locator('#sheet .logslot button').count() === 0, 'e-napló híd: régi buildben szól, de gomb nincs'); await p.close();
+
+    // paper: at once too, with the time, without the button
+    p = await open({ cs: [fish({ sp: 's1' })], type: PAPER }); await p.edit(); t = await p.note(); const hm = await p.q.locator('#edTime').inputValue();
+    ok(t.includes('Írd be most a papír naplóba is.') && t.includes(hm) && await p.q.locator('#sheet .logslot button').count() === 0, 'papír napló: azonnal, a fogás idejével, HORGÁSZ-gomb nélkül');
+    await p.q.evaluate(() => { window.__fnBack(); window.__fnBack(); }); t = await p.off(); ok(t.includes('Víztérkódok') && (await p.q.locator('#offSec .off-tab small').innerText()) === hm && t.includes('február 28-ig'), 'papír napló: a táblázatban ott a fogás ideje');
+    await p.q.locator('#offSec button', { hasText: 'Összesítő másolása' }).click(); t = await p.q.evaluate(() => window.__b.clip); ok(t.includes('kg | Idő') && t.includes('1,5 | ' + hm) && (await p.rem()).length === 2, 'papír napló: az időpont a másolatban is, a leadási emlékeztető marad'); await p.close();
+
+    // a new year without a choice: asks whoever chose last year
+    p = await open({ cs: [fish()], type: JSON.stringify({ [new Date(now - 6e4).getFullYear() - 1]: 'e' }) }); await p.edit(); t = await p.note(); await p.q.locator('#sheet .logslot [data-log="e"]').click();
+    ok(t.includes('Az új évre még nem jelölted meg') && (await p.note()).includes('Írd be most az e-naplóba is.'), 'e-napló híd: új évben a szerkesztőben kérdez, és a választás azonnal él'); await p.close();
+
+    // the first catch of the day: the day has to be started too
+    for (const [type, txt, n] of [[E, 'E-napló: elindítottad ma', 1], [PAPER, 'Papír napló: bejelölted', 0]]) { p = await open({ type }); await p.q.locator('#fab').click(); const l = p.q.locator('.logstart');
+      ok((await l.innerText()).includes(txt) && await l.locator('button').count() === n, 'e-napló híd: a nap kezdetére a gyors lap kérdez rá (' + txt + ')'); await p.close(); }
+    p = await open({ cs: [fish()], type: E }); await p.q.locator('#fab').click(); ok(await p.q.locator('.logstart').count() === 0, 'e-napló híd: az első fogás után már nem kérdez rá'); await p.close();
+
+    // the statistics and the reminder: by the type of that year
+    p = await open({ cs: [fish(), fish({ id: 'n2', w: undefined }), fish({ id: 'n3', sp: 's2', kept: undefined })], type: E }); t = await p.off();
+    ok(t.includes('Egyezik az e-naplóddal?') && t.includes('Süllő: 2 db, 1,5 kg (1 db súly nélkül)') && t.includes('1 fogásnál nincs megadva') && !t.includes('Víztérkód') && t.includes('nem ír bele'), 'e-napló híd: rövid ellenőrzés a táblázat helyett');
+    ok(!(await p.rem()).length, 'e-napló híd: e-naplónál nincs leadási emlékeztető'); await p.q.locator('#offSec [data-log="papir"]').click(); await p.q.waitForTimeout(100);
+    ok((await p.rem()).length === 2 && await p.q.locator('#offSec .off-tab').count() === 1, 'e-napló híd: a kártyán átváltva a táblázat és az emlékeztető visszajön');
+    await p.q.evaluate(() => window.__fnGo('more')); await p.q.locator('#logTypeSec [data-log="papir"]').click(); ok(await p.q.evaluate(() => localStorage.getItem('fogasnaplo.naplotipus')) === '{}', 'e-napló híd: a Profilban újra koppintva a választás törlődik'); await p.close();
+    { const ctx = await b.newContext(); const q = await ctx.newPage(); q.on('pageerror', e => errs.push(e.message)); await q.clock.setFixedTime(new Date(2027, 0, 10, 12)); // 10 January 2027: last year on paper, this year electronic
+      await q.addInitScript(() => { localStorage.setItem('fogasnaplo.naplotipus', '{"2026":"papir","2027":"e"}'); localStorage.setItem('fogasnaplo.notify', '1');
+        localStorage.setItem('fogasnaplo.v1', JSON.stringify({ species: [{ id: 's1', name: 'Süllő' }], catches: [['a', 2026, 9], ['b', 2027, 0]].map(([id, y, m]) => ({ id, sp: 's1', at: new Date(y, m, 5, 10).toISOString(), y, t: true, kept: true, w: 1 })) }));
+        window.FogasnaploAndroid = { saveThumb() { return ''; }, cleanup() {}, getLocation() {}, setReminders(j) { window.__r = j; } }; });
+      await q.route('https://**/*', r => r.abort()); await q.goto(PAGE); await q.waitForFunction(() => window.__r); const r = JSON.parse(await q.evaluate(() => window.__r)).filter(x => x.title.startsWith('Fogási napló'));
+      ok(r.length === 2 && r.every(x => new Date(x.at).getFullYear() === 2027 && x.text.includes('2026. évi')), 'e-napló híd: papíros 2026 után, e-naplós 2027-ben is szól a 2026-os napló leadására (' + r.length + ')'); await ctx.close(); }
+
+    // sizes, both modes
+    for (const [w, mode] of [[320, 'light'], [360, 'dark'], [412, 'light']]) { const bad = []; p = await open({ cs: [fish({ w: undefined, l: undefined })], type: E, w, mode }); await p.edit(); await p.q.locator('#sheet .logslot').scrollIntoViewIfNeeded();
+      const see = async (n, sel) => { await p.q.waitForTimeout(500); if (await p.wide() > 0) bad.push(n + ' kilóg'); const h = await p.q.locator(sel).first().evaluate(e => e.offsetHeight); if (n !== 'profil' && h < 44) bad.push(n + ' ' + h); /* the pills: kinezet.test.js */ if (process.env.SHOTS) await p.q.screenshot({ path: process.env.SHOTS + '/hid-' + w + '-' + n + '.png' }); };
+      await see('szerkeszto', '#sheet .logslot button'); await p.q.evaluate(() => { window.__fnBack(); window.__fnBack(); }); await p.off(); await p.q.locator('#offSec').scrollIntoViewIfNeeded(); await see('statisztika', '#offSec .off-check button');
+      await p.q.evaluate(() => { window.__fnGo('more'); document.getElementById('logTypeSec').scrollIntoView(); }); await see('profil', '#logTypeSec [data-log="e"]');
+      ok(!bad.length, 'e-napló híd: ' + w + ' px, ' + mode + ': semmi nem lóg ki, a gombok legalább 44 px ' + bad); await p.close(); }
+  }
   // tabs: structure, home content, species management
   {
     const ctx = await b.newContext({ viewport: { width: 412, height: 915 } }); const q = await ctx.newPage(); q.on('pageerror', e => errs.push(e.message));

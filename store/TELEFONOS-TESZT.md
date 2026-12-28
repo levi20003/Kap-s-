@@ -233,6 +233,16 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 - [ ] Kezdőlap → „Mire menj?” → **„Megmérted? Írd be”** → pl. 4,5 → a sor a mérésedet írja („a mérésed (4,5 °C, ma) alapján”); másik vízre váltva becslés; „Új mérés” → „Mérés törlése” → újra becslés.
 - [ ] Napló → „+ Fogás utólag” → Galéria → egy régi, a telefonnal készült fotó → **„A kép ideje: … Ezt állítsam be?”** → „Beállítom” → a dátum és az idő átíródik. Üzenetben kapott képnél (nincs dátuma) nem kérdez.
 
+## 10j. E-napló híd
+
+**A hivatalos e-naplóba tesztfogást beírni tilos.** A gombok csak megnyitják a HORGÁSZ appot.
+
+- [ ] Profil → Hivatalos naplóm → **E-napló** → ＋ lap alján: „E-napló: elindítottad ma a horgászatot?”
+- [ ] ＋ → Süllő → „Elvittem” → „Írd be most az e-naplóba is” → **HORGÁSZ app megnyitása** → a telepített HORGÁSZ app nyílik meg; visszalépve a szerkesztő ugyanott tart.
+- [ ] Olyan telefonon, ahol nincs HORGÁSZ app: a Play Áruházban az oldala nyílik meg, és az a MOHOSZ appja.
+- [ ] Napló → Statisztika → Hivatalos fogási napló: „Egyezik az e-naplóddal?”; **Papír**-ra váltva a táblázat visszajön, a süllő alatt a fogás idejével.
+- [ ] A választást újra megkoppintva törlöd → sehol nincs e-naplós üzenet.
+
 ## 11. Közösség (ha a Supabase be van állítva)
 - [ ] Profil → Közösségi fiók → **Vized, vízszakaszod** → mentés után a Kezdőlap „Mire menj?” is arra áll; a profilodon látszik.
 

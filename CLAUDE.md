@@ -359,7 +359,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 ## Adattárolás
 
 - A fogásadatok a WebView `localStorage`-ában vannak, kulcs: **`fogasnaplo.v1`**.
-- Egyéb kulcsok: `fogasnaplo.eszkoz` (melyik telefoné ez a tár: csak a közösségi belépéshez), `fogasnaplo.engage`, `fogasnaplo.kihivas_latott` (kihívások), `fogasnaplo.kezdolap`, `fogasnaplo.kezdolap_alap`, `fogasnaplo.accent`, `fogasnaplo.betumeret`, `fogasnaplo.mozgas`, `fogasnaplo.vizek`, `fogasnaplo.autogps` (személyre szabás), `fogasnaplo.profil` (horgászprofil), `fogasnaplo.visszajelzes` (ajánlás-visszajelzés), `fogasnaplo.vizho` (mért vízhő), `fogasnaplo.serult` (sérült naplóról szóló figyelmeztetés), `fogasnaplo.region`, `fogasnaplo.home`, `fogasnaplo.today` (időjárás-gyorsítótár: `h` óránkénti, `d` napi), `fogasnaplo.wxplace` (időjárás helye).
+- Egyéb kulcsok: `fogasnaplo.eszkoz` (melyik telefoné ez a tár: csak a közösségi belépéshez), `fogasnaplo.engage`, `fogasnaplo.kihivas_latott` (kihívások), `fogasnaplo.kezdolap`, `fogasnaplo.kezdolap_alap`, `fogasnaplo.accent`, `fogasnaplo.betumeret`, `fogasnaplo.mozgas`, `fogasnaplo.vizek`, `fogasnaplo.autogps` (személyre szabás), `fogasnaplo.profil` (horgászprofil), `fogasnaplo.visszajelzes` (ajánlás-visszajelzés), `fogasnaplo.vizho` (mért vízhő), `fogasnaplo.naplotipus` (papír vagy e-napló), `fogasnaplo.serult` (sérült naplóról szóló figyelmeztetés), `fogasnaplo.region`, `fogasnaplo.home`, `fogasnaplo.today` (időjárás-gyorsítótár: `h` óránkénti, `d` napi), `fogasnaplo.wxplace` (időjárás helye).
 - A kulcsot vagy az adatformátumot ne változtasd meg migráció nélkül, különben a felhasználók elveszítik a naplójukat.
 - Fotók és videók: fogásonként `media: [{src, thumb, video?, dur?}]` (max. 12; `mediaOf(c)` olvas, `setMedia(c, list)` ír). A régi `photo: {src, thumb}`
   mező **megmarad és mindig az első fotó** (régebbi verziók és mentések miatt); a régi fogásoknak csak `photo`-juk van, a `mediaOf` ebből is listát ad.
@@ -441,6 +441,10 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   A pontozás változásakor az `explainEl`-t is igazítsd. Fogásonként `c.water = {key, q, pct, k}` vagy `{key, none:true}` (`ensureWater`, a `retryPendingWx` tölti).
 - **Mintázataid** (Statisztika `#patSec`, `renderPatterns`, `PAT_DIMS`): minden évből, fajonként 5+ fogástól: napszak, légnyomás, víz, hold;
   csak ha legalább 3 fogás és a fele egyezik, darabszámmal. Két felvett üres naptól „Mikor jársz jól?” is (`goodDays`): helyenként és légnyomás-irányonként hány horgásznapból hány volt fogásos (3 naptól).
+- **E-napló híd** (`fogasnaplo.naplotipus` = `{"2027":"e"|"papir"}`, évente; Profil `#logTypeSec`, a Hivatalos fogási napló teteje; `logType`, `logTypeEl`): nincs vagy hibás érték = minden a régi. Az app **nem ír a hivatalos
+  naplóba, nem olvas belőle, és nem állítja, hogy a bejegyzés megtörtént**. Mai elvitt halnál a szerkesztő szól (`logNote`): darabra korlátozott (`limitKey`) = azonnal; `ONE_BY_ONE` (amur, angolna…) e-naplónál egyenként; a többi a horgászat végén.
+  A nap első fogásáig a gyors lap rákérdez a kezdésre (`logStart`). E-naplónál a táblázat helyett rövid összevetés, és arra az évre nincs februári emlékeztető; papírnál a darabra korlátozott halak időpontja is látszik.
+  Gomb: `ANDROID.openOfficialLog()` (`hu.mohosz.horgaszapp`, ennek híján a Play-oldala; adat nem megy át). Szabály: a rendelet fogási naplóról szóló bekezdései és a HORINFO e-napló oldala (2025. febr. 14.): **januárban ellenőrizd**.
 - **Hivatalos fogási napló** (Statisztika `#offSec`, `renderOfficial`): az év elvitt (`kept:true`) halai naponta + helyenként + fajonként (`officialRows`),
   víztérkód helyenként egyszer (`fogasnaplo.vtk`), hiányzó súly/kód jelzése, jelöletlen fogások „Elvittem/Elengedtem” gombbal, összesítő vágólapra
   (`ANDROID.copyText`). Halfajkódot nem talál ki (a hivatalos kódlistát nem tudtuk ellenőrizni). Leadás: következő év febr. 28. (2025-ös szabály);

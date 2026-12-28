@@ -84,7 +84,7 @@ Rögzítsd a fogásaidat egy koppintással, nézd meg, jó horgászidő van-e ma
 
 📝 HIVATALOS FOGÁSI NAPLÓ
 • Az elvitt halaid naponta, víztérkóddal, darabbal és súllyal, ahogy a fogási naplóba kell írni. Egy koppintással kimásolható.
-• Emlékeztet a február végi leadásra.
+• Papír naplónál emlékeztet a február végi leadásra; e-naplónál egy gombbal megnyitja a HORGÁSZ appot. A Kapás a hivatalos naplót nem váltja ki.
 
 📤 OSZD MEG, AMIRE BÜSZKE VAGY
 • Minden fogásból megosztható kártya készül fotóval, mérettel, hellyel.

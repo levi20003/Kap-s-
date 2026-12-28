@@ -1536,6 +1536,18 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** Opens the official e-napló app (HORGÁSZ, MOHOSZ); not installed: its page in the store. Only opens it: nothing about the catch goes along. */
+        @JavascriptInterface
+        public void openOfficialLog() {
+            runOnUiThread(() -> {
+                String app = "hu.mohosz.horgaszapp";
+                Intent[] ways = {getPackageManager().getLaunchIntentForPackage(app), new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + app)),
+                    new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + app))};
+                for (Intent i : ways) if (i != null) try { startActivity(i); return; } catch (Exception ignored) {}
+                Toast.makeText(MainActivity.this, "Nem tudtam megnyitni. Keresd a HORGÁSZ appot a telefonodon vagy a Play Áruházban.", Toast.LENGTH_LONG).show();
+            });
+        }
+
         /** Puts text on the clipboard (the official catch-log summary); true when it worked. */
         @JavascriptInterface
         public boolean copyText(String label, String text) {

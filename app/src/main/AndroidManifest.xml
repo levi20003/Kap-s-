@@ -13,6 +13,8 @@
     <queries>
         <!-- Google sign-in (Google Play services) for the Drive backup -->
         <package android:name="com.google.android.gms" />
+        <!-- the official e-napló app of MOHOSZ: openOfficialLog() opens it when it is installed -->
+        <package android:name="hu.mohosz.horgaszapp" />
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE" />
         </intent>

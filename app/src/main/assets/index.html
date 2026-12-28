@@ -940,6 +940,10 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
         <div id="angProfBox"></div>
       </div>
     </section>
+    <section id="logTypeSec">
+      <div class="sechead"><h2><span class="ic" data-ic="notebook"></span>Hivatalos naplóm</h2></div>
+      <div class="panel" id="logTypeBox"></div>
+    </section>
     <section id="speciesPrefSec">
       <div class="sechead"><h2><span class="ic" data-ic="fish"></span>Halfajaim</h2></div>
       <div class="panel">
@@ -2002,6 +2006,43 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
      Every kept fish goes into the official log: day, water code (víztérkód), species, pieces, kg. The app cannot know the
      water codes, so the angler types each place's code once (fogasnaplo.vtk: {place name: code}). Paper logs go back by
      28 February of the next year (rule of 2025); an electronic log can be asked for since 2025. */
+  /* Which log it is this year: fogasnaplo.naplotipus = {"2027":"e"|"papir"}; the choice is made once a year. Without one (or with a broken value) everything
+     is as if this did not exist. The app only reminds and opens the HORGÁSZ app: it writes nothing there, reads nothing, and hands over no catch.
+     Rules: 133/2013. VM rendelet, the paragraphs on the fogási napló ((5), (5a), (5d), (20)–(21), (2a)) and the HORINFO page on the e-napló (14 Feb 2025). */
+  const LOGTYPE_KEY="fogasnaplo.naplotipus";
+  function logTypes(){try{const m=JSON.parse(localStorage.getItem(LOGTYPE_KEY)||"{}");return m&&typeof m==="object"?m:{}}catch(e){return{}}}
+  const logType=y=>{const v=logTypes()[y];return v==="e"||v==="papir"?v:null};
+  function setLogType(y,v){const m={...logTypes()};if(v)m[y]=v;else delete m[y];try{localStorage.setItem(LOGTYPE_KEY,JSON.stringify(m))}catch(e){}pushReminders()}
+  function logTypeEl(y,then){
+    const box=el("div","logtype"),c=el("div","chips quick-pills"),cur=logType(y),q="Melyik hivatalos naplót vezeted "+inYear(y)+"?";box.append(el("div","flabel",q));c.setAttribute("role","group");c.setAttribute("aria-label",q);
+    [["papir","Papír"],["e","E-napló"]].forEach(([k,t])=>{const on=cur===k,b=el("button","pill"+(on?" on":""),t);b.type="button";b.dataset.log=k;b.setAttribute("aria-pressed",on?"true":"false");b.onclick=()=>{setLogType(y,on?null:k);then()};c.append(b)});
+    box.append(c);return box;
+  }
+  function openLogBtn(cls,label){if(!(ANDROID&&ANDROID.openOfficialLog))return null;const b=el("button",cls,label);b.type="button";b.onclick=()=>{try{ANDROID.openOfficialLog()}catch(e){}};return b}
+  // not limited in pieces, but the e-log wants these one by one too
+  const ONE_BY_ONE=name=>/(^|\s)(amur|angolna|pisztrángsügér|fekete sügér|szivárványos pisztráng|tok|tokhal)$/.test(norm(name));
+  // under „A hal sorsa": what to write into the official log about a fish kept today (a night out counts too), and when
+  function logNote(d,again){
+    const at=new Date(d.at),ms=Date.now()-at,y=at.getFullYear(),name=spName(d.sp);if(d.kept!==true||!(ymd(at)===ymd(new Date())||(ms>=0&&ms<6*36e5)))return null;
+    const type=logType(y);if(!type){if(!logType(y-1))return null; // a new year: ask again, only whoever chose last year
+      const q=logTypeEl(y,again);q.append(el("p","hint","Az új évre még nem jelölted meg. Utána elvitt halnál szólok, mikor kell beírnod."));return q}
+    const e=type==="e",now=!!limitKey(name),one=e&&!now&&ONE_BY_ONE(name),n=el("div","note warn lognote"),log=e?"az e-naplóba":"a papír naplóba",p=el("p");
+    if(now)p.append(el("b",null,"Írd be most "+log+" is. "),e?"Ezt a halat azonnal be kell jegyezni, és utólag nem javíthatod.":"Ezt a halat azonnal be kell jegyezni, a fogás idejével együtt.");
+    else if(one)p.append(el("b",null,"Az e-naplóba is be kell írni, "),"ezt a halat egyenként, a saját súlyával. A biztos az, ha most megteszed.");
+    else p.append(el("b",null,"A"+log.slice(1)+" is be kell írni, "),"a nem darabra korlátozott halak összsúlyát a horgászat végén, még a part elhagyása előtt.");
+    n.append(p);
+    n.append(el("p","lognote-d",[name,d.w?kg(d.w):null,d.l?d.l+" cm":null,now&&!e?(d.t?hm(at):"az idő hiányzik"):null].filter(Boolean).join(" · ")));
+    const miss=[d.w?null:"súlyt",e&&(now||one)&&!d.l?"méretet":null].filter(Boolean);if(miss.length)n.append(el("p",null,(e?"Az e-napló ":"A napló ")+miss.join(" és ")+" is kér. Mérd meg, mielőtt beírod."));
+    const b=e&&openLogBtn("btn-ghost","HORGÁSZ app megnyitása");if(b)n.append(b);
+    return n;
+  }
+  // on the quick sheet, until the first catch of the day: the day itself has to be started in the official log too
+  function logStart(){
+    const now=new Date(),type=logType(now.getFullYear()),day=ymd(now);if(!type||state.catches.some(c=>ymd(new Date(c.at))===day))return null;
+    const p=el("p","hint logstart",type==="e"?"E-napló: elindítottad ma a horgászatot? ":"Papír napló: bejelölted a naptárában a mai napot? "),b=type==="e"&&openLogBtn("linkbtn","Megnyitom");if(b)p.append(b);return p;
+  }
+  function renderLogType(){const box=$("logTypeBox");if(!box)return;box.replaceChildren(logTypeEl(NOW_Y,render));
+    box.append(el("p","hint","Évente választasz. Itt csak azt jelölöd, melyiket vezeted: a Kapás egyiket sem váltja ki, és nem ír bele. "+(logType(NOW_Y)==="e"?"E-naplónál a HORGÁSZ app számít: elvitt halnál szólok, hogy oda is írd be.":logType(NOW_Y)?"Elvitt halnál szólok, mikor kell beírnod.":"Ha megjelölöd, elvitt halnál szólok, mikor kell beírnod.")))}
   const VTK_KEY="fogasnaplo.vtk",NO_PLACE="Hely nélkül";
   function vtkMap(){try{return JSON.parse(localStorage.getItem(VTK_KEY)||"{}")||{}}catch(e){return{}}}
   function setVtk(place,code){const m=vtkMap();code=code.trim().slice(0,12);if(code)m[place]=code;else delete m[place];try{localStorage.setItem(VTK_KEY,JSON.stringify(m))}catch(e){}}
@@ -2012,14 +2053,15 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const vtk=vtkMap(),m=new Map();
     yc.filter(c=>c.kept===true).sort((a,b)=>a.at<b.at?-1:1).forEach(c=>{
       const d=new Date(c.at),pl=placeOf(c),key=ymd(d)+"|"+pl+"|"+c.sp;
-      const r=m.get(key)||{date:d,place:pl,code:vtk[pl]||"",sp:spName(c.sp),n:0,kg:0,noW:0};
-      r.n++;if(c.w)r.kg+=c.w;else r.noW++;m.set(key,r)});
+      const r=m.get(key)||{date:d,place:pl,code:vtk[pl]||"",sp:spName(c.sp),n:0,kg:0,noW:0,times:limitKey(spName(c.sp))?[]:null};
+      r.n++;if(c.w)r.kg+=c.w;else r.noW++;if(r.times)r.times.push(c.t?hm(d):"?");m.set(key,r)});
     return [...m.values()];
   }
   function officialText(y,rows){
+    const tm=logType(y)==="papir"; // the paper log wants the time of the fish limited in pieces
     const pad2=n=>String(n).padStart(2,"0"),lines=[y+". évi fogási napló – Kapás összesítő",""];
-    lines.push("Dátum | Víztérkód | Halfaj | db | kg");
-    rows.forEach(r=>lines.push(pad2(r.date.getMonth()+1)+"."+pad2(r.date.getDate())+". | "+(r.code||"? ("+r.place+")")+" | "+r.sp+" | "+r.n+" | "+(r.noW?(r.kg?kgTxt(r.kg)+" + "+r.noW+" db súly nélkül":"–"):kgTxt(r.kg))));
+    lines.push("Dátum | Víztérkód | Halfaj | db | kg"+(tm?" | Idő":""));
+    rows.forEach(r=>lines.push(pad2(r.date.getMonth()+1)+"."+pad2(r.date.getDate())+". | "+(r.code||"? ("+r.place+")")+" | "+r.sp+" | "+r.n+" | "+(r.noW?(r.kg?kgTxt(r.kg)+" + "+r.noW+" db súly nélkül":"–"):kgTxt(r.kg))+(tm&&r.times?" | "+r.times.join(", "):"")));
     const bySp=new Map();rows.forEach(r=>{const o=bySp.get(r.sp)||{n:0,kg:0};o.n+=r.n;o.kg+=r.kg;bySp.set(r.sp,o)});
     lines.push("","Összesen:");bySp.forEach((o,sp)=>lines.push(sp+": "+o.n+" db"+(o.kg?", "+kgTxt(o.kg)+" kg":"")));
     lines.push("Horgásznap elvitt hallal: "+new Set(rows.map(r=>ymd(r.date))).size);
@@ -2034,7 +2076,9 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const box=$("offBox");box.replaceChildren();
     const open=yc.filter(c=>c.kept==null),rows=officialRows(yc);
     $("offSec").hidden=!yc.length;if(!yc.length)return;
-    box.append(el("p","hint lead","Az elvitt halakat a hivatalos fogási naplódba is be kell írnod. Itt sorrendben látod, mit kell átmásolnod: nap, víztérkód, halfaj, darab és súly."));
+    const type=logType(y),e=type==="e";if(y>=2025)box.append(logTypeEl(y,render));
+    if(e)box.append(el("p","hint lead","E-naplót vezetsz: hivatalosan az számít, ami a HORGÁSZ appban van. A Kapás nem ír bele, és nem látja, mit írtál be."));
+    else box.append(el("p","hint lead","Az elvitt halakat a hivatalos fogási naplódba is be kell írnod. Itt sorrendben látod, mit kell átmásolnod: nap, víztérkód, halfaj, darab és súly."));
     // catches nobody marked yet: only kept fish go into the log
     if(open.length){
       const q=el("div","off-open");q.append(el("b",null,open.length+" fogásnál nincs megadva, elvitted-e"),el("span","hint","Csak az elvitt halat kell beírni. Jelöld meg őket:"));
@@ -2047,6 +2091,14 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       box.append(q);
     }
     if(!rows.length){box.append(el("p","hint",inYear(y)+" még nincs elvittnek jelölt hal, nincs mit beírni."));}
+    else if(e){
+      // only what can be compared: how many of each, how heavy, on how many days
+      const sum=new Map();rows.forEach(r=>{const o=sum.get(r.sp)||{n:0,kg:0,noW:0};o.n+=r.n;o.kg+=r.kg;o.noW+=r.noW;sum.set(r.sp,o)});
+      const c=el("div","off-check");c.append(el("b",null,"Egyezik az e-naplóddal?"));
+      const ul=el("ul");sum.forEach((o,sp)=>ul.append(el("li",null,sp+": "+o.n+" db"+(o.kg?", "+kgTxt(o.kg)+" kg":"")+(o.noW?" ("+o.noW+" db súly nélkül)":""))));
+      c.append(ul,el("p",null,"Horgásznap elvitt hallal: "+new Set(rows.map(r=>ymd(r.date))).size+"."),el("p","hint","Hasonlítsd össze a HORGÁSZ app „Fogásaim” oldalával."));
+      const b=openLogBtn("btn-ghost","HORGÁSZ app megnyitása");if(b)c.append(b);box.append(c);
+    }
     else{
       // each place's water code, typed once
       const places=[...new Set(rows.map(r=>r.place))];
@@ -2055,8 +2107,8 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
         inp.setAttribute("aria-label","Víztérkód: "+pl);inp.onchange=()=>{setVtk(pl,inp.value);setTimeout(render,0)}; /* after the blur that fired it, not inside it */lab.append(inp);vt.append(lab)});
       box.append(vt);
       const t=el("table","off-tab");const hd=el("tr");["Dátum","Víztérkód","Halfaj","db","kg"].forEach(h=>hd.append(el("th",null,h)));t.append(hd);
-      rows.forEach(r=>{const tr=el("tr");
-        tr.append(el("td",null,fmtDM(r.date)),el("td",r.code?null:"miss",r.code||"?"),el("td",null,r.sp),el("td","num",String(r.n)),
+      rows.forEach(r=>{const tr=el("tr"),sp=el("td",null,r.sp);if(type&&r.times)sp.append(el("small",null,r.times.join(", ")));
+        tr.append(el("td",null,fmtDM(r.date)),el("td",r.code?null:"miss",r.code||"?"),sp,el("td","num",String(r.n)),
           el("td","num"+(r.noW?" miss":""),r.noW?(r.kg?kgTxt(r.kg)+"+?":"?"):kgTxt(r.kg)));t.append(tr)});
       const wrap=el("div","off-scroll");wrap.append(t);box.append(wrap);
       const noW=rows.reduce((a,r)=>a+r.noW,0),noC=rows.filter(r=>!r.code).length;
@@ -2066,7 +2118,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
         ". Horgásznap elvitt hallal: "+new Set(rows.map(r=>ymd(r.date))).size+"."));
       const bt=el("button","btn-ghost","Összesítő másolása");bt.type="button";bt.onclick=()=>copyOut("Fogási napló "+y,officialText(y,rows));box.append(bt);
     }
-    box.append(el("p","hint","A "+y+". évi papír fogási naplót "+(y+1)+". február 28-ig kell leadnod (a 2025-ös szabály szerint; ha változik, az egyesületed szól). 2025-től elektronikus fogási napló is kérhető. Ha be vannak kapcsolva az értesítések, a határidő előtt szólok."));
+    box.append(el("p","hint",e?"E-naplónál nincs papír, amit februárban le kell adnod: a leadást és az éves összesítést a horgászszövetség rendszere végzi.":"A "+y+". évi papír fogási naplót "+(y+1)+". február 28-ig kell leadnod (a 2025-ös szabály szerint; ha változik, az egyesületed szól). 2025-től elektronikus fogási napló is kérhető. Ha be vannak kapcsolva az értesítések, a határidő előtt szólok."));
   }
 
   // "Mintázataid": for each species (5+ catches, every year), the conditions most of its catches came in.
@@ -2146,7 +2198,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const chips=$("chips");chips.replaceChildren();
     COMMON.filter(n=>!have.has(norm(n))).forEach(n=>{const b=el("button","chip","+ "+n);b.type="button";b.onclick=()=>addSpecies(n);chips.append(b)});
     $("meSec").hidden=!window.__kapas.cfg().url;if(!$("meSec").hidden)withCommunity(C=>C.renderMe($("meSec")));
-    renderNotify();renderWidgetBox();renderAutoBk();renderLureBox();renderLook();renderAngProfile();renderWaterPref();renderPrivacy();renderLost();
+    renderNotify();renderWidgetBox();renderAutoBk();renderLureBox();renderLook();renderAngProfile();renderLogType();renderWaterPref();renderPrivacy();renderLost();
     { const noN=$("notifySec").hidden&&$("widgetSec").hidden;$("grpNotify").hidden=noN;const nb=document.querySelector('#setNav [data-to="grpNotify"]');if(nb)nb.hidden=noN }
     $("verLine").textContent=appVersionText();
   }
@@ -2408,8 +2460,9 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     [[true,"Elvittem"],[false,"Visszaengedtem"]].forEach(([v,l])=>{const b=el("button","chip solid"+(d.kept===v?" sel":""),l);b.type="button";
       b.onclick=()=>{if(d.kept===v)delete d.kept;else d.kept=v;renderSheet()};kc.append(b)});
     gK.append(kc);
-    const lp=el("p","note");gK.append(lp);
-    upK=()=>{const lv=limitVerdict(d,ed.mode==="edit"?ed.id:null);lp.hidden=!lv;lp.className="note"+(lv&&lv.cls?" "+lv.cls:"");lp.textContent=lv?lv.text:""};upK();
+    const lp=el("p","note"),ls=el("div","logslot");gK.append(lp,ls);
+    upK=()=>{const lv=limitVerdict(d,ed.mode==="edit"?ed.id:null);lp.hidden=!lv;lp.className="note"+(lv&&lv.cls?" "+lv.cls:"");lp.textContent=lv?lv.text:"";
+      const n=logNote(d,renderSheet);ls.replaceChildren();ls.hidden=!n;if(n)ls.append(n)};upK();
     sh.append(gK);
 
     // lure
@@ -4173,7 +4226,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       })))});
     // the official log goes back by 28 February: a week before and the day before, if last year had kept fish
     const log=[];[NOW_Y-1,NOW_Y].forEach(y=>{
-      if(!data.catches.some(c=>c.kept===true&&new Date(c.at).getFullYear()===y))return;
+      if(logType(y)==="e"||!data.catches.some(c=>c.kept===true&&new Date(c.at).getFullYear()===y))return; // an e-log is handed in by the federation's system
       [[21,"egy hét múlva"],[27,"holnap"]].forEach(([d,when])=>{const at=new Date(y+1,1,d,18,0,0,0).getTime();
         if(at>now&&at<=until)log.push({at,k:"tilalom",...(d===27?{end:new Date(y+1,2,1).getTime()-1,late:"Fogási napló: ma az utolsó nap",lateAt:new Date(y+1,1,28).getTime()}:{}),title:"Fogási napló leadása "+when,text:"A "+y+". évi fogási naplót február 28-ig kell leadni. A kész összesítőt a Statisztika fülön találod."})})});
     const seasons=[...groups.values()].sort((a,b)=>a.at-b.at).slice(0,60).map(g=>{
@@ -4353,6 +4406,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       if(tip)b.setAttribute("aria-label",n+", a mai ajánlás");b.onclick=()=>{quickLure=quickLure===n?null:n;renderQuick()};return b},quickLure);
     if(L.tip)lg.append(el("p","hint","★ a mai ajánlás "+onTo(L.tip.fish.toLowerCase())));
     row("fish","Hal",quickFish(),n=>{const b=el("button","pill species",n);b.type="button";b.onclick=()=>quickPick(n);return b});
+    const ls=logStart();if(ls)box.append(ls);
     const act=el("div","sheet-actions");const x=el("button","btn-ghost","Mégse");x.type="button";x.onclick=closeQuick;act.append(x);box.append(act);
   }
 

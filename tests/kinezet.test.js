@@ -16,7 +16,7 @@ const LURES = [['l1', 'Shad 10', 'gumi', 'zold', 10], ['l2', 'Salmo Thrill 7 ez�
   ['l5', 'Twister fehér', 'twister', 'feher', 8], ['l6', 'Géb 12', 'gumi', 'barna', 12], ['l7', 'Popper', 'popper', 'natur', 8], ['l8', 'Körforgó 3', 'korforgo', 'arany', 3]]
   .map(([id, name, type, color, size]) => ({ id, name, type, color, size }));
 const DAY = 864e5;
-const LOG = { rev: 1, species: SP, lures: LURES, catches: Array.from({ length: 24 }, (_, i) => { const d = new Date(Date.now() - i * 3 * DAY);
+const LOG = { rev: 1, species: SP, lures: LURES, catches: Array.from({ length: 24 }, (_, i) => { const d = new Date(Date.now() - (i === 1 ? DAY / 48 : i * 3 * DAY)); // the second one is today's too: the word about the official log is in its editor
   return { id: 'c' + i, sp: 's' + i % 5, at: d.toISOString(), y: d.getFullYear(), t: true, l: i % 7 === 6 ? undefined : 40 + i * 3, w: i % 2 ? 1.5 + i * 0.35 : undefined, lure: LURES[i % 3].name, kept: i % 4 === 3 ? undefined : i % 3 > 0,
     wx: { temp: 4, p: 1013, ws: 10, wd: 200, code: 3, cc: 60 }, place: { name: i % 4 ? 'Tisza, Tápé' : 'Csongrád-Bokros, Holt-Tisza alsó vége', lat: 46.25 + (i % 4 ? 0 : 0.4), lng: 20.15 } }; }) };
 const p2 = x => String(x).padStart(2, '0'), day = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
@@ -33,7 +33,7 @@ const weather = r => { const u = r.request().url(); if (u.includes('flood-api'))
   return r.abort(); };
 // the phone's side: only what the pages show something of, so that every box of the Profil is there
 const bridge = () => { const none = () => {}; window.FogasnaploAndroid = { saveThumb: () => '', readThumb: () => '', readPhoto: () => '', deletePhoto: none, cleanup: none, getLocation: none, pickPhoto: none, saveZip: none, restoreZip: none,
-  backupFolder: () => '', pickBackupFolder: none, zipToFolder: none, setReminders: none, canNotify: () => true, enableNotifications: none, setWidget: none, setPinned: none, haptic: none, appVersion: () => '1.9 (1999)' }; };
+  backupFolder: () => '', pickBackupFolder: none, zipToFolder: none, setReminders: none, canNotify: () => true, enableNotifications: none, setWidget: none, setPinned: none, haptic: none, openOfficialLog: none, appVersion: () => '1.9 (1999)' }; };
 
 /* what the page function measures, everything in CSS pixels */
 const scan = want => {
@@ -94,7 +94,7 @@ const cards = () => { const bad = []; [...document.querySelectorAll('#catchList 
   const open = async ({ w, h = w < 350 ? 640 : 844, font = 100, mode = 'light', season }) => { const c = await b.newContext({ reducedMotion: 'reduce', viewport: { width: w, height: h }, hasTouch: true, isMobile: true }); c.setDefaultTimeout(8000); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message));
     await p.route('https://**/*', weather); await p.addInitScript(bridge);
     await p.addInitScript(([d, ls]) => { if (sessionStorage.k) return; sessionStorage.k = 1; localStorage.setItem('fogasnaplo.v1', d); for (const k in ls) localStorage.setItem(k, ls[k]); },
-      [JSON.stringify(LOG), { 'fogasnaplo.welcome': '1', 'fogasnaplo.theme': mode, 'fogasnaplo.todayOpen': '1', ...(font !== 100 ? { 'fogasnaplo.betumeret': String(font) } : {}), ...(season ? { 'fogasnaplo.season': season } : {}) }]);
+      [JSON.stringify(LOG), { 'fogasnaplo.welcome': '1', 'fogasnaplo.theme': mode, 'fogasnaplo.todayOpen': '1', 'fogasnaplo.naplotipus': JSON.stringify({ [new Date().getFullYear()]: mode === 'dark' || w === 320 || w === 390 && !season ? 'e' : 'papir' }), ...(font !== 100 ? { 'fogasnaplo.betumeret': String(font) } : {}), ...(season ? { 'fogasnaplo.season': season } : {}) }]);
     await p.goto(`http://127.0.0.1:${PORT}/index.html`); await p.waitForSelector('#today .sun-arc'); return p; };
   // every page of the app, the parts of the statistics, the quick sheet, a catch and its editor
   const walk = async (p, tag, see) => {
