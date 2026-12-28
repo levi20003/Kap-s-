@@ -214,6 +214,53 @@ const log = x => ({ rev: 1, species: SP, catches: CATCHES, lures: LURES, ...x })
   await send('2024:06:11 05:19:00'); await p.locator('#photoTime button', { hasText: 'Nem' }).click(); ok(await dt() === '2024-06-12 05:14' && await q() === null, 'régi fotó: a „Nem” után marad minden');
   await p.locator('#sheet .sheet-actions .btn-main').click(); await p.waitForTimeout(100); c = await p.last(); ok(c.at === new Date(2024, 5, 12, 5, 14).toISOString() && c.y === 2024 && c.t === true, 'régi fotó: a fogás a régi évbe kerül', c); await p.close();
 
+  // ---------- "Régi fotókból": several pictures at once
+  { const G = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', start = log({ catches: [put(1, 16, 's0', 'VIB 20 g', TAPE)] });
+    const bulk = async (data, o) => { const p = await open(data, o);
+      await p.evaluate(G => { window.__gone = []; window.__picks = []; window.__kept = ''; const A = window.FogasnaploAndroid; A.deletePhoto = u => window.__gone.push(u); A.pickPhoto = s => window.__picks.push(s); A.keepOpen = s => { window.__kept = s; };
+        window.__pic = (n, taken, more, x) => __fnPhoto({ src: 'file:///data/photos/' + n + '.jpg', thumb: 'file:///data/thumbs/' + n + '.jpg', ...(taken ? { taken } : {}), more: !!more, ...x }); }, G);
+      return Object.assign(p, { pic: (...a) => p.evaluate(a => window.__pic(...a), a), sheet: () => p.evaluate(() => { const x = document.getElementById('bulkWrap'); return x.hidden ? null : x.textContent; }),
+        tap: async t => { await p.locator('#bulk button', { hasText: t }).first().click(); await p.waitForTimeout(40); }, gone: () => p.evaluate(() => window.__gone.filter(u => /photos/.test(u)).map(u => u.replace(/.*\/|\.jpg/g, '')).sort().join()) }); };
+    const media = c => (c.media || []).map(m => m.src.replace(/.*\/|\.jpg/g, '')).join();
+
+    p = await bulk(start); await p.tab('list'); await p.click('#addBulk');
+    ok((await p.evaluate(() => window.__picks.join())) === 'photos' && /Várom a képeket/.test(await p.sheet()), 'régi fotókból: a gomb a fotóválasztót nyitja');
+    await p.pic('d', '2024:07:01 19:00:00', true); await p.pic('a', '2023:06:12 05:14:33', true); ok(/2 kép átvéve/.test(await p.sheet()) && !(await p.locator('#bulk .pill').count()), 'régi fotókból: amíg a képek jönnek, nem lehet belekezdeni');
+    await p.pic('v', null, true, { video: true }); await p.pic('b', '2023:06:12 05:17:00', true); await p.pic('x', '2024:01:01 12:00:00', true); await p.pic('n', null, false);
+    ok(/1\. kép \/ 5/.test(await p.sheet()) && /2023\. jún\. 12\. 05:14/.test(await p.sheet()) && /videókat kihagytam/.test(await p.sheet()) && await p.gone() === 'v', 'régi fotókból: a legrégebbi képpel kezd, videót nem vesz át', await p.sheet());
+    ok(!/Ugyanaz a hal/.test(await p.sheet()), 'régi fotókból: az első képnél nincs „ugyanaz a hal”');
+    await p.fill('#bulkL', '46,4'); await p.tap('Balin'); ok(/2\. kép \/ 5/.test(await p.sheet()) && /mint előbb \(3 perc múlva\)/.test(await p.sheet()), 'régi fotókból: a hal gombja továbblép', await p.sheet());
+    await p.tap('Ugyanaz a hal'); await p.tap('Kihagyom'); await p.tap('Süllő');
+    ok(/5\. kép \/ 5/.test(await p.sheet()) && await p.locator('#bulkDay').count() === 1 && await p.locator('#bulkDay').inputValue() === '', 'régi fotókból: dátum nélküli képnél üres napmező, nem talál ki napot');
+    await p.tap('Csuka'); ok(/Add meg a napot/.test(await p.sheet()) && /5\. kép/.test(await p.sheet()), 'régi fotókból: nap nélkül nem lép tovább');
+    await p.fill('#bulkDay', '2022-05-07'); await p.tap('Csuka'); const sum = await p.sheet();
+    ok(/4\. kép|3 fogás kerül a naplóba, 1 kép kimarad/.test(sum) && /Balin: 1 db/.test(sum) && /Csuka: 1 db/.test(sum), 'régi fotókból: összesítő a mentés előtt', sum);
+    ok((await p.log()).catches.length === 1, 'régi fotókból: a „Mentés”-ig a napló nem változik');
+    const w = await p.evaluate(() => { const s = localStorage.setItem; let n = 0; Storage.prototype.setItem = function (k, v) { if (k === 'fogasnaplo.v1') n++; return s.call(this, k, v); }; [...document.querySelectorAll('#bulk button')].find(b => /Mentés/.test(b.textContent)).click(); Storage.prototype.setItem = s; return n; }); await p.waitForTimeout(40); let L = await p.log(), n = L.catches.slice(1);
+    ok(n.length === 3 && w === 1, 'régi fotókból: egy mentés, három fogás', [n.length, w]);
+    const [c1, c2, c3] = n; ok(c1.sp === 's1' && c1.at === new Date(2023, 5, 12, 5, 14).toISOString() && c1.y === 2023 && c1.t === true && c1.l === 46 && media(c1) === 'a,b' && c1.photo.src.endsWith('/a.jpg'), 'régi fotókból: két kép egy fogás, a kép idejével és a hosszal', c1);
+    ok(media(c2) === 'd' && c2.sp === 's0' && media(c3) === 'n' && c3.t === false && c3.at === new Date(2022, 4, 7, 12).toISOString() && c3.y === 2022, 'régi fotókból: dátum nélküli képnél a megadott nap, időpont nélkül', [c2, c3]);
+    ok(n.every(c => !c.place && !c.gps && !c.lure && c.kept === undefined), 'régi fotókból: helyet, csalit, sorsot nem talál ki'); ok(await p.gone() === 'v,x', 'régi fotókból: a kihagyott kép fájlja törlődik, a többié nem', await p.gone());
+    ok(await p.sheet() === null && await p.evaluate(() => window.__kept) === '' && /3 fogás a naplóba került \| Visszavonás/.test(await p.toast()), 'régi fotókból: mentés után a Napló, visszavonással', await p.toast());
+    await p.act(); L = await p.log(); ok(L.catches.length === 1 && await p.gone() === 'a,b,d,n,v,x', 'régi fotókból: a visszavonás mindent visszavesz', L.catches.length); await p.close();
+
+    // the first picture of a fish left out afterwards; the fish of the picture before must not get the rest
+    p = await bulk(start); await p.tab('list'); await p.click('#addBulk'); for (const [k, m] of [['a', 10], ['b', 20], ['c', 21]]) await p.pic(k, '2024:06:12 05:' + m + ':00', k !== 'c');
+    await p.tap('Csuka'); await p.tap('Süllő'); await p.tap('Ugyanaz a hal'); await p.tap('Vissza'); await p.tap('Vissza'); await p.tap('Kihagyom'); await p.tap('Tovább'); await p.tap('Mentés'); n = (await p.log()).catches.slice(1);
+    ok(n.length === 2 && media(n[0]) === 'a' && n[0].sp === 's2' && media(n[1]) === 'c' && n[1].sp === 's0', 'régi fotókból: a hal első képe utólag kihagyva, a többi kép a saját halánál marad', n.map(c => [c.sp, media(c)])); await p.close();
+
+    // back button, giving it up, pictures still on their way
+    p = await bulk(start); await p.tab('list'); await p.click('#addBulk'); await p.pic('a', '2024:06:12 05:10:00', true); await p.evaluate(() => __fnBack()); ok(/Eldobod a kiválasztott képeket/.test(await p.sheet()), 'régi fotókból: a Vissza gomb rákérdez');
+    await p.tap('Folytatom'); await p.evaluate(() => __fnBack()); await p.tap('Eldobom'); await p.pic('b', null, false); ok(await p.sheet() === null && await p.gone() === 'a,b' && (await p.log()).catches.length === 1, 'régi fotókból: eldobva a később érkező kép is törlődik', await p.gone());
+    await p.click('#addBulk'); await p.evaluate(() => __fnPhoto({})); ok(await p.sheet() === null, 'régi fotókból: ha nem választott képet, bezárul');
+    await p.click('#addBulk'); for (let k = 0; k < 31; k++) await p.pic('k' + k, '2024:06:12 05:10:' + p2(k), k < 30); ok(/1\. kép \/ 30/.test(await p.sheet()) && /Egyszerre 30 kép/.test(await p.sheet()) && /k30/.test(await p.gone()), 'régi fotókból: legfeljebb 30 kép');
+    await p.tap('Balin'); for (let k = 0; k < 11; k++) await p.tap('Ugyanaz a hal'); ok(!/Ugyanaz a hal/.test(await p.sheet()) && /13\. kép/.test(await p.sheet()), 'régi fotókból: 12 képnél több nem kerül egy fogáshoz', await p.sheet()); await p.close();
+
+    // a picture that is in the log already; an empty log
+    p = await bulk(start); await p.tab('list'); await p.click('#addBulk'); await p.pic('a', '2026:12:09 16:10:20', false); ok(/már van fogásod: Süllő/.test(await p.sheet()), 'régi fotókból: szól, ha arra a percre már van fogás', await p.sheet()); await p.close();
+    p = await bulk({ rev: 1, species: [], catches: [] }); await p.tab('list'); ok(await p.locator('#catchList button', { hasText: 'Régi fotókból' }).count() === 1, 'régi fotókból: a Napló üres kártyáján is ott van, halfaj nélkül is'); await p.tab('home'); await p.locator('#list button', { hasText: 'Régi fotókból' }).click(); await p.pic('a', '2024:06:12 05:10:00', false); await p.tap('Balin'); await p.tap('Mentés'); L = await p.log();
+    ok(L.species.length === 1 && L.species[0].name === 'Balin' && L.catches[0].sp === L.species[0].id, 'régi fotókból: üres naplónál a Kezdőlapról is, a halfajt felveszi', L); await p.close(); }
+
   // ---------- small and normal phone: nothing wider than the screen
   for (const w of [320, 412]) { p = await open(log({ lures: LURES.map((l, i) => i ? l : { ...l, out: true }), trips: [none(4, TAPE), none(7, TAPE)] }), { w }); await p.waitForTimeout(400); const bad = [];
     for (const t of ['home', 'list', 'stats', 'map', 'more']) { await p.tab(t); if (await p.over() > 0) bad.push(t); }

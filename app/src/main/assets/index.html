@@ -449,6 +449,8 @@ textarea.inp{resize:vertical;min-height:68px}
 .vinfo dt{color:var(--muted);font-size:.82rem;padding-top:2px}
 .vinfo dd{margin:0;font-size:.94rem;overflow-wrap:anywhere}
 .vmoon{display:inline-flex;align-items:center;gap:6px}
+.headbtns{row-gap:20px} /* in two rows on a narrow screen: the touch areas do not overlap */
+.bulk-img{display:block;width:100%;height:25vh;object-fit:contain;border-radius:16px;background:var(--water-soft)}.bulk-at{margin:0;font-weight:600}.bulk-sum{margin:0;padding-left:20px}.bulk .btnrow{flex-direction:column;flex-wrap:nowrap}.bulk .btnrow .btn-ghost{flex:none}.bulk .btn-ghost.on{border-color:var(--water);font-weight:700}
 .media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
 .mtile{position:relative;aspect-ratio:1;border-radius:16px;overflow:hidden;background:var(--water-soft)}
 .mtile img{width:100%;height:100%;object-fit:cover;display:block}
@@ -835,7 +837,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     <section>
       <div class="sechead">
         <h2><span class="ic" data-ic="list"></span><span id="listTitle">Fogások</span></h2>
-        <span class="headbtns"><button class="linkbtn" type="button" id="addLater">+ Fogás utólag</button><button class="linkbtn" type="button" id="addBlank">+ Üres nap</button></span>
+        <span class="headbtns"><button class="linkbtn" type="button" id="addLater">+ Fogás utólag</button><button class="linkbtn" type="button" id="addBlank">+ Üres nap</button><button class="linkbtn" type="button" id="addBulk" hidden>+ Fotókból</button></span>
       </div>
       <input class="inp search" id="catchSearch" type="search" maxlength="40" placeholder="Keresés: csali, hely, megjegyzés…" aria-label="Fogások keresése" hidden>
       <div class="chips" id="activeFilters"></div>
@@ -1049,6 +1051,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   </div>
 </nav>
 
+<div class="overlay" id="bulkWrap" hidden><div class="sheet bulk" id="bulk" role="dialog" aria-modal="true" aria-labelledby="bulkTitle"></div></div>
 <div class="overlay" id="sheetWrap" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
 
 <div class="picker" id="picker" hidden>
@@ -1559,6 +1562,8 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
       const e=el("div","empty-card");e.append(el("b",null,"Még nincs halfajod."),el("p","hint","Koppints egy ragadozóra, és már számolhatod is a fogásokat."));
       const chips=el("div","chips");COMMON.forEach(n=>{const b=el("button","chip solid","+ "+n);b.type="button";b.onclick=()=>addSpecies(n);chips.append(b)});e.append(chips);list.append(e);
     }
+    if(!data.catches.length&&canBulk()){const e=el("div","empty-card empty-act"),r=el("div","btnrow"),b=el("button","btn-ghost","Régi fotókból");b.type="button";b.onclick=openBulk;r.append(b);
+      e.append(el("b",null,"Vannak fotóid régi fogásokról?"),el("p","hint","Válaszd ki őket egyszerre: a napot a kép adja, neked csak a halat kell megjelölnöd."),r);list.append(e)}
     state.species.slice().sort((a,b)=>st[b.id].n-st[a.id].n||a.name.localeCompare(b.name,"hu")).forEach(s=>{
       const c=st[s.id],rule=ruleFor(s.name),rs=ruleStatus(rule,NOW);
       const row=el("div","row"+(rs&&rs.kind==="closed"?" closed":rs&&rs.kind==="soon"?" soon":""));
@@ -1631,9 +1636,9 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     if(!shown.length&&yearCatches.length){emptyCard("Nincs a szűrésnek megfelelő fogás.","Próbálj más keresést, vagy töröld a szűrőket.",
       [["Szűrők törlése",()=>{state.q="";$("catchSearch").value="";state.filterSp=null;state.month=null;render()},true]]);if(!blanks.length)return}
     else if(!shown.length){
-      if(!state.species.length)emptyCard("Még nincs halfajod.","Vegyél fel egy halfajt, és már rögzítheted is az első fogást.",[["Halfaj felvétele",()=>goSettings("speciesPrefSec"),true]]);
-      else if(state.year===NOW_Y)emptyCard("Idén még nincs fogás.","A + gombbal két koppintás egy fogás; a régebbieket utólag is beírhatod.",[["Fogás most",()=>$("fab").click(),true],["Fogás utólag",()=>openEditor({mode:"create"})]]);
-      else emptyCard("Ebben az évben nincs fogás.","Ha volt, utólag is beírhatod, a dátummal együtt.",[["Fogás utólag",()=>openEditor({mode:"create"}),true]]);
+      if(!state.species.length)emptyCard("Még nincs halfajod.","Vegyél fel egy halfajt, és már rögzítheted is az első fogást.",[["Halfaj felvétele",()=>goSettings("speciesPrefSec"),true]].concat(canBulk()?[["Régi fotókból",openBulk]]:[]));
+      else if(state.year===NOW_Y)emptyCard("Idén még nincs fogás.","A + gombbal két koppintás egy fogás; a régebbieket utólag is beírhatod.",[["Fogás most",()=>$("fab").click(),true],["Fogás utólag",()=>openEditor({mode:"create"})]].concat(canBulk()?[["Régi fotókból",openBulk]]:[]));
+      else emptyCard("Ebben az évben nincs fogás.","Ha volt, utólag is beírhatod, a dátummal együtt.",[["Fogás utólag",()=>openEditor({mode:"create"}),true]].concat(canBulk()?[["Régi fotókból",openBulk]]:[]));
       if(!blanks.length)return}
     const rows=blanks.length?shown.concat(blanks).sort((a,b)=>a.at<b.at?1:-1):shown;
     // a long list: the first rows at once (and all that are already there), the rest in slices after the first paint (a new render cancels the pending slices)
@@ -2002,8 +2007,8 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     box.append(el("p","hint","A widget felvétele: tartsd nyomva a kezdőképernyőt → Modulok (Widgetek) → Kapás. Rákoppintva megnyílik az app; hosszan nyomva a ceruzával ide jutsz."));
   }
   // a community notification was tapped: the Közösség tab, its notifications
-  window.__fnCommunityNotes=function(){if(ed||view||!communityOn())return;go("community");withCommunity(C=>{if(C.openNotes)C.openNotes()})};
-  window.__fnWidgetSettings=function(){if(ed||view)return;go("more");setTimeout(()=>{const s=$("widgetSec");if(s)s.scrollIntoView({block:"start"})},50)};
+  window.__fnCommunityNotes=function(){if(ed||view||bulk||!communityOn())return;go("community");withCommunity(C=>{if(C.openNotes)C.openNotes()})};
+  window.__fnWidgetSettings=function(){if(ed||view||bulk)return;go("more");setTimeout(()=>{const s=$("widgetSec");if(s)s.scrollIntoView({block:"start"})},50)};
   window.__fnTripEnd=function(){go("home")};
 
 
@@ -2374,13 +2379,14 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   // anew when e.g. the font size changes. The next start opens it again, so nothing typed is lost and a picture just taken arrives where it belongs.
   let edKept=false,keepT=null;
   ["input","change","click"].forEach(t=>$("sheet").addEventListener(t,()=>{clearTimeout(keepT);keepT=setTimeout(keepEditor,300)}));
-  function keepEditor(){if(!ANDROID||!ANDROID.keepOpen||!(ed||photoFor||edKept))return;
-    try{ANDROID.keepOpen(ed||photoFor?JSON.stringify({ed,photoFor}):"");edKept=!!(ed||photoFor)}catch(e){}}
+  function keepEditor(){if(!ANDROID||!ANDROID.keepOpen||!(ed||photoFor||bulk||edKept))return;
+    try{ANDROID.keepOpen(ed||photoFor||bulk?JSON.stringify({ed,photoFor,...(bulk?{bulk}:{})}):"");edKept=!!(ed||photoFor||bulk)}catch(e){}}
   function reopenEditor(){let o=null;try{const s=ANDROID&&ANDROID.readOpen?ANDROID.readOpen():"";if(s){edKept=true;o=JSON.parse(s)}}catch(e){}
     if(!o){keepEditor();return}
     photoFor=o.photoFor||null;if(photoFor&&ANDROID.latePhoto)ANDROID.latePhoto();
     const e=o.ed,has=id=>state.catches.some(c=>c.id===id);
     if(e&&e.draft&&state.species.some(s=>s.id===e.draft.sp)&&(e.mode==="edit"?has(e.id):!has(e.key))){ed={...e,locating:false};showEditor()}
+    if(!ed&&o.bulk&&Array.isArray(o.bulk.items)&&(o.bulk.items.length||bulkComing())&&!o.bulk.items.some(x=>has(x.id))){bulk={...o.bulk,again:true,asking:false};showBulk()}
     keepEditor()}
   $("sheetWrap").addEventListener("click",e=>{if(e.target.id!=="sheetWrap")return;if(view)closeViewer();else if(ed)leaveEditor()});
 
@@ -2573,6 +2579,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   // where the picture being taken goes, until it has arrived: {lure:id} a lure of the lure box, {ed:key} the open editor, with catch:id once that is saved
   let photoFor=null;
   function pickPhoto(src,to){
+    if(photoFor&&photoFor.bulk){toast("A korábban kiválasztott képek még érkeznek. Próbáld meg egy pillanat múlva.");return}
     photoFor=to;keepEditor();
     if(ANDROID&&ANDROID.pickPhoto){ANDROID.pickPhoto(src);return}
     const inp=document.createElement("input");inp.type="file";inp.accept="image/*";if(src==="camera")inp.capture="environment";else inp.multiple=true;
@@ -2589,6 +2596,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   // the app hands over a picture or clip: {src,thumb,video?,dur?,taken?}, {error}, or {} when none was taken; more: others of the same choice follow
   window.__fnPhoto=function(p){const to=photoFor;if(!p||!p.more||(to&&to.lure))photoFor=null;takePhoto(p,to);keepEditor()};
   function takePhoto(p,to){
+    if(to&&to.bulk){takeBulk(p,to);return}
     if(!p||p.error){toast(p&&p.error?p.error:"A fotó nem sikerült.");return}
     if(!p.src)return;
     if(to&&to.lure){
@@ -2605,6 +2613,94 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const c=to&&to.catch&&data.catches.find(x=>x.id===to.catch);if(!c){dropFiles([p]);return}
     if(add(c)){if(ed&&ed.id===c.id){add(ed.draft);renderSheet()}save();toast(p.video?"A videó a fogáshoz került.":"A fotó a fogáshoz került.")}
   }
+
+  /* ---------- "Régi fotókból": catches from the pictures already on the phone ----------
+     Several pictures at once, one step each: which fish it was; the day and the time come from the picture. Nothing is made up: without a date in the picture
+     the user gives the day, and place, lure and fate stay empty. The log changes once, at the end; until then all this is in keepEditor's file. */
+  const BULK_MAX=30;
+  let bulk=null; // {key, i: the step, all, asking, cut, items:[{id,m:{src,thumb},at,t,sp: name of the fish,l: text,same,skip}]}
+  const canBulk=()=>!!(ANDROID&&ANDROID.pickPhoto),bulkComing=()=>!!(photoFor&&photoFor.bulk);
+  function openBulk(){if(ed||view||bulk)return;noAgain();if(bulkComing()){toast("A korábban kiválasztott képek még érkeznek. Próbáld meg egy pillanat múlva.");return}
+    bulk={key:rid(),i:0,items:[]};pickPhoto("photos",{bulk:bulk.key});showBulk()}
+  function showBulk(){$("bulkWrap").hidden=false;document.body.style.overflow="hidden";renderBulk()}
+  function closeBulk(){bulk=null;keepEditor();$("bulkWrap").hidden=true;document.body.style.overflow="";render()}
+  function dropBulk(){dropFiles(bulk.items.map(x=>x.m));closeBulk()}
+  function leaveBulk(){if(!bulk.items.length&&!bulkComing()){closeBulk();return}bulk.asking=!bulk.asking;renderBulk()}
+  function takeBulk(p,to){
+    if(!bulk||bulk.key!==to.bulk){if(p&&p.src)dropFiles([p]);return} // given up meanwhile
+    if(p&&p.src&&(p.video||bulk.items.length>=BULK_MAX)){dropFiles([p]);if(p.video)bulk.video=true;else bulk.over=true}
+    else if(p&&p.src){const at=exifDate(p.taken);bulk.items.push({id:rid(),m:{src:p.src,thumb:p.thumb},at,t:!!at})}
+    else if(p&&p.error)bulk.bad=p.error;
+    else if(bulk.again)bulk.cut=true; // the app was stopped while they were being taken over
+    if(p&&p.left)bulk.over=true;
+    if(!bulkComing()){
+      if(!bulk.items.length){const why=bulk.bad||(bulk.video?"Itt fotót válassz, ne videót.":bulk.cut?"Az app közben leállt. Válaszd ki újra a képeket.":"");closeBulk();if(why)toast(why);return}
+      bulk.items.sort((a,b)=>!a.at?(b.at?1:0):!b.at?-1:a.at<b.at?-1:a.at>b.at?1:0); // in the order they were taken; the ones without a date at the end
+    }
+    renderBulk();
+  }
+  // the pictures of one fish: item k and the "same" ones after it
+  function bulkGroup(k){let n=1;for(let j=k+1;j<bulk.items.length;j++){const x=bulk.items[j];if(x.skip)continue;if(!x.same)break;n++}return n}
+  // the first picture of a fish is left out: the next one of that fish takes its place, or it would go to the fish before
+  function bulkSkip(k){const x=bulk.items[k],f=bulk.items.slice(k+1).find(z=>!z.skip);
+    if(!x.skip&&!x.same&&f&&f.same){f.same=false;f.sp=x.sp;if(!f.l)f.l=x.l;if(!f.at)f.at=x.at}
+    x.skip=true;x.same=false}
+  const bulkDone=x=>!!(x.skip||x.same||(x.sp&&x.at));
+  // the pictures as catches: "same" ones belong to the last one before them that is a catch
+  function bulkCatches(){const out=[];let c=null;
+    bulk.items.forEach(x=>{if(x.skip)return;if(x.same&&c){c.pics.push(x.m);return}if(!x.sp||!x.at)return;
+      const l=toNum(x.l);c={id:x.id,sp:x.sp,at:x.at,t:x.t,l:l>0?Math.round(l):null,pics:[x.m]};out.push(c)});return out}
+  function saveBulk(){
+    const list=bulkCatches(),ids=[],find=n=>data.species.find(s=>canon(s.name)===canon(n));lost=null;
+    list.forEach(c=>{if(data.catches.some(x=>x.id===c.id))return; // brought back after it had been saved
+      if(!find(c.sp))data.species.push({id:rid(),name:c.sp,created:new Date().toISOString()});
+      const n={id:c.id,sp:find(c.sp).id,at:c.at,y:new Date(c.at).getFullYear(),t:c.t};if(c.l)n.l=c.l;setMedia(n,c.pics);data.catches.push(n);ids.push(n.id)});
+    const none=bulk.items.filter(x=>x.skip).map(x=>x.m),y=Math.max(...list.map(c=>new Date(c.at).getFullYear()));
+    bulk=null;$("bulkWrap").hidden=true;document.body.style.overflow="";
+    state.year=y;state.month=null;state.filterSp=null;state.q="";$("catchSearch").value="";save();keepEditor();dropFiles(none);go("list");buzz("success");
+    toast(list.length+" fogás a naplóba került",{label:"Visszavonás",fn:()=>{const gone=data.catches.filter(c=>ids.includes(c.id));lost=null;data.catches=data.catches.filter(c=>!ids.includes(c.id));save();gone.forEach(dropPhoto);toast("Visszavonva")}});
+    setTimeout(retryPendingWx,0);
+  }
+  function renderBulk(){
+    const box=$("bulk"),B=bulk,n=B.items.length,x=B.items[B.i];box.replaceChildren();const h=el("h3",null,"Napló régi fotókból");h.id="bulkTitle";box.append(h);
+    const btn=(cls,label,fn)=>{const b=el("button",cls,label);b.type="button";b.onclick=fn;return b},to=i=>{B.i=i;B.all=false;B.err="";B.asking=false;renderBulk();box.scrollTop=0};
+    const act=el("div","sheet-actions"+(B.asking?" asking":""));
+    if(B.asking){const q=el("p",null,"Eldobod a kiválasztott képeket? A naplódba még semmi nem került be. A galériádban a képek megmaradnak.");q.setAttribute("role","alert");act.append(q,btn("btn-ghost","Eldobom",dropBulk),btn("btn-main","Folytatom",leaveBulk))}
+    if(bulkComing()){const s=el("div","sub",n?n+" kép átvéve, a többi még érkezik…":"Várom a képeket…");s.setAttribute("role","status");box.append(s);
+      if(!B.asking)act.append(btn("btn-ghost","Mégse",leaveBulk));box.append(act);return}
+    const say=[B.cut?"Az app közben leállt, ezért lehet, hogy nem minden kép érkezett meg.":null,B.over?"Egyszerre "+BULK_MAX+" kép fér, a többit utána választhatod ki.":null,B.video?"A videókat kihagytam.":null,B.bad?"Volt kép, amelyet nem sikerült betölteni.":null].filter(Boolean).join(" ");
+    if(B.i>=n){ // the end: what goes into the log
+      const list=bulkCatches(),cnt=new Map();list.forEach(c=>cnt.set(c.sp,(cnt.get(c.sp)||0)+1));const skipped=B.items.filter(x=>x.skip).length;
+      box.append(el("div","sub",list.length?list.length+" fogás kerül a naplóba"+(skipped?", "+skipped+" kép kimarad":"")+".":"Minden képet kihagytál, nincs mit menteni."));
+      if(list.length){const ul=el("ul","bulk-sum");cnt.forEach((k,sp)=>ul.append(el("li",null,sp+": "+k+" db")));box.append(ul,el("p","hint","A helyet, a csalit és a hal sorsát utólag a fogásnál adhatod meg."))}
+      if(say)box.append(el("p","note",say));
+      if(!B.asking)act.append(btn("btn-ghost","Vissza",()=>to(n-1)),list.length?btn("btn-main","Mentés ("+list.length+")",saveBulk):btn("btn-main","Bezárás",dropBulk));
+      box.append(act);return}
+    box.append(el("div","sub",(B.i+1)+". kép / "+n+" · Melyik hal ez?"));if(say&&!B.i)box.append(el("p","note",say));
+    const im=document.createElement("img");im.className="bulk-img";im.alt=(B.i+1)+". kép";im.src=x.m.src;im.onerror=()=>{if(x.m.thumb&&im.src!==x.m.thumb)im.src=x.m.thumb};box.append(im);
+    const next=()=>to(B.i+1);
+    if(x.t){box.append(el("p","bulk-at",fmtDate(x.at)+" "+fmtTime(x.at)));
+      const old=state.catches.find(c=>c.t&&Math.abs(new Date(c.at)-new Date(x.at))<6e4);if(old)box.append(el("p","note warn","Erre az időpontra már van fogásod: "+spName(old.sp)+". Lehet, hogy ez a kép már a naplódban van."))}
+    else box.append(el("p","bulk-at","A képben nincs dátum"));
+    const f=el("div","fields");
+    if(!x.t){const g=el("div","field"),lb=el("label",null,"Melyik nap volt?"),i=document.createElement("input");i.type="date";i.id="bulkDay";i.className="inp";i.max=ymd(new Date());i.min="1990-01-01";lb.htmlFor=i.id;if(x.at)i.value=ymd(new Date(x.at));
+      i.onchange=()=>{const v=i.value,[Y,M,D]=v.split("-").map(Number);if(D&&Y>=1990&&v<=ymd(new Date())){x.at=new Date(Y,M-1,D,12).toISOString();B.err=""}else delete x.at;keepEditor()};
+      g.append(lb,i);if(B.err){const e=el("p","hint err",B.err);e.id="bulkErr";e.setAttribute("role","alert");i.setAttribute("aria-describedby",e.id);i.setAttribute("aria-invalid","true");g.append(e)}f.append(g)}
+    const g=el("div","field"),lb=el("label",null,"Hossz (cm), ha tudod"),li=decField(document.createElement("input"),x.l);li.id="bulkL";li.className="inp";lb.htmlFor=li.id;li.oninput=()=>{x.l=li.value};g.append(lb,li);f.append(g);box.append(f);
+    // the fish: one tap, and on to the next picture
+    const all=quickFish().slice();COMMON.forEach(c=>{if(!all.some(a=>canon(a)===canon(c)))all.push(c)});const shown=B.all?all:all.filter((a,k)=>k<QUICK_MAX||a===x.sp),c=el("div","chips quick-pills");
+    shown.forEach(a=>{const on=x.sp===a&&!x.skip&&!x.same,b=btn("pill"+(on?" on":""),a,()=>{x.sp=a;x.skip=x.same=false;if(!x.at){B.err="Add meg a napot, aztán válaszd ki a halat.";renderBulk();$("bulkDay").focus();return}next()});b.setAttribute("aria-pressed",String(on));c.append(b)});
+    if(all.length>shown.length)c.append(btn("pill","Mind ("+all.length+")",()=>{B.all=true;renderBulk()}));box.append(c);
+    let k=B.i-1;while(k>=0&&B.items[k].skip)k--;const more=el("div","btnrow");
+    if(k>=0){let j=k;while(j>0&&(B.items[j].same||B.items[j].skip))j--;const p=B.items[k],min=x.t&&p.t?Math.round((new Date(x.at)-new Date(p.at))/6e4):null;
+      if(x.same||bulkGroup(j)+bulkGroup(B.i)<=MEDIA_MAX)more.append(btn("btn-ghost"+(x.same?" on":""),"Ugyanaz a hal, mint előbb"+(min!=null&&min<60?" ("+(min?min+" perc múlva":"ugyanabban a percben")+")":""),()=>{x.same=true;x.skip=false;next()}))}
+    more.append(btn("btn-ghost"+(x.skip?" on":""),"Kihagyom ezt a képet",()=>{bulkSkip(B.i);next()}));box.append(more);
+    if(!B.asking)act.append(btn("btn-ghost",B.i?"Vissza":"Mégse",()=>B.i?to(B.i-1):leaveBulk()));
+    if(!B.asking&&bulkDone(x))act.append(btn("btn-main","Tovább",next));
+    box.append(act);
+  }
+  ["input","change","click"].forEach(t=>$("bulk").addEventListener(t,()=>{clearTimeout(keepT);keepT=setTimeout(keepEditor,300)}));
+  $("bulkWrap").addEventListener("click",e=>{if(e.target.id==="bulkWrap"&&bulk)leaveBulk()});
 
   /* ---------- share a catch as a picture card ---------- */
   const shareText=c=>[spName(c.sp)+(sizeText(c)?" – "+sizeText(c):""),fmtDate(c.at),c.place&&c.place.name].filter(Boolean).join(" · ")+" #Kapás";
@@ -4216,7 +4312,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   window.addEventListener("online",()=>loadToday(false));
   { let w0=innerWidth;window.addEventListener("resize",()=>{if(innerWidth===w0)return;w0=innerWidth;if(state.tab==="home"&&!wxPick)renderToday()}) } // turned round: the drawings fit the new width
   document.addEventListener("visibilitychange",()=>{if(document.hidden)return;
-    if(ymd(new Date())!==ymd(NOW)&&!ed&&$("picker").hidden){finishDelete();location.reload();return}
+    if(ymd(new Date())!==ymd(NOW)&&!ed&&!bulk&&$("picker").hidden){finishDelete();location.reload();return}
     // the page stays when the app is left, so what a new start did is due here too: the greeting of the hour, and filling in what is still missing
     renderGreet();loadToday(false);checkSpace();maybeAutoBackup();driveSyncSoon(3000);if(Date.now()-wxTry>6e5)retryPendingWx()});
 
@@ -4354,7 +4450,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     const sp=r&&state.species.find(s=>s.id===r.sp);
     if(!sp){toast("Ez a halfaj már nincs a listán.");return}
     if(ed&&$("picker").hidden&&!edChanged())closeEditor();
-    const busy=!!ed||!$("picker").hidden;
+    const busy=!!ed||!!bulk||!$("picker").hidden;
     if(busy&&r.trusted===false){toast("Előbb fejezd be a nyitott fogást.");return}
     state.year=NOW_Y;if(!busy){go("home");window.scrollTo(0,0)}
     // only our own shortcut / widget / notification saves at once; anything else opens an unsaved new catch to confirm
@@ -4388,7 +4484,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     QUICK_SPECIES.forEach(n=>{if(out.length<QUICK_SPECIES.length)add(n)});
     return out;
   }
-  $("fab").onclick=()=>{if(ed||view||!$("picker").hidden){toast("Előbb fejezd be a nyitott fogást.");return}openQuick()};
+  $("fab").onclick=()=>{if(ed||view||bulk||!$("picker").hidden){toast("Előbb fejezd be a nyitott fogást.");return}openQuick()};
   $("quickWrap").addEventListener("click",e=>{if(e.target.id==="quickWrap")closeQuick()});
   // on the way down the + draws back, so that it hides less of the page; the first move upwards brings it back
   { let y0=0;window.addEventListener("scroll",()=>{const y=Math.max(0,window.scrollY),d=y-y0;if(Math.abs(d)<10)return;y0=y;$("fab").classList.toggle("tucked",d>0&&y>80)},{passive:true}) }
@@ -4896,6 +4992,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
     if(window.__kapasCommunity&&window.__kapasCommunity.back())return true;
     if(!$("quickWrap").hidden){closeQuick();return true}
     if(!$("picker").hidden){closePicker();return true}
+    if(bulk){leaveBulk();return true}
     if(ed){leaveEditor();return true}
     if(view&&view.card){view.card=null;renderViewer();return true}
     if(view){closeViewer();return true}
@@ -5335,7 +5432,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   function sweepFiles(){
     if(!ANDROID||!ANDROID.cleanup||!loadedOk||!data.catches.length||hurt)return;
     const keep=new Set();data.catches.forEach(c=>fileUris(mediaOf(c).concat(c.photo?[c.photo]:[])).forEach(u=>keep.add(u)));
-    lureBox().forEach(l=>{if(l.photo)fileUris([l.photo]).forEach(u=>keep.add(u))});if(ed)fileUris(mediaOf(ed.draft)).forEach(u=>keep.add(u));
+    lureBox().forEach(l=>{if(l.photo)fileUris([l.photo]).forEach(u=>keep.add(u))});if(ed)fileUris(mediaOf(ed.draft)).forEach(u=>keep.add(u));if(bulk)fileUris(bulk.items.map(x=>x.m)).forEach(u=>keep.add(u));
     try{ANDROID.cleanup(JSON.stringify([...keep]))}catch(e){}
   }
 
@@ -5344,7 +5441,7 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
   $("prevYear").onclick=()=>{state.year--;state.month=null;render()};
   $("nextYear").onclick=()=>{if(state.year<NOW_Y){state.year++;state.month=null;render()}};
   $("regionSel").onchange=e=>{state.region=e.target.value;try{localStorage.setItem("fogasnaplo.region",state.region)}catch(_){}render();pushReminders()};
-  $("addLater").onclick=()=>openEditor({mode:"create"});$("addBlank").onclick=openBlank;
+  $("addLater").onclick=()=>openEditor({mode:"create"});$("addBlank").onclick=openBlank;$("addBulk").onclick=openBulk;$("addBulk").hidden=!canBulk();
   // typing: one redraw after a short pause, not one per letter (a long log takes a moment to filter)
   let searchT=null;$("catchSearch").oninput=e=>{state.q=e.target.value;clearTimeout(searchT);searchT=setTimeout(render,180)};
   document.querySelectorAll(".tabbar button").forEach(b=>b.onclick=()=>go(b.dataset.tab));

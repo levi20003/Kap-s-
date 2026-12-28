@@ -32,6 +32,8 @@ const weather = r => { const u = r.request().url(); if (u.includes('flood-api'))
   if (/open-meteo.*\/(forecast|archive)/.test(u)) { const one = forecast(), k = (new URL(u).searchParams.get('latitude') || '').split(',').length; return r.fulfill({ json: k > 1 ? Array(k).fill(one) : one }); }
   return r.abort(); };
 // the phone's side: only what the pages show something of, so that every box of the Profil is there
+// a photo held upright, for "Régi fotókból"
+const PIC = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200"><rect width="900" height="1200" fill="#6d8791"/><rect y="760" width="900" height="440" fill="#7a6a4c"/><ellipse cx="450" cy="700" rx="330" ry="95" fill="#c9cfc4"/></svg>');
 const bridge = () => { const none = () => {}; window.FogasnaploAndroid = { saveThumb: () => '', readThumb: () => '', readPhoto: () => '', deletePhoto: none, cleanup: none, getLocation: none, pickPhoto: none, saveZip: none, restoreZip: none,
   backupFolder: () => '', pickBackupFolder: none, zipToFolder: none, setReminders: none, canNotify: () => true, enableNotifications: none, setWidget: none, setPinned: none, haptic: none, openOfficialLog: none, appVersion: () => '1.9 (1999)' }; };
 
@@ -106,6 +108,9 @@ const cards = () => { const bad = []; [...document.querySelectorAll('#catchList 
     await p.evaluate(() => window.__fnBack()); await p.evaluate(() => window.__fnGo('list')); await p.locator('.citem').nth(1).click(); await p.waitForTimeout(200); await at('fogás');
     await p.locator('#sheet button', { hasText: 'Szerkesztés' }).first().click(); await p.waitForTimeout(200); await at('szerkesztő');
     await p.evaluate(() => { __fnBack(); __fnBack(); __fnQuick({ sp: 's1', trusted: true }); }); await p.waitForTimeout(200); await at('friss szerkesztő'); await p.locator('#sheet .ed-more summary').click(); await at('friss szerkesztő nyitva');
+    await p.evaluate(() => { __fnBack(); __fnBack(); __fnGo('list'); }); await p.locator('#addBulk').click(); await p.evaluate(g => { __fnPhoto({ src: g, thumb: g, taken: '2023:06:12 05:14:00', more: true }); __fnPhoto({ src: g, thumb: g, taken: '2023:06:12 05:17:00', more: true }); __fnPhoto({ src: g, thumb: g }); }, PIC);
+    const tap = async t => { await p.locator('#bulk button', { hasText: t }).first().click(); await p.waitForTimeout(60); }; await tap('Balin'); await at('régi fotó lap'); await tap('Ugyanaz a hal'); await tap('Balin'); await at('régi fotó nap nélkül lap');
+    await p.locator('#bulkDay').fill('2022-05-07'); await tap('Balin'); await at('régi fotó összesítő lap'); await p.evaluate(() => { __fnBack(); }); await at('régi fotó eldobás lap'); await tap('Eldobom');
   };
   const MAX = +process.env.LIST || 6, list = a => a.length ? ' (' + a.slice(0, MAX).join(' | ') + (a.length > MAX ? ' | +' + (a.length - MAX) : '') + ')' : '';
   const eye = await (await b.newContext()).newPage(); // looks at the pictures

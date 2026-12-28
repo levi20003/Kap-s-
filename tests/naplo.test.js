@@ -195,6 +195,18 @@ function age(dir, uris) { const at = new Date(Date.now() - 72e5); for (const u o
   });
 
   /* ---------- pictures on their way ---------- */
+  cases.push(async () => { // "Régi fotókból": the system stops the app while the fish are being given
+    let log; const t = await phone(d => log = makeLog(17, d)), p = await t.open(), pics = pictures(t.dir, log), want = all(log); await p.evaluate(() => window.__fnGo('list')); await p.click('#addBulk');
+    const got = []; const send = async (q, k, more) => { const m = picture(t.dir, 'regi' + k); for (const u of [m.src, m.thumb]) pics.set(u, sha(path.join(t.dir, u.replace('file:///data/', '')))); got.push(m); await q.evaluate(m => window.__fnPhoto(m), { ...m, taken: '2021:06:1' + k + ' 05:14:00', more }); };
+    await send(p, 1, true); await send(p, 2, true); await p.waitForTimeout(100); await t.kill();
+    const q = await t.open(); ok(await q.evaluate(() => window.__n.late) === 1, 'régi fotókból, leállás a képek átvétele közben: az app rákérdez a hiányzó képre'); await q.evaluate(() => window.__fnPhoto({}));
+    ok(/1\. kép \/ 2/.test(await q.locator('#bulk').innerText()) && /nem minden kép érkezett meg/.test(await q.locator('#bulk').innerText()), 'a már átvett képek megmaradtak, és szól, hogy lehet, hogy nem mind érkezett meg');
+    await q.locator('#bulk .pill').first().click(); await q.waitForTimeout(500); age(t.dir, got.flatMap(m => [m.src, m.thumb])); await t.kill();
+    const r = await t.open(); await swept(t); ok(/2\. kép \/ 2/.test(await r.locator('#bulk').innerText()), 'még egy leállás: ott folytatja, ahol abbahagyta');
+    await r.locator('#bulk .pill').first().click(); await r.locator('#bulk .btn-main', { hasText: 'Mentés' }).click(); await r.waitForTimeout(300);
+    const L = await t.log(), n = L.catches.filter(c => !want.includes(c.id)); ok(n.length === 2 && n.every((c, k) => c.media[0].src === got[k].src && c.at.startsWith('2021-06-1' + (k + 1))), 'a két régi fogás a fotójával a naplóban', n); n.forEach(c => want.push(c.id));
+    await whole(t, want, 'régi fotókból, két leállás, mentés', pics); await t.kill(); const z = await t.open(); ok(await z.locator('#bulkWrap').isHidden(), 'mentés után nem nyílik újra'); await t.end();
+  });
   cases.push(async () => { // the system stops the app behind the camera
     let log; const t = await phone(d => log = makeLog(17, d)), p = await t.open(), pics = pictures(t.dir, log), want = all(log);
     await p.evaluate(() => window.__fnQuick({ sp: 's1' })); const id = (await t.log()).catches.find(c => !want.includes(c.id)).id; want.push(id);

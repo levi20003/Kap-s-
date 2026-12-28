@@ -827,14 +827,17 @@ public class MainActivity extends Activity {
         }
     }
 
+    private static final int PICK_MAX = 30; // pictures of one choice for "Régi fotókból": the page (BULK_MAX) has the same number
+    private boolean onlyPhotos;
+
     private void startGallery() {
         Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-        i.setType("*/*");
-        i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"});
+        i.setType(onlyPhotos ? "image/*" : "*/*");
+        if (!onlyPhotos) i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"});
         i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         try {
-            startActivityForResult(Intent.createChooser(i, "Fotók, videók kiválasztása"), REQ_GAL);
+            startActivityForResult(Intent.createChooser(i, onlyPhotos ? "Fotók kiválasztása" : "Fotók, videók kiválasztása"), REQ_GAL);
         } catch (Exception e) {
             js("__fnPhoto", err("Nem sikerült megnyitni a galériát."));
         }
@@ -843,7 +846,9 @@ public class MainActivity extends Activity {
     private interface StreamSource { InputStream open() throws Exception; }
 
     /** Photos and videos one after the other, in order; each arrives in the page through __fnPhoto. */
-    private void processMedia(List<Uri> uris) {
+    private void processMedia(List<Uri> all) {
+        final int left = onlyPhotos ? Math.max(0, all.size() - PICK_MAX) : 0;
+        final List<Uri> uris = all.subList(0, all.size() - left);
         new Thread(() -> {
             for (int k = 0; k < uris.size(); k++) {
                 Uri u = uris.get(k);
@@ -854,7 +859,7 @@ public class MainActivity extends Activity {
                 try { r = video ? videoFrom(src) : photoFrom(src); }
                 catch (TooBig t) { r = err("A videó túl nagy (legfeljebb 200 MB)."); }
                 catch (Throwable t) { r = err(ZipLog.full(t) ? FULL : video ? "A videót nem sikerült betölteni." : "A fotót nem sikerült betölteni."); }
-                try { r.put("more", k < uris.size() - 1); if (!video) r.putOpt("taken", takenOf(src)); } catch (Exception ignored) {}
+                try { r.put("more", k < uris.size() - 1); if (left > 0) r.put("left", left); if (!video) r.putOpt("taken", takenOf(src)); } catch (Exception ignored) {}
                 js("__fnPhoto", r);
             }
         }).start();
@@ -1692,7 +1697,7 @@ public class MainActivity extends Activity {
                 ShotProvider.clipFile(MainActivity.this).delete();
                 if ("camera".equals(source)) startCamera();
                 else if ("video".equals(source)) startVideo();
-                else startGallery();
+                else { onlyPhotos = "photos".equals(source); startGallery(); }
             });
         }
 

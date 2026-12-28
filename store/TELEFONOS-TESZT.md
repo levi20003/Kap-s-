@@ -250,6 +250,13 @@ a képernyőméretet és a telefon típusát automatikusan tartalmazza. Írd hoz
 - [ ] Félrenyomott hal: ＋ → hal → „Fogás törlése” → a fogás eltűnik, a sávon visszavonható.
 - [ ] Napló → Statisztika → Hivatalos fogási napló: röviden az összesítés és a hiányok; lenyitva a sorok, a víztérkódok és a jelöletlen fogások. „Elvittem” után nyitva marad.
 
+## 10l. Napló régi fotókból
+
+- [ ] Napló → „+ Fotókból” → a galériában több kép kijelölése → képenként a kép saját napja és órája látszik, a legrégebbivel kezdve.
+- [ ] Hal gombja → a következő képre lép; „Ugyanaz a hal” → két kép egy fogás; „Kihagyom” → nem kerül a naplóba. A végén összesítő → „Mentés” → a fogások a saját évükben vannak, a galériában minden kép megmaradt.
+- [ ] Üzenetben kapott kép (nincs benne dátum) → napot kér, nap nélkül nem lép tovább; a fogás időpont nélkül kerül be.
+- [ ] A harmadik képnél zárd be az appot a legutóbbi appok közül → újranyitva ott folytatja. Vissza gomb → rákérdez, mielőtt eldobná.
+
 ## 11. Közösség (ha a Supabase be van állítva)
 - [ ] Profil → Közösségi fiók → **Vized, vízszakaszod** → mentés után a Kezdőlap „Mire menj?” is arra áll; a profilodon látszik.
 

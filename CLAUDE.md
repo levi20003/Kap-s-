@@ -151,6 +151,10 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 - **Üres nap** (Napló → „+ Üres nap”, `renderBlank`, `blankDays`): kint voltam, nem volt kapás. A `data.trips`-be kerül `none:true`-val (`{id, none, start, end, place?, wx?, water?}`, egy nap egyszer),
   az időjárását és a vízhozamát ugyanaz tölti, mint a fogásokét (`ensureBlank`). Csak addig üres, amíg aznapra nincs fogás. A listában szaggatott keretes sor, törlése visszavonható; a horgásznapok
   számába beleszámít (`daysOut`: évkártya, cél, jelvény), pontot nem ad. Két telefon azonos napi bejegyzése egynek számít és együtt törlődik.
+- **Napló régi fotókból** (Napló → „+ Fotókból”, üres naplónál a Kezdőlapon és a Napló üres kártyáján is; csak Androidon: `canBulk`): `openBulk` → `pickPhoto("photos",{bulk})` (`onlyPhotos`, legfeljebb `BULK_MAX` = `PICK_MAX` = 30 kép),
+  a képek a `takeBulk`-ba jönnek (`photoFor.bulk`), idő szerint sorba. Képenként egy lépés (`#bulkWrap`, `renderBulk`): hal, hossz; „Ugyanaz a hal” összevon (`same`, legfeljebb `MEDIA_MAX` kép), „Kihagyom” (`bulkSkip`: a hal következő képe lép a helyére).
+  **Semmit nem talál ki**: a nap és az idő a képből jön (`exifDate`), dátum nélküli képnél a felhasználó adja a napot (`t:false`, dél); hely, csali, a hal sorsa üres. A napló a „Mentés”-ig nem változik, akkor egyetlen `save()` (`saveBulk`), visszavonható.
+  Addig a `bulk` a `nyitva.json`-ban van (`keepEditor`), leállás után `reopenEditor` visszahozza; a `sweepFiles` a képeit megtartja. Ha ugyanarra a percre már van fogás, szól.
 - **Hasonló napok a naplódban** (`similarDays`, „A nap legjobbja” alján és a „Miért ezt ajánlom?”-ban): a választott naphoz hasonló fogások: az évszak (±6 hét) kötelező, a hőmérséklet (±4 °C), a szél
   (±8 km/h), a légnyomás és a víz iránya közül egy eltérhet, a fogás órájában összevetve. 10-nél több időjárásos fogástól és 3 találattól, darabszámmal. **A pontozást és a sorrendet nem változtatja.**
 - **Statisztika három része** (`#statParts`, `state.part`): Összkép (`all`: évösszefoglaló, számok, hivatalos napló, hónapok, halfajok) · Mintázatok (`pat`: mintázatok, csalik,
