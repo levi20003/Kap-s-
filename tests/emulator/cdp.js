@@ -1,7 +1,7 @@
 // Runs a piece of JavaScript in the app's page on the emulator, through the WebView's DevTools: node cdp.js <package> <expression> [all]
 // Prints the value; exit code 2: no answer (the caller tries again). The visible page is asked when there are more; with „all” every page, one line each.
 const { execFileSync } = require('child_process'), http = require('http');
-const [, , pkg, expression, all] = process.argv, PORT = 9333;
+const [, , pkg, expression, all] = process.argv, PORT = +(process.env.CDP_PORT || 9333);
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', timeout: 20000 });
 const get = url => new Promise((ok, no) => { const r = http.get(url, { timeout: 15000 }, x => { let s = ''; x.on('data', d => s += d); x.on('end', () => ok(s)); }); r.on('error', no); r.on('timeout', () => r.destroy(new Error('timeout'))); });
 const seen = t => { try { return JSON.parse(t.description).visible === true; } catch (e) { return false; } };

@@ -125,13 +125,23 @@ jobs:
           retention-days: 90 # kozzetetel.yml takes the build from here
 
   # The build before this one on a real Android, 18 made-up catches, the update to this one, then leaving and opening the app again and again:
-  # 18 must stay. It only gives a signal for now, publishing does not wait for it.
+  # 18 must stay. Then the backup file through the system's file picker, there and back. Android 9 comes with the WebView of 2018 (Chrome 66), the
+  # oldest a phone may start the app with; the test build of the phones cannot start on that one, so there is no update to try there.
+  # It only gives a signal for now, publishing does not wait for it.
   emulator:
+    name: emulator (Android ${{ matrix.android }})
     needs: apk
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { android: 9, api: 28 }
+          - { android: 14, api: 34, elozo: build/elozo.apk }
+          - { android: 16, api: 36, elozo: build/elozo.apk }
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     continue-on-error: true
-    timeout-minutes: 25 # more than the steps' own limits together: a step out of time is a failure with a log, a job out of time cancels the whole run
+    timeout-minutes: 40 # more than the steps' own limits together: a step out of time is a failure with a log, a job out of time cancels the whole run
     permissions:
       contents: read
     steps:
@@ -143,12 +153,12 @@ jobs:
         with:
           name: kozzetetel
           path: build
-      - name: Emulator (Android 14, with KVM)
+      - name: Emulator (with KVM)
         timeout-minutes: 8
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          BIN="$ANDROID_HOME/cmdline-tools/latest/bin"; IMAGE="system-images;android-34;default;x86_64"
+          BIN="$ANDROID_HOME/cmdline-tools/latest/bin"; IMAGE="system-images;android-${{ matrix.api }};default;x86_64"
           # GitHub sets XDG_CONFIG_HOME, and avdmanager would make the device below that folder, where the emulator does not look for it
           export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
           yes | "$BIN/sdkmanager" "platform-tools" "emulator" "$IMAGE" > /dev/null
@@ -164,7 +174,11 @@ jobs:
           echo "Az emulátor 10 másodperc után is fut (pid: $PID)."
       - name: 18 fogás, frissítés, kilépés és újranyitás
         timeout-minutes: 12
-        run: PATH="$ANDROID_HOME/platform-tools:$PATH" bash tests/emulator/run.sh build/Fogasnaplo-TESZT.apk build/elozo.apk
+        run: PATH="$ANDROID_HOME/platform-tools:$PATH" bash tests/emulator/run.sh build/Fogasnaplo-TESZT.apk ${{ matrix.elozo }}
+      - name: Mentés fájlba, visszaállítás, sérült fájl, megtelt telefon
+        if: success() || failure()
+        timeout-minutes: 12
+        run: PATH="$ANDROID_HOME/platform-tools:$PATH" bash tests/emulator/mentes.sh build/Fogasnaplo-TESZT.apk
       - name: Diagnosztikai napló
         if: failure() || cancelled()
         run: |
@@ -184,6 +198,6 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: failure() || cancelled()
         with:
-          name: emulator-diagnosztika
+          name: emulator-diagnosztika-${{ matrix.api }}
           path: naplo
           retention-days: 7

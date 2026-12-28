@@ -20,7 +20,11 @@
   // written so that an old WebView understands it: if the main script did not run to its end, say so instead of leaving a dead page
   addEventListener("load",function(){var w=document.getElementById("startWarn");if(!w||window.__fnReady)return;w.hidden=false;
     if(!window.__fnBegan)["tab-home","fab","yearbar"].forEach(function(i){var x=document.getElementById(i);if(x)x.style.display="none"})}); // nothing ran: an empty Kezdőlap would show 0 catches
-  if(!Array.prototype.flatMap)Object.defineProperty(Array.prototype,"flatMap",{value:function(f,t){return Array.prototype.concat.apply([],this.map(f,t))},writable:true,configurable:true})})();
+  if(!Array.prototype.flatMap)Object.defineProperty(Array.prototype,"flatMap",{value:function(f,t){return Array.prototype.concat.apply([],this.map(f,t))},writable:true,configurable:true})
+  // the WebView a phone was sold with may be from 2018 (Android 9: Chrome 66) and is only updated through the Play Store
+  if(!Element.prototype.replaceChildren)Element.prototype.replaceChildren=DocumentFragment.prototype.replaceChildren=function(){while(this.lastChild)this.removeChild(this.lastChild);this.append.apply(this,arguments)};
+  if(!(window.CSS&&CSS.supports&&CSS.supports("inset","0")))document.documentElement.className+=" oldwv";
+  if(!Object.fromEntries)Object.fromEntries=function(l){var o={};Array.from(l).forEach(function(e){o[e[0]]=e[1]});return o}})();
 // theme before the first paint: the user's choice, else the phone's dark/light mode
 (function(){var t="auto",n=true;try{t=localStorage.getItem("fogasnaplo.theme")||"auto"}catch(e){}
   try{var A=window.FogasnaploAndroid;n=A&&A.isNight?A.isNight():matchMedia("(prefers-color-scheme: dark)").matches}catch(e){}
@@ -173,7 +177,7 @@ html{background:var(--bg)}
 body{margin:0;color:var(--fg);font-family:var(--f-body);font-size:1rem;line-height:1.45;-webkit-tap-highlight-color:transparent;
   background:radial-gradient(130% 55% at 50% -12%,var(--bg-glow) 0%,transparent 62%),linear-gradient(180deg,var(--bg-top) 0%,var(--bg) 40%);background-color:var(--bg);background-attachment:fixed;
   min-height:100vh;
-  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-left:16px;padding-right:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
   padding-top:calc(18px + env(safe-area-inset-top,0px));padding-bottom:calc(var(--tabbar) + 84px + env(safe-area-inset-bottom,0px))} /* the + button never covers the last card */
 [hidden]{display:none!important}
 .wrap{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:24px}
@@ -221,7 +225,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 /* season card: evergreen panel with a river-valley landscape */
 .total{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-height:206px;padding:20px 20px 18px;border-radius:28px;color:var(--hero-side);
   background:linear-gradient(160deg,var(--hero-a) 0%,var(--hero-b) 55%,var(--hero-c) 100%);box-shadow:var(--shadow-pop)}
-.total .scene{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.total .scene{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;pointer-events:none}
 .scene .sun{fill:var(--hero-sun)}.scene .h1{fill:var(--hero-hill1)}.scene .h2{fill:var(--hero-hill2)}.scene .h3{fill:var(--hero-hill3)}.scene .rv{fill:var(--hero-river)}
 .total>*:not(.scene){position:relative}
 .total .n{font-family:var(--f-display);font-weight:600;font-size:4.2rem;line-height:.9;font-variant-numeric:tabular-nums;letter-spacing:-.03em;color:var(--hero-side)}
@@ -389,7 +393,7 @@ select,.inp,.wxsearch input,.goalform input,.lureform input:not([type=checkbox])
 /* tab bar: a soft pill slides behind the active icon */
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:500;display:flex;justify-content:center;
   background:var(--tabbar-bg);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--edge);border-radius:24px 24px 0 0;box-shadow:0 -10px 30px -22px rgba(0,0,0,.45);
-  padding:0 max(4px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(4px,env(safe-area-inset-left,0px))}
+  padding:0 4px;padding:0 max(4px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(4px,env(safe-area-inset-left,0px))}
 .tabbar .in{position:relative;display:flex;width:100%;max-width:560px}
 .tabbar button{position:relative;z-index:1;flex:1;min-width:0;border:0;background:none;height:var(--tabbar);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:.75rem;font-size:min(.75rem,3.75vw);font-weight:500;color:var(--faint);transition:color .25s}
 .tabbar button svg{width:22px;height:22px}
@@ -401,10 +405,10 @@ select,.inp,.wxsearch input,.goalform input,.lureform input:not([type=checkbox])
 @keyframes pop{0%{transform:scale(.7) translateY(3px)}55%{transform:scale(1.2) translateY(-2px)}100%{transform:none}}
 
 /* bottom sheet */
-.overlay{position:fixed;inset:0;z-index:1000;background:var(--scrim);display:flex;align-items:flex-end;justify-content:center;animation:fade .18s ease}
+.overlay{position:fixed;top:0;right:0;bottom:0;left:0;z-index:1000;background:var(--scrim);display:flex;align-items:flex-end;justify-content:center;animation:fade .18s ease}
 @keyframes fade{from{opacity:0}}
 .sheet{background:linear-gradient(180deg,var(--surface-2) 0,var(--bg-2) 140px);width:100%;max-width:560px;max-height:93vh;overflow-y:auto;border-radius:24px 24px 0 0;border-top:1px solid var(--line);
-  padding:10px max(16px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:18px;
+  padding:10px 16px 18px;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:18px;
   animation:up .24s cubic-bezier(.2,.8,.2,1)}
 @keyframes up{from{transform:translateY(40px);opacity:.4}}
 .sheet::before{content:"";align-self:center;width:42px;height:4px;border-radius:2px;background:var(--line);flex:none}
@@ -473,11 +477,11 @@ textarea.inp{resize:vertical;min-height:68px}
 .up{color:var(--ok)}.down{color:var(--warn)}
 
 /* map picker */
-.picker{position:fixed;inset:0;z-index:1100;background:var(--bg);display:flex;flex-direction:column}
-.picker-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(10px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 10px max(12px,env(safe-area-inset-left,0px));background:var(--surface);border-bottom:1px solid var(--line-soft)}
+.picker{position:fixed;top:0;right:0;bottom:0;left:0;z-index:1100;background:var(--bg);display:flex;flex-direction:column}
+.picker-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;padding:calc(10px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 10px max(12px,env(safe-area-inset-left,0px));background:var(--surface);border-bottom:1px solid var(--line-soft)}
 .picker-top b{font-family:var(--f-display);font-size:1.25rem;font-weight:600}
 #pickMap{flex:1;min-height:0}
-.picker-bottom{padding:12px max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:10px;background:var(--surface);border-top:1px solid var(--line-soft)}
+.picker-bottom{padding:12px 16px 14px;padding:12px max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:10px;background:var(--surface);border-top:1px solid var(--line-soft)}
 .picker-hint{font-size:.85rem;color:var(--muted)}
 .gps{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));top:calc(72px + env(safe-area-inset-top,0px));z-index:1200;border:1px solid var(--line);background:var(--surface-2);color:var(--fg);border-radius:12px;min-height:44px;padding:10px 13px;font-weight:600;font-size:.88rem;box-shadow:0 6px 16px rgba(0,0,0,.45)}
 /* above the + button, so the next fish can be logged while it is there; while a sheet is open at the top of the screen, because the sheet's buttons are further down */
@@ -718,6 +722,15 @@ html:root[data-accent="lila"][data-theme="light"]{--accent:#7646c9;--accent-2:#8
 .goalform select,.goalform input{flex:1 1 130px;min-width:0;min-height:44px}
 .goalform .btn-main{flex:1 1 100%}
 #angProfBox .autobk{margin-top:10px}
+/* a WebView before Chrome 87 has no gap between flex items and squeezes the rows of a sheet into each other: class set in the <head> */
+.oldwv .sheet>*{flex-shrink:0}
+.oldwv .wrap>*+*{margin-top:24px}
+.oldwv .sheet>*+*:not(.sub){margin-top:18px}
+.oldwv .sheet .sub{margin-top:6px}
+.oldwv .panel>*+*,.oldwv .total>*+*,.oldwv .plan-row>*+*,.oldwv section>*+*{margin-top:12px}
+.oldwv .fgroup>*+*,.oldwv .autobk>*+*{margin-top:8px}
+.oldwv .chips>*,.oldwv .fields>*,.oldwv .btnrow>*,.oldwv .favbar>*,.oldwv .specs>*{margin:0 8px 8px 0}
+.oldwv .sheet-actions>*+*,.oldwv .brand>*+*,.oldwv .pagehead>*+*,.oldwv .bkn-t>*+*,.oldwv .mo-tip>*+*,.oldwv .g-opt>*+*,.oldwv .media-add>*+*,.oldwv .astro>*+*,.oldwv .sechead h2>*+*{margin-left:8px}
 </style>
 <link rel="stylesheet" href="tw.css">
 </head>

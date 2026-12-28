@@ -33,6 +33,7 @@ const Y = new Date().getFullYear(), log = n => ({ species: [{ id: 's1', name: 'B
   const open = async (o = {}) => { const ctx = await b.newContext({ reducedMotion: 'reduce', viewport: { width: 390, height: 800 } }), p = await ctx.newPage(); ctx.setDefaultTimeout(6000); if (!o.broken) p.on('pageerror', e => errs.push(e.message));
     await ctx.route('https://**/*', r => r.abort()); calls = [];
     await p.addInitScript(o => {
+      if (o.old) { for (const C of [Element, Document, DocumentFragment]) delete C.prototype.replaceChildren; for (const m of ['flatMap', 'flat', 'at', 'findLast', 'toSorted']) delete Array.prototype[m]; for (const m of ['replaceAll', 'matchAll', 'at']) delete String.prototype[m]; delete Object.fromEntries; delete Promise.allSettled; delete CanvasRenderingContext2D.prototype.roundRect; }
       if (!localStorage.getItem('fogasnaplo.v1')) { localStorage.setItem('fogasnaplo.welcome', '1'); localStorage.setItem('fogasnaplo.v1', JSON.stringify(o.log)); for (const k in o.ls || {}) localStorage.setItem(k, typeof o.ls[k] === 'string' ? o.ls[k] : JSON.stringify(o.ls[k])); }
       const F = window.fetch, S = window.setTimeout; // the outside calls go to the test's server; the page's 15 s limit takes 1.5 s here
       window.fetch = (u, i) => F(String(u).replace(/^https:\/\/([^/]+)/, (_, h) => '/net/' + h), i); window.setTimeout = (f, ms, ...a) => S(f, ms === 15000 ? 1500 : ms, ...a);
@@ -95,9 +96,13 @@ const Y = new Date().getFullYear(), log = n => ({ species: [{ id: 's1', name: 'B
   ok(await p.locator('#tab-home').isHidden(), 'nem induló fő szkript: nem mutat hamis „0 fogás”-t');
   ok((await saved(p)).length === 5, 'nem induló fő szkript: a napló érintetlen');
   if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/indulas.png' }); breakPage = false; await ctx.close();
+  // the WebView of an Android 9 phone that never updated it (Chrome 66): the missing functions are filled in, and the app starts
+  ({ ctx, p } = await open({ old: true })); await p.waitForTimeout(300); ok(await p.evaluate(() => window.__fnReady === true) && await p.locator('#startWarn').isHidden(), 'régi WebView (Chrome 66) hiányzó függvényeivel is elindul');
+  for (const t of ['list', 'stats', 'map', 'more', 'home']) { await p.evaluate(t => window.__fnGo(t), t); await p.waitForTimeout(80); } ok((await p.locator('#totalSec').innerText()).includes('5'), 'régi WebView: minden fül megnyílik, a fogások látszanak'); await ctx.close();
   const src = ['index.html', 'community.js'].map(f => fs.readFileSync(path.join(ASSETS, f), 'utf8')).join('\n').replace(/\/\/.*$/gm, '');
   ok(!/\?\?|\?\.[a-zA-Z_[(]|\|\|=|&&=|\.replaceAll\(|structuredClone/.test(src), 'nincs a kódban olyan nyelvi elem, amit a régi WebView-k nem értenek', (src.match(/.{20}(\?\?|\?\.[a-zA-Z_[(]|\|\|=|&&=|\.replaceAll\(|structuredClone).{20}/) || [])[0]);
 
+  const css = ['index.html', 'tw.css'].map(f => fs.readFileSync(path.join(ASSETS, f), 'utf8')).join('\n'); ok(!/[;{]\s*inset:/.test(css), 'nincs inset a stílusban: a régi WebView eldobná, és a felugró lapok rossz helyre kerülnének');
   ok(!errs.length, 'nincs JS-hiba', errs); await b.close();
   console.log(fails ? `\n${fails} hiba` : '\nMinden rendben'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.log('FAIL ' + (e && e.stack || e)); process.exit(1); });

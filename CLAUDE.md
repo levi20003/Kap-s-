@@ -28,7 +28,7 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
   ha a telefonos teszt négyzete is be van jelölve; különben `…-PROBA-ne-toltsd-fel`. A Play-be való csomag forrása `kiadas-<versionCode>` taget kap, a következőnek nagyobb szám kell. A CI a CI-kulccsal minden pushnál kipróbálja. Lépések, Play Console-válaszok, képek:
   `store/KIADAS.md`, `store/play-aruhaz.md`, `store/kepek/`. Adatvédelmi oldal: `docs/adatvedelem.html`, fióktörlés: `docs/fiok-torles.html` (GitHub Pages, `docs/` mappa, `.nojekyll`; a kapcsolattartó cím mindkettőben ugyanaz, mint a `FEEDBACK_EMAIL` – teszt védi; a kiadási workflow megáll, ha helyőrző vagy üres cím kerülne vissza).
   Telefonos tesztlista a kiadás előtt: `store/TELEFONOS-TESZT.md`. A Play-követelmények ellenőrzött állapota és a nyitott akadályok: `store/PLAY-ELLENORZOLISTA.md`.
-  A „Kiadás” workflow csak az alapértelmezett ágon lévő fájlból indítható kézzel; 2026. 12. 22. óta az alapértelmezett ág a `fejlesztesek` (a `main` a régi 1.4, archívum).
+  A „Kiadás” workflow csak az alapértelmezett ágon lévő fájlból indítható kézzel; 2026. 12. 22. óta az alapértelmezett ág a `fejlesztesek`. A `main` 2026. 12. 27. óta vele együtt halad; a régi 1.4 a `49774aa` commiton érhető el.
 - Tesztapp a valódi mellé: `APP_ID=hu.fogasnaplo.app.teszt LABEL="Kapás" ./build.sh …` (külön csomagnév, külön adatok).
   A CI minden pushnál ezt is megépíti („Fogasnaplo-TESZT-telefonra” artifact), egy csak CI-s kulccsal. A kamera-provider authority a csomagnévből jön.
   A CI-kulcs a `FOGASNAPLO_TESZT_SEED` secret jelmondatából determinisztikusan készül (`tools/ci-teszt-kulcs.py`: mindig ugyanaz a tanúsítvány);
@@ -51,7 +51,8 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 - Hálózati kérés `fetchT(url, ms)`-sel (15 mp időkorlát, a válasz törzsére is), ne nyers `fetch`-csel. Hiba: `e.net` = nem jött válasz, `http <kód>` = a szolgáltató
   utasított el (`answered(e)`); a felület csak az elsőnél írjon „Nincs internet”-et. A hiányzó adatok pótlása (`retryPendingWx`: időjárás, víz, üres napok) részenként az
   első ilyen hibánál megáll, elutasítás (429/5xx) után 10–160 percet vár.
-- Ha a fő szkript nem jut a végére (`__fnReady`; pl. elavult WebView), a `<head>` szkriptje kiírja a teendőt (`#startWarn`). A kódban ne legyen `??`, `?.`, `||=`, `replaceAll`:
+- Ha a fő szkript nem jut a végére (`__fnReady`; pl. elavult WebView), a `<head>` szkriptje kiírja a teendőt (`#startWarn`). Android 9 gyári WebView-ja Chrome 66: a hiányzó `replaceChildren`, `flatMap`, `Object.fromEntries` a `<head>`-ben van pótolva,
+  a CSS-ben `inset` helyett `top/right/bottom/left`, `max()` elé sima érték kell. A kódban ne legyen `??`, `?.`, `||=`, `replaceAll`:
   a régi WebView az egész szkriptet elutasítaná. Teszt: `halozat.test.js`.
 - **Tizedes mező**: `decField` + `toNum` (szövegmező számbillentyűzettel), ne `type=number`: angol nyelvű telefonon az eldobja a vesszőt, a 2,4 kg-ból 24 lett.
 - Ha az app napváltás után jön előtérbe (és nincs nyitva szerkesztő), újratölti magát, hogy a dátumok és a tilalmi címkék frissek legyenek.
@@ -348,6 +349,8 @@ Horgász fogásnapló (pergetés). A felület egyetlen WebView-ban futó HTML/JS
 - `tests/emulator/run.sh <ez a build>.apk [<az előző>.apk]`: ugyanez valódi Androidon (emulátor): 16 kitalált fogás az előző buildben, frissítés, majd az 1082-es hiba
   sorrendje (késő időjárás-válasz, Vissza gomb, újranyitás) és sok gyors kilépés. A CI `emulator` munkája minden pushnál lefuttatja (KVM), egyelőre csak jelez, a közzétételt nem
   állítja meg. Letörli a tesztappot, ezért valódi telefonon nem hajlandó futni. A valódi telefonos próbát nem helyettesíti.
+- `tests/emulator/mentes.sh <ez a build>.apk`: ZIP-mentés és visszaállítás a rendszer fájlválasztójával (adattörlés után minden fogás, fotó és videó bájtra azonos), idegen és
+  elvágott fájl, kevés és megtelt tárhely, a leállás oka a hibanaplóban (Android 11+). A közös rész: `kozos.sh`. A CI Android 9, 14 és 16 alatt futtatja mindkettőt.
 - `tests/db/run.sh`: a migrációk és a jogosultsági tesztek (rls + social + engage + fixes) valódi PostgreSQL-en (helyben `runuser -u postgres`, CI-ban `PSQL="sudo -u postgres psql"`).
 - `PW_CHROMIUM=/opt/pw-browsers/chromium`: egy előre telepített Chromiummal futnak a böngészős tesztek (ha a rögzített Playwright-böngésző nincs meg).
 - `kozzetetel.test.js` (az `npm test` része): a `tools/kozzetetel.sh` ál-GitHubbal, jó és rossz bemenetekkel: rossz bemenetnél semmi nem kerülhet ki.
